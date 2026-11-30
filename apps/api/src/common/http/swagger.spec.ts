@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import request from 'supertest';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../../app.module';
 import { IdentityModule } from '../../modules/identity/identity.module';
@@ -6,9 +7,15 @@ import { AcademicModule } from '../../modules/academic/academic.module';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { configureHttp } from './configure-http';
-import { createApiDocument, mergeApiDocuments } from './swagger';
+import {
+  createApiDocument,
+  mergeApiDocuments,
+  setupApiSwagger,
+} from './swagger';
 
-describe('Public API OpenAPI (without listeners or database connections)', () => {
+jest.setTimeout(20000);
+
+describe('Public API OpenAPI (without database connections)', () => {
   it('documents real session authentication, protected routes and request schemas without exposing credentials', async () => {
     const token = 'secret-internal-key-'.repeat(4);
     const module = await Test.createTestingModule({
@@ -31,6 +38,24 @@ describe('Public API OpenAPI (without listeners or database connections)', () =>
     const app = module.createNestApplication();
     try {
       configureHttp(app);
+      setupApiSwagger(app);
+      await app.init();
+      for (const asset of [
+        'swagger-ui-bundle.js',
+        'swagger-ui-standalone-preset.js',
+        'swagger-ui.css',
+      ]) {
+        const response = await request(app.getHttpServer())
+          .head(`/api/docs/${asset}`)
+          .timeout({ response: 3000, deadline: 5000 })
+          .expect(200);
+        expect(response.headers['content-type']).toMatch(
+          asset.endsWith('.css') ? /text\/css/ : /javascript/,
+        );
+        expect(Number(response.headers['content-length'])).toBeGreaterThan(
+          1000,
+        );
+      }
       const document = createApiDocument(app);
       const merged = mergeApiDocuments({ ...document, paths: {} }, [document]);
       expect(merged.paths['/api/v1/identity/login']).toEqual(

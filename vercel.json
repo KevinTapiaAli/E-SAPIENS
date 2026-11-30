@@ -15,11 +15,6 @@
     },
     "gateway": {
       "root": "apps/service-gateway",
-      "functions": {
-        "index.cjs": {
-          "includeFiles": "../../node_modules/.pnpm/swagger-ui-dist@*/node_modules/swagger-ui-dist/**"
-        }
-      },
       "framework": "nestjs",
       "entrypoint": "index.cjs",
       "bindings": [
@@ -101,7 +96,7 @@
       }
     },
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "destination": {
         "service": "web"
       }

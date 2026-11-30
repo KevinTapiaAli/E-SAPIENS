@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
 import {
   DocumentBuilder,
   SwaggerModule,
@@ -79,6 +80,40 @@ export function mergeApiDocuments(
 
 export function setupApiSwagger(app: INestApplication) {
   const base = createApiDocument(app);
+  // Explicit paths let serverless tracing include the browser assets.
+  const assets = [
+    [
+      'swagger-ui-bundle.js',
+      require.resolve('swagger-ui-dist/swagger-ui-bundle.js'),
+      'application/javascript',
+    ],
+    [
+      'swagger-ui-standalone-preset.js',
+      require.resolve('swagger-ui-dist/swagger-ui-standalone-preset.js'),
+      'application/javascript',
+    ],
+    [
+      'swagger-ui.css',
+      require.resolve('swagger-ui-dist/swagger-ui.css'),
+      'text/css',
+    ],
+    [
+      'favicon-16x16.png',
+      require.resolve('swagger-ui-dist/favicon-16x16.png'),
+      'image/png',
+    ],
+    [
+      'favicon-32x32.png',
+      require.resolve('swagger-ui-dist/favicon-32x32.png'),
+      'image/png',
+    ],
+  ] as const;
+  for (const [name, path, contentType] of assets) {
+    const content = readFileSync(path);
+    app.getHttpAdapter().get(`/api/docs/${name}`, (_req, res) => {
+      res.type(contentType).send(content);
+    });
+  }
   let cached: { until: number; document: OpenAPIObject } | undefined;
   app.getHttpAdapter().get('/api/docs-json', async (_req, res) => {
     try {
