@@ -590,7 +590,7 @@ export function PortalAgenda({
                     aria-pressed={date === day}
                     aria-current={date === today ? "date" : undefined}
                     aria-label={`${labelDate(date)}${date === today ? ", hoy" : ""}, ${activity?.count ?? 0} actividades, ${activity?.pending ?? 0} pendientes`}
-                    className={`flex min-w-0 flex-col items-center justify-center rounded-xl border px-0.5 py-2 text-sm ${compact ? "min-h-11" : "min-h-16 sm:min-h-20"} ${date === day ? "border-brand bg-brand text-on-brand ring-2 ring-brand ring-offset-2 ring-offset-surface" : date === today ? "border-brand bg-brand-soft" : "border-line hover:bg-surface-soft"}`}
+                    className={`flex min-w-0 flex-col items-center justify-center rounded-xl border px-0.5 py-2 text-sm ${compact ? "h-12" : "min-h-16 sm:min-h-20"} ${date === day ? "border-brand bg-brand text-on-brand ring-2 ring-brand ring-offset-2 ring-offset-surface" : date === today ? "border-brand bg-brand-soft" : "border-line hover:bg-surface-soft"}`}
                     onKeyDown={(event) => {
                       const moves: Record<string, number> = {
                         ArrowLeft: -1,
@@ -620,7 +620,7 @@ export function PortalAgenda({
                     }}
                   >
                     <strong>{Number(date.slice(-2))}</strong>
-                    {!!activity?.pending && (
+                    {!compact && !!activity?.pending && (
                       <span
                         className={`mt-1 text-[9px] font-semibold ${date === day ? "" : "text-warning"}`}
                         title={`${activity.pending} pendientes`}
@@ -631,11 +631,12 @@ export function PortalAgenda({
                     )}
                     {!!activity?.count && (
                       <span className="mt-1 text-[10px]">
+                        {compact ? "● " : ""}
                         {activity.count}
                         <span className="sr-only"> actividades</span>
                       </span>
                     )}
-                    {!!activity?.count && (
+                    {!compact && !!activity?.count && (
                       <span
                         className="mt-1 flex flex-wrap justify-center gap-0.5"
                         aria-hidden="true"
@@ -789,7 +790,9 @@ export function PortalAgenda({
           aria-label="Detalle del día y de la actividad"
         >
           <p className="eyebrow">Día seleccionado</p>
-          <h2 className="mt-2 text-xl font-semibold">{labelDate(day)}</h2>
+          <h2 className="mt-2 text-xl font-semibold">
+            {labelDate(day, compact)}
+          </h2>
           {!pending &&
             data &&
             (selectedEvents.length ? (
