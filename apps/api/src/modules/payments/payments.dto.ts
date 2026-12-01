@@ -1,73 +1,61 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsEnum,
+  IsIn,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Min,
+  MaxLength,
 } from 'class-validator';
-
-export enum PaymentMethodEnum {
-  BANK_TRANSFER = 'BANK_TRANSFER',
-  QR = 'QR',
-  GATEWAY = 'GATEWAY',
-}
 
 export class CreatePaymentOrderDto {
   @ApiProperty({
     example: '550e8400-e29b-41d4-a716-446655440000',
-    description: 'ID del curso al que el estudiante desea inscribirse',
+    description: 'ID del plan de acceso publicado en lms.planes_acceso',
   })
   @IsUUID()
-  courseId!: string;
+  planId!: string;
 
   @ApiProperty({
-    example: 250.0,
-    description: 'Monto total a pagar por la inscripción',
+    example: '660e8400-e29b-41d4-a716-446655440000',
+    description: 'Clave de idempotencia de la operación (UUID)',
   })
-  @IsNumber()
-  @Min(0)
-  amount!: number;
-
-  @ApiPropertyOptional({
-    enum: PaymentMethodEnum,
-    default: PaymentMethodEnum.BANK_TRANSFER,
-    description: 'Método elegido (Transferencia bancaria, QR o Pasarela)',
-  })
-  @IsOptional()
-  @IsEnum(PaymentMethodEnum)
-  paymentMethod?: PaymentMethodEnum;
+  @IsUUID()
+  operationId!: string;
 }
 
 export class SubmitTransferReceiptDto {
   @ApiProperty({
     example: 'TRF-2026-984512',
-    description: 'Número de referencia u operación bancaria única',
+    description: 'Referencia bancaria única de la transferencia o QR',
   })
   @IsString()
   @IsNotEmpty()
-  bankReference!: string;
+  @MaxLength(120)
+  reference!: string;
 
   @ApiProperty({
-    example: 'comprobante_transferencia.pdf',
-    description: 'Nombre original del archivo comprobante',
+    example: 'transferencia',
+    enum: ['transferencia', 'qr', 'deposito'],
   })
+  @IsIn(['transferencia', 'qr', 'deposito'])
+  method!: 'transferencia' | 'qr' | 'deposito';
+
+  @ApiProperty({ example: 'comprobante_pago.pdf' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   receiptFilename!: string;
 
   @ApiProperty({
     example: 'application/pdf',
-    description: 'Tipo MIME del archivo (application/pdf, image/png, image/jpeg)',
+    enum: ['application/pdf', 'image/png', 'image/jpeg'],
   })
-  @IsString()
-  @IsNotEmpty()
-  receiptMimeType!: string;
+  @IsIn(['application/pdf', 'image/png', 'image/jpeg'])
+  receiptMimeType!: 'application/pdf' | 'image/png' | 'image/jpeg';
 
   @ApiProperty({
-    description: 'Contenido del comprobante codificado en Base64',
+    description: 'Archivo comprobante codificado en Base64',
   })
   @IsString()
   @IsNotEmpty()
@@ -75,18 +63,15 @@ export class SubmitTransferReceiptDto {
 }
 
 export class ReviewTransferDto {
-  @ApiProperty({
-    enum: ['APPROVED', 'REJECTED'],
-    description: 'Decisión administrativa sobre la transferencia',
-  })
-  @IsEnum(['APPROVED', 'REJECTED'])
-  decision!: 'APPROVED' | 'REJECTED';
+  @ApiProperty({ enum: ['confirmar', 'rechazar'] })
+  @IsIn(['confirmar', 'rechazar'])
+  decision!: 'confirmar' | 'rechazar';
 
   @ApiPropertyOptional({
-    example: 'El monto transferido no coincide con el costo del curso.',
-    description: 'Motivo obligatorio si la decisión es REJECTED',
+    example: 'El comprobante no coincide con el extracto bancario.',
   })
   @IsOptional()
   @IsString()
-  rejectionReason?: string;
+  @MaxLength(500)
+  reason?: string;
 }
