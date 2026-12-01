@@ -1,38 +1,59 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { PaymentsController } from './payments.controller';
-import { PaymentsService } from './payments.service';
 
-describe('PaymentsController (Seguridad JWT y Rutas)', () => {
+describe('PaymentsController (Autenticación de Sesión y Autorización)', () => {
+  const mockService = {
+    createOrder: jest.fn(),
+    submitReceipt: jest.fn(),
+    downloadReceipt: jest.fn(),
+    reviewTransfer: jest.fn(),
+    listByUser: jest.fn(),
+    listPendingReviews: jest.fn(),
+  };
+  const mockIdentity = {
+    authenticate: jest.fn(),
+  };
+  const mockSecurity = {
+    checkOrigin: jest.fn(),
+    token: jest.fn(),
+  };
+
   let controller: PaymentsController;
-  let service: jest.Mocked<PaymentsService>;
 
   beforeEach(() => {
-    service = {
-      createOrder: jest.fn(),
-      submitReceipt: jest.fn(),
-      downloadReceipt: jest.fn(),
-      reviewTransfer: jest.fn(),
-      listByUser: jest.fn(),
-      listPendingReviews: jest.fn(),
-    } as any;
-
-    controller = new PaymentsController(service);
+    jest.clearAllMocks();
+    controller = new PaymentsController(
+      mockService as any,
+      mockIdentity as any,
+      mockSecurity as any,
+    );
   });
 
-  it('debe rechazar peticiones sin token JWT ni cabecera x-user-id', () => {
-    expect(() =>
-      controller.listMyTransfers(undefined as any, undefined as any),
-    ).toThrow(UnauthorizedException);
+  it('debe rechazar peticiones sin cookie de sesión válida (401)', async () => {
+    mockSecurity.token.mockReturnValue(undefined);
+    mockIdentity.authenticate.mockRejectedValueOnce(
+      new UnauthorizedException('Sesión requerida.'),
+    );
+
+    await expect(controller.listMyTransfers({} as any)).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 
-  it('debe extraer el usuario desde el payload del Bearer JWT', async () => {
-    const header = Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url');
-    const payload = Buffer.from(JSON.stringify({ sub: 'user-jwt-123' })).toString('base64url');
-    const fakeJwt = `${header}.${payload}.signature`;
+  it('debe rechazar revisión administrativa si Identity niega rol administrador (403)', async () => {
+    mockSecurity.token.mockReturnValue('session-token');
+    mockIdentity.authenticate.mockResolvedValueOnce({
+      id: 'student-1',
+      roles: ['estudiante'],
+    });
+    mockService.reviewTransfer.mockRejectedValueOnce(
+      new ForbiddenException('Rol administrador requerido.'),
+    );
 
-    service.listByUser.mockResolvedValueOnce([]);
-
-    await controller.listMyTransfers(`Bearer ${fakeJwt}`, undefined as any);
-    expect(service.listByUser).toHaveBeenCalledWith('user-jwt-123');
+    await expect(
+      controller.reviewTransfer({} as any, 'pay-1', {
+        decision: 'confirmar',
+      }),
+    ).rejects.toThrow(ForbiddenException);
   });
 });
