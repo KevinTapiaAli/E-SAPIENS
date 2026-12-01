@@ -1,3 +1,4 @@
+import { AdministrationSection } from "@/features/management/administration-section";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { EnrollmentSection } from "@/features/classroom/enrollment-sections";
@@ -89,6 +90,8 @@ export default async function PortalSectionPage({
     (item) => item.section === section,
   );
   if (!item || section === "resumen") notFound();
+  if (section === "direccion" && role === "administrador")
+    return <AdministrationSection user={user} />;
   const filters = await searchParams;
   if (
     section === "informes" ||

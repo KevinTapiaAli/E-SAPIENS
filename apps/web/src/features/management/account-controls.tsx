@@ -10,11 +10,19 @@ import { ReasonField, SaveButton } from "./editor-forms";
 export function CreateAccount({
   generalAdmin,
   teacherOnly = false,
+  administratorOnly = false,
 }: {
   generalAdmin: boolean;
   teacherOnly?: boolean;
+  administratorOnly?: boolean;
 }) {
-  const [role, setRole] = useState(teacherOnly ? "docente" : "estudiante");
+  const [role, setRole] = useState(
+    administratorOnly
+      ? "administrador"
+      : teacherOnly
+        ? "docente"
+        : "estudiante",
+  );
   const action = useAcademicAction("management/users");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,7 +42,13 @@ export function CreateAccount({
     });
     if (result?.ok) {
       form.reset();
-      setRole(teacherOnly ? "docente" : "estudiante");
+      setRole(
+        administratorOnly
+          ? "administrador"
+          : teacherOnly
+            ? "docente"
+            : "estudiante",
+      );
     }
   }
   return (
@@ -90,14 +104,16 @@ export function CreateAccount({
               Perfil
               <select
                 value={role}
-                disabled={teacherOnly}
+                disabled={teacherOnly || administratorOnly}
                 onChange={(e) => setRole(e.target.value)}
                 className="form-input"
               >
-                <option value="estudiante">Estudiante</option>
-                <option value="docente">Docente</option>
+                {!administratorOnly && (
+                  <option value="estudiante">Estudiante</option>
+                )}
+                {!administratorOnly && <option value="docente">Docente</option>}
                 {generalAdmin && (
-                  <option value="administrador">Administrador</option>
+                  <option value="administrador">Director académico</option>
                 )}
               </select>
             </label>

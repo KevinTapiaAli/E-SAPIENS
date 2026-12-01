@@ -2,7 +2,7 @@ import { PortalSearch } from "@/features/portal/portal-ui";
 import Link from "next/link";
 
 const states = ["todos", "aprobado", "pendiente", "rechazado", "suspendido"];
-const kinds = ["todos", "estudiante", "docente"];
+const kinds = ["todos", "estudiante", "docente", "administrador"];
 
 export function peopleFilters(state?: string, kind?: string) {
   return {
@@ -58,6 +58,7 @@ export function PeopleSearch({
               <option value="todos">Todos los perfiles</option>
               <option value="estudiante">Estudiantes</option>
               <option value="docente">Docentes</option>
+              <option value="administrador">Directores académicos</option>
             </select>
           </label>
         )}

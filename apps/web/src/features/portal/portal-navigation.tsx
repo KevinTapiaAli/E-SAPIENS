@@ -25,6 +25,7 @@ const searchable = (value: string) =>
 export function PortalNavigation({
   role,
   roles,
+  roleLabel,
   items,
   pathname,
   onNavigate,
@@ -33,6 +34,7 @@ export function PortalNavigation({
 }: {
   role: WorkspaceRole;
   roles: WorkspaceRole[];
+  roleLabel?: string;
   items: PortalNavItem[];
   pathname: string;
   onNavigate: () => void;
@@ -79,7 +81,7 @@ export function PortalNavigation({
             : "mb-4 mt-6 rounded-lg bg-brand-soft px-3 py-2 text-sm font-semibold text-brand"
         }
       >
-        {space ? portalSpaces[space].title : roleLabels[role]}
+        {roleLabel ?? (space ? portalSpaces[space].title : roleLabels[role])}
       </p>
       {!compact && (
         <label className="form-label text-sm">

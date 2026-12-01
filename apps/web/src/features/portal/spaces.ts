@@ -53,6 +53,9 @@ export function spaceNavigation(
         icon: "dashboard",
         href: base,
       },
+      ...portalNavigation(role, user).filter(
+        (item) => item.section === "direccion",
+      ),
       ...(["gestion", "aula"] as const).map((section) => ({
         section,
         label: portalSpaces[section].title,

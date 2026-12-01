@@ -47,6 +47,10 @@ export class AdminDashboardController {
     coalesce((SELECT jsonb_agg(x ORDER BY x.label) FROM (SELECT u.nombres||' '||u.apellidos AS label,count(d.curso_id)::int AS value FROM lms.usuarios u LEFT JOIN lms.curso_docentes d ON d.docente_id=u.id WHERE EXISTS(SELECT 1 FROM lms.usuario_roles ur JOIN lms.roles r ON r.id=ur.rol_id WHERE ur.usuario_id=u.id AND r.codigo='docente') GROUP BY u.id ORDER BY label LIMIT 10) x),'[]') AS "teacherCourses",
     (SELECT jsonb_agg(jsonb_build_object('label',to_char(d,'DD/MM'),'value',(SELECT count(*) FROM activity a WHERE a.at>=d AND a.at<d+interval '1 day')) ORDER BY d) FROM generate_series(date_trunc('day',now())-interval '13 days',date_trunc('day',now()),interval '1 day') d) AS "academicActivity",
     (SELECT jsonb_agg(jsonb_build_object('label',to_char(d,'DD/MM'),'value',(SELECT count(*) FROM lms.inscripciones i WHERE i.inscrito_en>=d AND i.inscrito_en<d+interval '7 days')) ORDER BY d) FROM generate_series(date_trunc('week',now())-interval '7 weeks',date_trunc('week',now()),interval '7 days') d) AS "enrollmentTrend"`);
-    return { ...result.rows[0], generatedAt: new Date().toISOString() };
+    const dashboard = result.rows[0];
+    if (!user.roles.includes('administrador_general') && dashboard?.counts) {
+      (dashboard.counts as Record<string, number>).payments = 0;
+    }
+    return { ...dashboard, generatedAt: new Date().toISOString() };
   }
 }
