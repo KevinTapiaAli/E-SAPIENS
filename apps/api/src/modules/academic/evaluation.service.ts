@@ -28,16 +28,16 @@ export class EvaluationService {
     const r = await this.db.query(
       `SELECT e.id,e.titulo AS title,m.titulo AS module,e.duracion_minutos AS minutes,
       e.intentos_maximos AS attempts,e.nota_minima::float AS "passingScore",
-      (SELECT max(t.vence_en) FROM lms.intentos_evaluacion t JOIN lms.inscripciones i ON i.id=t.inscripcion_id
-        WHERE t.evaluacion_id=e.id AND $2='estudiante' AND i.estudiante_id=$1 AND t.estado='en_curso' AND t.vence_en>now()) AS "activeExpiresAt",
-      (SELECT CASE WHEN t.estado='en_curso' AND t.vence_en<=now() THEN 'vencido' ELSE t.estado::text END
-        FROM lms.intentos_evaluacion t JOIN lms.inscripciones i ON i.id=t.inscripcion_id
-        WHERE t.evaluacion_id=e.id AND $2='estudiante' AND i.estudiante_id=$1 ORDER BY t.numero DESC LIMIT 1) AS "latestStatus",
-      (SELECT count(*)::int FROM lms.intentos_evaluacion t JOIN lms.inscripciones i ON i.id=t.inscripcion_id
-        WHERE t.evaluacion_id=e.id AND ($2<>'estudiante' OR i.estudiante_id=$1)) AS "usedAttempts",
-      (SELECT max(t.nota)::float FROM lms.intentos_evaluacion t JOIN lms.inscripciones i ON i.id=t.inscripcion_id
-        WHERE t.evaluacion_id=e.id AND ($2<>'estudiante' OR i.estudiante_id=$1)) AS "bestScore"
+      attempts."activeExpiresAt",attempts."latestStatus",attempts."usedAttempts",attempts."bestScore"
       FROM lms.evaluaciones e JOIN lms.modulos m ON m.id=e.modulo_id
+      LEFT JOIN LATERAL (
+        SELECT count(*)::int AS "usedAttempts",max(t.nota)::float AS "bestScore",
+          max(t.vence_en) FILTER(WHERE $2='estudiante' AND t.estado='en_curso' AND t.vence_en>now()) AS "activeExpiresAt",
+          (array_agg(CASE WHEN t.estado='en_curso' AND t.vence_en<=now() THEN 'vencido' ELSE t.estado::text END ORDER BY t.numero DESC)
+            FILTER(WHERE $2='estudiante'))[1] AS "latestStatus"
+        FROM lms.intentos_evaluacion t JOIN lms.inscripciones i ON i.id=t.inscripcion_id
+        WHERE t.evaluacion_id=e.id AND ($2<>'estudiante' OR i.estudiante_id=$1)
+      ) attempts ON true
       WHERE e.curso_id=$3 AND e.publicada AND ${supported} AND ($4::uuid IS NULL OR e.id>$4)
         AND ($2<>'estudiante' OR lms.puede_acceder_modulo($1,m.id))
       ORDER BY e.id LIMIT $5`,

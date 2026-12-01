@@ -13,6 +13,7 @@ import { AcademicOperationForm } from "@/features/portal/academic-operation-form
 import { StatePanel } from "@/shared/ui/state-panel";
 import { formatAccountDate } from "@/features/auth/format-date";
 import { PeopleSearch, peopleFilters } from "./people-filters";
+import { ExcelDownload } from "./excel-download";
 export async function TeachersSection({
   user,
   q,
@@ -52,6 +53,7 @@ export async function TeachersSection({
         <AcademicOperationForm operation="assignments" />
       )}
       <PeopleSearch q={q} state={state} kind="docente" teacherOnly />
+      <ExcelDownload kind="docentes" q={q} state={state} />
       {!result.data ? (
         <PortalUnavailable />
       ) : (

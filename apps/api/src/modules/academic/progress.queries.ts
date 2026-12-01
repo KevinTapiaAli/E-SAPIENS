@@ -20,25 +20,32 @@ export const progressCte = `WITH scoped AS (
   FROM lms.progreso_lecciones p JOIN scoped s ON s.id=p.inscripcion_id
   JOIN lms.lecciones l ON l.id=p.leccion_id JOIN lms.modulos m ON m.id=l.modulo_id
   WHERE l.publicada AND m.publicado GROUP BY p.inscripcion_id
+), latest_grades AS (
+  SELECT DISTINCT ON(e.inscripcion_id,e.tarea_id) e.inscripcion_id,e.nota
+  FROM lms.entregas_tarea e JOIN scoped s ON s.id=e.inscripcion_id JOIN lms.tareas t ON t.id=e.tarea_id
+  WHERE t.publicada ORDER BY e.inscripcion_id,e.tarea_id,e.numero DESC
+), grades AS (
+  SELECT inscripcion_id,round(avg(nota)::numeric,1)::float8 AS average,
+    count(nota)::int AS graded,count(*)::int AS submitted
+  FROM latest_grades GROUP BY inscripcion_id
+), attendance AS (
+  SELECT s.id,count(*)::int AS finished,
+    count(*) FILTER(WHERE EXISTS(SELECT 1 FROM lms.asistencias a
+      WHERE a.sesion_id=sc.id AND a.usuario_id=s.estudiante_id AND (a.verificado_por IS NOT NULL OR a.fuente::text IN ('meet','zoom'))))::int AS attended
+  FROM scoped s JOIN lms.sesiones_clase sc ON sc.curso_id=s.curso_id
+    AND sc.estado='finalizada' AND sc.inicia_en>=s.inscrito_en
+  GROUP BY s.id
 ), measures AS (
   SELECT s.id,s.estudiante_id,s.student,s.curso_id AS "courseId",s.course,s.estado AS "enrollmentStatus",
     s.account_status AS "accountStatus",s.inscrito_en AS "enrolledAt",
     coalesce(l.total,0) AS "totalLessons",coalesce(p.completed,0) AS "completedLessons",p.last_activity AS "lastActivityAt",
-    grades.average AS "taskAverage",grades.graded AS "gradedTasks",grades.submitted AS "submittedTasks",
-    attendance.attended AS "attendedClasses",attendance.finished AS "finishedClasses",
+    grades.average AS "taskAverage",coalesce(grades.graded,0) AS "gradedTasks",coalesce(grades.submitted,0) AS "submittedTasks",
+    coalesce(attendance.attended,0) AS "attendedClasses",coalesce(attendance.finished,0) AS "finishedClasses",
     EXISTS(SELECT 1 FROM lms.accesos_modulo a JOIN lms.modulos m ON m.id=a.modulo_id
       WHERE a.inscripcion_id=s.id AND m.publicado AND a.revocado_en IS NULL AND now()>=a.desde AND now()<a.hasta) AS "hasCoverage"
   FROM scoped s LEFT JOIN lesson_counts l ON l.curso_id=s.curso_id LEFT JOIN completions p ON p.inscripcion_id=s.id
-  LEFT JOIN LATERAL (
-    SELECT round(avg(e.nota)::numeric,1)::float8 AS average,count(e.nota)::int AS graded,count(*)::int AS submitted
-    FROM (SELECT DISTINCT ON(e.tarea_id) e.nota FROM lms.entregas_tarea e JOIN lms.tareas t ON t.id=e.tarea_id
-      WHERE e.inscripcion_id=s.id AND t.publicada ORDER BY e.tarea_id,e.numero DESC) e
-  ) grades ON true
-  LEFT JOIN LATERAL (
-    SELECT count(*)::int AS finished,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM lms.asistencias a
-      WHERE a.sesion_id=sc.id AND a.usuario_id=s.estudiante_id AND (a.verificado_por IS NOT NULL OR a.fuente::text IN ('meet','zoom'))))::int AS attended
-    FROM lms.sesiones_clase sc WHERE sc.curso_id=s.curso_id AND sc.estado='finalizada' AND sc.inicia_en>=s.inscrito_en
-  ) attendance ON true
+  LEFT JOIN grades ON grades.inscripcion_id=s.id
+  LEFT JOIN attendance ON attendance.id=s.id
 ), progress AS (
   SELECT *,CASE WHEN "totalLessons"=0 THEN NULL ELSE round(100.0*"completedLessons"/"totalLessons")::int END AS percent,
     CASE WHEN "totalLessons"=0 THEN 'sin_contenido' WHEN "completedLessons"=0 THEN 'sin_iniciar'

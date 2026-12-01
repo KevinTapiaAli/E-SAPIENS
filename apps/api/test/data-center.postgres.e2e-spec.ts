@@ -6,6 +6,15 @@ import { RuntimeModule } from '../src/common/runtime.module';
 import { DatabaseService } from '../src/infrastructure/database/database.service';
 import { DataCenterService } from '../src/modules/analytics/data-center.service';
 import { DataCenterQuery } from '../src/modules/analytics/data-center.dto';
+import type { SessionUser } from '@esapiens/contracts';
+import { IdentityService } from '../src/modules/identity/identity.service';
+import { ProgressService } from '../src/modules/academic/progress.service';
+import { ProgressQuery } from '../src/modules/academic/progress.dto';
+import { AcademicService } from '../src/modules/academic/academic.service';
+import { AcademicRole } from '../src/modules/academic/academic.dto';
+import { ForbiddenException } from '@nestjs/common';
+import { AgendaService } from '../src/modules/academic/agenda.service';
+import { AgendaQuery } from '../src/modules/academic/agenda.dto';
 
 describe('Centro de Datos: PostgreSQL fixtures isolated by ROLLBACK', () => {
   let module: TestingModule;
@@ -61,7 +70,9 @@ describe('Centro de Datos: PostgreSQL fixtures isolated by ROLLBACK', () => {
       config.get('NODE_ENV') === 'production' ||
       !['local', 'test'].includes(config.get<string>('APP_ENV') ?? '') ||
       !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-      !['/esapiens', '/esapiens_test'].includes(url.pathname)
+      !['/esapiens', '/esapiens_test', '/esapiens_demo_local'].includes(
+        url.pathname,
+      )
     )
       throw new Error('Data center E2E requires a local/test database');
     db = new Client({
@@ -292,5 +303,250 @@ describe('Centro de Datos: PostgreSQL fixtures isolated by ROLLBACK', () => {
       if (p.day < result.trackingSince.slice(0, 10))
         expect(p.visitors).toBeNull();
     expect(result.total).toBe(90);
+  });
+
+  it('agenda preserves legacy reads and scopes periods, filters, timezones and personal events', async () => {
+    await db.query('SAVEPOINT agenda_regression');
+    try {
+      const database = {
+        query: (sql: string, values: unknown[]) => db.query(sql, values),
+      } as unknown as DatabaseService;
+      const agenda = new AgendaService(database);
+      const actor = (id: string, timeZone = 'America/La_Paz') =>
+        ({ id, timeZone }) as SessionUser;
+      const q = (
+        role: AgendaQuery['role'],
+        view: AgendaQuery['view'] = 'month',
+        day = '2026-11-30',
+        type = 'todos',
+      ) =>
+        Object.assign(new AgendaQuery(), {
+          role,
+          view,
+          day,
+          month: day.slice(0, 7),
+          type,
+        });
+      const personal = randomUUID(),
+        otherReminder = randomUUID(),
+        classId = randomUUID(),
+        hiddenClass = randomUUID(),
+        task = randomUUID(),
+        exam = randomUUID(),
+        question = randomUUID();
+      await db.query(
+        `INSERT INTO lms.agenda_personal(id,usuario_id,titulo,fecha) VALUES($1,$3,'Recordatorio propio','2026-11-30'),($2,$4,'Recordatorio ajeno','2026-11-30')`,
+        [personal, otherReminder, s1, s2],
+      );
+      await db.query(
+        `INSERT INTO lms.sesiones_clase(id,curso_id,modulo_id,docente_id,titulo,plataforma,enlace_privado,inicia_en,termina_en,estado)
+        VALUES($1,$3,$4,$6,'Clase simultánea','meet','https://privado.esapiens.test','2026-12-01T02:30:00Z','2026-12-01T03:30:00Z','programada'),
+          ($2,$3,$5,$6,'Clase de módulo oculto','meet','https://privado.esapiens.test','2026-12-01T02:30:00Z','2026-12-01T03:30:00Z','programada')`,
+        [classId, hiddenClass, course, mod, hiddenMod, teacher],
+      );
+      await db.query(
+        `INSERT INTO lms.tareas(id,curso_id,modulo_id,titulo,instrucciones,fecha_limite) VALUES($1,$2,$3,'Tarea simultánea','Prueba aislada','2026-12-01T02:30:00Z')`,
+        [task, course, mod],
+      );
+      await db.query(
+        `INSERT INTO lms.evaluaciones(id,curso_id,modulo_id,titulo,tipo,publicada,duracion_minutos,created_at) VALUES($1,$2,$3,'Evaluación disponible','modulo',true,30,'2026-11-30T12:00:00Z')`,
+        [exam, course, mod],
+      );
+      await db.query(
+        `INSERT INTO lms.preguntas(id,curso_id,tipo,enunciado) VALUES($1,$2,'unica','Pregunta de prueba')`,
+        [question, course],
+      );
+      await db.query(
+        `INSERT INTO lms.evaluacion_preguntas(evaluacion_id,curso_id,pregunta_id,puntaje,orden) VALUES($1,$2,$3,100,1)`,
+        [exam, course, question],
+      );
+      const result = await agenda.list(actor(s1), q('estudiante'));
+      const ids = result.periodEvents!.map((e) => e.id);
+      expect(ids).toEqual(
+        expect.arrayContaining([personal, classId, task, exam]),
+      );
+      expect(ids).not.toContain(otherReminder);
+      expect(ids).not.toContain(hiddenClass);
+      expect(
+        result.periodEvents!.filter(
+          (e) => e.occursAt === '2026-12-01T02:30:00+00:00',
+        ),
+      ).toHaveLength(2);
+      expect(result.periodEvents!.find((e) => e.id === classId)).toMatchObject({
+        day: '2026-11-30',
+        endsAt: '2026-12-01T03:30:00+00:00',
+      });
+      expect(JSON.stringify(result)).not.toContain('privado.esapiens.test');
+      const filtered = await agenda.list(
+        actor(s1),
+        q('estudiante', 'week', '2026-11-30', 'tarea'),
+      );
+      expect(filtered.period).toMatchObject({
+        from: '2026-11-30',
+        to: '2026-12-06',
+      });
+      expect(filtered.periodEvents!.every((e) => e.kind === 'tarea')).toBe(
+        true,
+      );
+      expect(filtered.periodEvents!.map((e) => e.id)).toContain(task);
+      const utc = await agenda.list(
+        actor(s1, 'UTC'),
+        q('estudiante', 'month', '2026-12-01'),
+      );
+      expect(utc.periodEvents!.find((e) => e.id === classId)?.day).toBe(
+        '2026-12-01',
+      );
+      const oldQuery: AgendaQuery = q('estudiante');
+      oldQuery.view = undefined;
+      const old = await agenda.list(actor(s1), oldQuery);
+      expect(old.periodEvents).toBeUndefined();
+      expect(old.upcoming.length).toBeLessThanOrEqual(8);
+      expect(
+        [...old.events, ...old.upcoming].every((e) =>
+          ['recordatorio', 'tarea', 'clase'].includes(e.kind),
+        ),
+      ).toBe(true);
+      const teacherResult = await agenda.list(actor(teacher), q('docente'));
+      expect(teacherResult.periodEvents!.map((e) => e.id)).toContain(
+        hiddenClass,
+      );
+      expect(teacherResult.periodEvents!.map((e) => e.id)).not.toContain(
+        personal,
+      );
+      expect(
+        (await agenda.list(actor(randomUUID()), q('docente'))).periodEvents,
+      ).toEqual([]);
+      const other = await agenda.list(actor(s2), q('estudiante'));
+      expect(other.periodEvents!.map((e) => e.id)).toEqual([otherReminder]);
+      await db.query(
+        'UPDATE lms.evaluaciones SET publicada=false WHERE id=$1',
+        [exam],
+      );
+      expect(
+        (await agenda.list(actor(s1), q('estudiante'))).periodEvents!.map(
+          (e) => e.id,
+        ),
+      ).not.toContain(exam);
+      const empty = await agenda.list(
+        actor(s1),
+        q('estudiante', 'month', '2001-02-01'),
+      );
+      expect(empty.periodEvents).toEqual([]);
+      expect(empty.days).toEqual([]);
+    } finally {
+      await db.query('ROLLBACK TO SAVEPOINT agenda_regression');
+      await db.query('RELEASE SAVEPOINT agenda_regression');
+    }
+  });
+
+  it('scopes teacher priorities, uses the latest ungraded attempt and limits future classes', async () => {
+    await db.query('SAVEPOINT teaching_attention');
+    try {
+      const database = {
+        query: (sql: string, values: unknown[]) => db.query(sql, values),
+      } as unknown as DatabaseService;
+      const identity = new IdentityService(database);
+      const academic = new AcademicService(
+        database,
+        identity,
+        new ProgressService(database, identity),
+      );
+      const user = {
+        id: teacher,
+        roles: ['docente'],
+        permissions: ['dashboard.teacher', 'teaching.manage'],
+      } as SessionUser;
+      await db.query(
+        `INSERT INTO lms.sesiones_clase(curso_id,modulo_id,docente_id,titulo,plataforma,enlace_privado,inicia_en,termina_en,estado)
+        SELECT $1,$2,$3,'Clase futura '||n,'meet','https://clase.esapiens.test',now()+n*interval '1 day',now()+n*interval '1 day'+interval '1 hour',CASE WHEN n=5 THEN 'cancelada' ELSE 'programada' END FROM generate_series(1,5) n`,
+        [course, mod, teacher],
+      );
+      const result = await academic.overview(user, AcademicRole.Teacher);
+      expect(result.teachingAttention).toMatchObject({
+        pendingGrading: [{ courseId: course, count: 1 }],
+        pendingRequests: 1,
+      });
+      expect(
+        result.teachingAttention?.upcomingClasses.map((c) => c.title),
+      ).toEqual(['Clase futura 1', 'Clase futura 2', 'Clase futura 3']);
+      const unassigned = await academic.overview(
+        { ...user, id: randomUUID() },
+        AcademicRole.Teacher,
+      );
+      expect(unassigned.teachingAttention).toEqual({
+        pendingGrading: [],
+        pendingRequests: 0,
+        upcomingClasses: [],
+      });
+      await expect(
+        academic.overview(
+          { ...user, roles: ['estudiante'] },
+          AcademicRole.Teacher,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await db.query('UPDATE lms.tareas SET publicada=false WHERE id=$1', [
+        task1,
+      ]);
+      expect(
+        (await academic.overview(user, AcademicRole.Teacher)).teachingAttention
+          ?.pendingGrading,
+      ).toEqual([]);
+    } finally {
+      await db.query('ROLLBACK TO SAVEPOINT teaching_attention');
+      await db.query('RELEASE SAVEPOINT teaching_attention');
+    }
+  });
+
+  it('keeps the latest submission and counts only eligible, confirmed attendance', async () => {
+    await db.query('SAVEPOINT progress_regression');
+    try {
+      const recent = randomUUID();
+      await db.query(
+        `INSERT INTO lms.sesiones_clase(id,curso_id,modulo_id,docente_id,titulo,plataforma,enlace_privado,inicia_en,termina_en,estado)
+        VALUES($1,$2,$3,$4,'Clase de prueba','meet','https://clase.esapiens.test',now()-interval '2 days',now()-interval '2 days'+interval '1 hour','finalizada'),
+          (gen_random_uuid(),$2,$3,$4,'Anterior a la matrícula','meet','https://clase.esapiens.test',now()-interval '30 days',now()-interval '30 days'+interval '1 hour','finalizada')`,
+        [recent, course, mod, teacher],
+      );
+      await db.query(
+        `INSERT INTO lms.asistencias(sesion_id,usuario_id,tipo,fuente,verificado_por)
+        VALUES($1,$2,'estudiante','manual',$4),($1,$3,'estudiante','manual',NULL)`,
+        [recent, s1, s2, teacher],
+      );
+      const database = {
+        query: (sql: string, values: unknown[]) => db.query(sql, values),
+      } as unknown as DatabaseService;
+      const progress = new ProgressService(
+        database,
+        new IdentityService(database),
+      );
+      const result = await progress.list(
+        {
+          id: admin,
+          roles: ['administrador'],
+          permissions: ['academic.read'],
+        } as SessionUser,
+        Object.assign(new ProgressQuery(), {
+          role: 'administrador',
+          courseId: course,
+        }),
+      );
+      expect(result.items.find((r) => r.id === enrollment1)).toMatchObject({
+        taskAverage: null,
+        gradedTasks: 0,
+        submittedTasks: 1,
+        attendedClasses: 1,
+        finishedClasses: 1,
+      });
+      expect(result.items.find((r) => r.id === enrollment2)).toMatchObject({
+        taskAverage: 60,
+        gradedTasks: 1,
+        submittedTasks: 1,
+        attendedClasses: 0,
+        finishedClasses: 1,
+      });
+    } finally {
+      await db.query('ROLLBACK TO SAVEPOINT progress_regression');
+      await db.query('RELEASE SAVEPOINT progress_regression');
+    }
   });
 });
