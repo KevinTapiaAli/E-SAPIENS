@@ -18,7 +18,10 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
     category = randomUUID();
   const session = (role: string, permissions: string[]) =>
     ({ id: randomUUID(), roles: [role], permissions }) as SessionUser;
-  const admin = session('administrador', ['commerce.manage', 'academic.read']);
+  const admin = session('administrador_general', [
+    'commerce.manage',
+    'academic.read',
+  ]);
   const teacher = session('docente', ['teaching.manage']);
   const student = session('estudiante', ['classroom.study']);
   const outsider = session('estudiante', ['classroom.study']);
@@ -116,6 +119,9 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
     }
   });
   it('compra pendiente → revisión → acceso → examen → nota, con propiedad e idempotencia', async () => {
+    await expect(
+      commerce.pending({ ...admin, roles: ['administrador'] }, { limit: 24 }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     const plan = await commerce.createPlan(admin, {
       courseId: course,
       name: 'Plan de prueba aislado',
