@@ -10,6 +10,11 @@ import type {
   PublicPage,
 } from '@esapiens/contracts';
 import { PublicListQueryDto } from '../../common/http/dto/public-list-query.dto';
+import {
+  CreatePaymentOrderDto,
+  ReviewTransferDto,
+  SubmitTransferReceiptDto,
+} from '../../modules/payments/payments.dto';
 import { ServiceClient } from './service-client';
 
 function queryString(query: PublicListQueryDto): string {
@@ -110,5 +115,34 @@ export class RemoteDataCenterService {
       'analytics',
       `analytics/data-center/export?${this.params(query)}`,
     );
+  }
+}
+
+@Injectable()
+export class RemotePaymentsService {
+  constructor(private readonly client: ServiceClient) {}
+
+  createOrder(dto: CreatePaymentOrderDto) {
+    return this.client.request<unknown>('payments', 'payments/orders', dto);
+  }
+
+  submitReceipt(paymentId: string, dto: SubmitTransferReceiptDto) {
+    return this.client.request<unknown>(
+      'payments',
+      `payments/${encodeURIComponent(paymentId)}/receipt`,
+      dto,
+    );
+  }
+
+  reviewTransfer(paymentId: string, dto: ReviewTransferDto) {
+    return this.client.request<unknown>(
+      'payments',
+      `payments/${encodeURIComponent(paymentId)}/review`,
+      dto,
+    );
+  }
+
+  listMyTransfers() {
+    return this.client.request<unknown[]>('payments', 'payments/my-transfers');
   }
 }
