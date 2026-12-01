@@ -37,7 +37,6 @@ export class DomainProxyController {
       throw new NotFoundException();
     const headers: Record<string, string> = {};
     for (const name of [
-      'authorization',
       'cookie',
       'origin',
       'sec-fetch-site',
