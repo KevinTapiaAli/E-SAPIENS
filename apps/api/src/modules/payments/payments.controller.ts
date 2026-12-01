@@ -9,7 +9,12 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
   CreatePaymentOrderDto,
@@ -19,8 +24,9 @@ import {
 import { PaymentsService } from './payments.service';
 
 @ApiTags('Payments & Transfers')
+@ApiCookieAuth()
 @ApiBearerAuth()
-@Controller('payments')
+@Controller('api/v1/payments')
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
@@ -48,7 +54,7 @@ export class PaymentsController {
       }
     }
     throw new UnauthorizedException(
-      'Token JWT válido requerido para operar en el microservicio de pagos.',
+      'Sesión o token JWT válido requerido para operar en el microservicio de pagos.',
     );
   }
 
@@ -95,7 +101,8 @@ export class PaymentsController {
 
   @Patch(':id/review')
   @ApiOperation({
-    summary: 'Aprobar o rechazar transferencia y activar matrícula automáticamente',
+    summary:
+      'Aprobar o rechazar transferencia y activar matrícula automáticamente',
   })
   reviewTransfer(
     @Param('id') id: string,
