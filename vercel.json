@@ -72,6 +72,36 @@
   },
   "rewrites": [
     {
+      "source": "/api/docs/swagger-ui-bundle.js",
+      "destination": {
+        "service": "web"
+      }
+    },
+    {
+      "source": "/api/docs/swagger-ui-standalone-preset.js",
+      "destination": {
+        "service": "web"
+      }
+    },
+    {
+      "source": "/api/docs/swagger-ui.css",
+      "destination": {
+        "service": "web"
+      }
+    },
+    {
+      "source": "/api/docs/favicon-16x16.png",
+      "destination": {
+        "service": "web"
+      }
+    },
+    {
+      "source": "/api/docs/favicon-32x32.png",
+      "destination": {
+        "service": "web"
+      }
+    },
+    {
       "source": "/api/v1/:path*",
       "destination": {
         "service": "gateway"
