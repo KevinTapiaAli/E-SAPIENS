@@ -12,27 +12,28 @@ export function createApiDocument(app: INestApplication) {
   const config = new DocumentBuilder()
     .setTitle('E-SAPIENS API')
     .setDescription(
-      'API REST de identidad, gestión académica, catálogo, biblioteca y analítica. ' +
+      'API REST centralizada de identidad, gestión académica, pagos y transferencias, catálogo, biblioteca y analítica. ' +
         'Los ejemplos son ilustrativos; Execute consulta o modifica la base de datos real. ' +
-        'Crea cuentas aprobadas con account:create. La autenticación usa una cookie HttpOnly de ocho horas, no Bearer. ' +
+        'Crea cuentas aprobadas con account:create. La autenticación usa una cookie HttpOnly de ocho horas o Bearer JWT en servicios internos. ' +
         (security.swaggerOrigin
           ? `En desarrollo abre Swagger desde ${security.swaggerOrigin}/api/docs y ejecuta POST /api/v1/identity/login con tus credenciales. `
           : 'Inicia sesión desde la web en el mismo navegador y host. Las escrituras requieren el origen APP_URL; Swagger local puede autorizarse con SWAGGER_ORIGIN. ') +
-        'El navegador envía la cookie automáticamente; no la pegues en Authorize. ' +
+        'El navegador envía la cookie automáticamente; en endpoints con Bearer JWT puedes usar Authorize. ' +
         'Comprueba GET /api/v1/identity/me y cierra sesión con POST /api/v1/identity/logout. ' +
         'Los permisos, el estado de la cuenta y el acceso al recurso se comprueban en cada operación.',
     )
     .setVersion('1.0')
     .addCookieAuth(security.cookieName)
+    .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
   for (const path of Object.values(document.paths)) {
     for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
       const operation = path[method];
       if (!operation) continue;
-      if (operation.security?.some((scheme) => 'cookie' in scheme)) {
+      if (operation.security?.some((scheme) => 'cookie' in scheme || 'bearer' in scheme)) {
         operation.responses['401'] ??= {
-          description: 'Sesión ausente, vencida o revocada.',
+          description: 'Sesión o token JWT ausente, vencido o revocado.',
         };
         operation.responses['403'] ??= {
           description:
@@ -63,7 +64,7 @@ export function mergeApiDocuments(
   const result: OpenAPIObject = structuredClone(base);
   for (const document of documents) {
     for (const [path, item] of Object.entries(document.paths)) {
-      if (/^\/api\/v1\/(identity|academic)(\/|$)/.test(path))
+      if (/^\/api\/v1\/(identity|academic|payments)(\/|$)/.test(path))
         result.paths[path] = item;
     }
     result.components = {
@@ -85,7 +86,7 @@ export function setupApiSwagger(app: INestApplication) {
       if (!cached || cached.until < Date.now()) {
         const client = app.get(ServiceClient);
         const documents = await Promise.all(
-          (['identity', 'academic'] as const).map((service) =>
+          (['identity', 'academic', 'payments'] as const).map((service) =>
             client.request<OpenAPIObject>(service, 'internal/openapi'),
           ),
         );
@@ -101,7 +102,7 @@ export function setupApiSwagger(app: INestApplication) {
         error: {
           code: 'OPENAPI_UNAVAILABLE',
           message:
-            'Inicia los servicios de identidad y académico para consultar la documentación completa.',
+            'Inicia los servicios de identidad, académico y pagos para consultar la documentación completa.',
         },
       });
     }
@@ -112,7 +113,7 @@ export function setupApiSwagger(app: INestApplication) {
       // Do not embed the gateway-only schema; load the aggregated document.
       spec: null,
       url: '/api/docs-json',
-      persistAuthorization: false,
+      persistAuthorization: true,
       withCredentials: true,
       displayRequestDuration: true,
       validatorUrl: null,
