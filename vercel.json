@@ -43,7 +43,7 @@
           "env": "ACADEMIC_SERVICE_URL"
         }
       ],
-      "buildCommand": "pnpm --filter @esapiens/contracts build && pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-gateway --incremental false",
+      "buildCommand": "pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-gateway --incremental false",
       "functions": {
         "index.cjs": {
           "includeFiles": "../../node_modules/.pnpm/swagger-ui-dist@*/node_modules/swagger-ui-dist/**"
@@ -54,25 +54,25 @@
       "root": "apps/service-content",
       "framework": "nestjs",
       "entrypoint": "index.cjs",
-      "buildCommand": "pnpm --filter @esapiens/contracts build && pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-content --incremental false"
+      "buildCommand": "pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-content --incremental false"
     },
     "analytics": {
       "root": "apps/service-analytics",
       "framework": "nestjs",
       "entrypoint": "index.cjs",
-      "buildCommand": "pnpm --filter @esapiens/contracts build && pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-analytics --incremental false"
+      "buildCommand": "pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-analytics --incremental false"
     },
     "identity": {
       "root": "apps/service-identity",
       "framework": "nestjs",
       "entrypoint": "index.cjs",
-      "buildCommand": "pnpm --filter @esapiens/contracts build && pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-identity --incremental false"
+      "buildCommand": "pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-identity --incremental false"
     },
     "academic": {
       "root": "apps/service-academic",
       "framework": "nestjs",
       "entrypoint": "index.cjs",
-      "buildCommand": "pnpm --filter @esapiens/contracts build && pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-academic --incremental false"
+      "buildCommand": "pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-academic --incremental false"
     }
   },
   "rewrites": [
