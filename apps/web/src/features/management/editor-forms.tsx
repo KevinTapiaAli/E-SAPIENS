@@ -86,12 +86,12 @@ export function CourseEditor({
       router.push(`/portal/administrador/cursos/${result.data.courseId}`);
   }
   return (
-    <form onSubmit={submit} aria-busy={action.pending} className="space-y-5">
+    <form onSubmit={submit} aria-busy={action.pending} className="space-y-4">
       <fieldset
         disabled={!canEdit || action.pending}
-        className="space-y-5 disabled:opacity-70"
+        className="space-y-4 disabled:opacity-70"
       >
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <label className="form-label">
             Nombre de la materia
             <input
@@ -139,7 +139,7 @@ export function CourseEditor({
             maxLength={4000}
           />
         </label>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="form-label">
             Nivel
             <input
@@ -262,10 +262,10 @@ export function ModuleEditor({
     });
   }
   return (
-    <form onSubmit={submit} aria-busy={action.pending} className="space-y-5">
+    <form onSubmit={submit} aria-busy={action.pending} className="space-y-4">
       <fieldset
         disabled={!canEdit || action.pending || (!module && enrolled)}
-        className="space-y-5 disabled:opacity-70"
+        className="space-y-4 disabled:opacity-70"
       >
         <label className="form-label">
           Título del módulo
@@ -366,10 +366,10 @@ export function LessonEditor({
       </p>
     );
   return (
-    <form onSubmit={submit} aria-busy={action.pending} className="space-y-5">
+    <form onSubmit={submit} aria-busy={action.pending} className="space-y-4">
       <fieldset
         disabled={!canEdit || action.pending || (!lesson && enrolled)}
-        className="space-y-5 disabled:opacity-70"
+        className="space-y-4 disabled:opacity-70"
       >
         <label className="form-label">
           Título de la lección

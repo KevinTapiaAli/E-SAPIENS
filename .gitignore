@@ -31,3 +31,7 @@ uploads/
 
 # Copia local antigua del mismo repositorio; no forma parte del monorepo.
 /E-SAPIENS/
+
+# Swagger browser assets generated during the web build
+/apps/web/public/api/docs/
+/apps/api/dist-*/

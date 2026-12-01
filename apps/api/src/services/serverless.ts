@@ -9,18 +9,23 @@ import { ServiceDocumentController } from './service-document.controller';
 /** Reuse one initialized Nest application per function instance. */
 export function createServerlessHandler(module: Type<unknown>, name: string) {
   let application: Promise<INestApplication> | undefined;
+  let stage = 'create';
   async function initialize() {
+    stage = 'create';
     const app = await NestFactory.create(module, {
       bufferLogs: true,
       abortOnError: false,
     });
     try {
       app.useLogger(app.get(Logger));
+      stage = 'http';
       configureHttp(app);
+      stage = 'swagger';
       if (name === 'gateway') setupApiSwagger(app);
       if (name === 'identity' || name === 'academic') {
         app.get(ServiceDocumentController).document = createApiDocument(app);
       }
+      stage = 'init';
       await app.init();
       return app;
     } catch (error) {
@@ -29,7 +34,18 @@ export function createServerlessHandler(module: Type<unknown>, name: string) {
     }
   }
   return async (request: IncomingMessage, response: ServerResponse) => {
-    application ??= initialize().catch(() => {
+    application ??= initialize().catch((error: unknown) => {
+      const failure = error as { name?: string; code?: string; stack?: string };
+      console.error('Service initialization failed', {
+        service: name,
+        stage,
+        type: failure?.name,
+        code: failure?.code,
+        frames: failure?.stack
+          ?.split('\n')
+          .filter((line) => /^\s+at /.test(line))
+          .slice(0, 3),
+      });
       application = undefined;
       // Never expose connection strings or bootstrap internals to clients/logs.
       throw new Error('SERVICE_INITIALIZATION_FAILED');

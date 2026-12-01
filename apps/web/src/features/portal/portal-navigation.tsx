@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { WorkspaceRole } from "@esapiens/contracts";
 import { Icon } from "@/shared/ui/icon";
+import { BrandLogo } from "@/shared/ui/brand-logo";
 import { LogoutButton } from "@/features/auth/logout-button";
 import { currentPortalSpace, portalSpaces } from "./spaces";
 import {
@@ -55,10 +56,7 @@ export function PortalNavigation({
           className="flex min-h-11 items-center gap-3 font-bold"
           aria-label="Inicio del portal E-SAPIENS"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-on-brand">
-            <Icon name="book" />
-          </span>
-          E-SAPIENS
+          <BrandLogo compact />
         </Link>
         {mobile && (
           <button

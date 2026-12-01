@@ -194,7 +194,7 @@ export function PortalShell({
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-[1600px] min-w-0 p-4 sm:p-8 lg:pr-14 xl:pl-10"
+        className="portal-content mx-auto w-full max-w-[1600px] min-w-0 p-4 sm:p-8 lg:pr-14 xl:pl-10"
       >
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
           <nav
