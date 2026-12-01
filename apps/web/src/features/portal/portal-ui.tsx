@@ -16,12 +16,14 @@ export function PortalHeading({
   description: string;
 }) {
   return (
-    <div className="mb-8">
+    <div className="portal-heading mb-6">
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
         {title}
       </h1>
-      <p className="mt-3 max-w-3xl text-muted">{description}</p>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
+        {description}
+      </p>
     </div>
   );
 }

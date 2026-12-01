@@ -220,12 +220,12 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
   ];
   return (
     <div className="space-y-7">
-      <section className="admin-hero relative overflow-hidden rounded-3xl p-6 text-white sm:p-9">
+      <section className="admin-hero relative overflow-hidden rounded-2xl p-5 text-white sm:p-6">
         <div className="relative z-10 max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-100">
             E-SAPIENS · {administrativeLabel(user)}
           </p>
-          <h1 className="mt-4 text-3xl font-bold sm:text-4xl">
+          <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
             Tu comunidad, en perspectiva.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-7 text-blue-50">
@@ -265,14 +265,14 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards
-          .filter(
-            (c) => !["requests", "pendingGrading", "payments"].includes(c.key),
+          .filter((c) =>
+            ["students", "teachers", "courses", "enrollments"].includes(c.key),
           )
           .map((c) => (
             <Link
               key={c.key}
               href={`/portal/administrador/${c.href}`}
-              className={`admin-stat admin-stat-${c.tone} ui-card p-5 transition-transform hover:-translate-y-1`}
+              className={`admin-stat admin-stat-${c.tone} ui-card p-4 hover:border-brand`}
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-medium text-muted">
@@ -382,54 +382,57 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
           </Link>
         </nav>
       </section>
-      <div>
-        <h2 className="text-xl font-semibold">Información detallada</h2>
-        <p className="mt-2 text-sm text-muted">
-          Distribución y evolución del ciclo académico. Usa el Centro de Datos
-          para aplicar filtros.
-        </p>
-      </div>
-      <div className="grid items-start gap-5 xl:grid-cols-2">
-        <DataBars
-          title="Estudiantes por materia"
-          points={data.studentsByCourse}
-          unit="Estudiantes con matrícula activa"
-          note="Cada estudiante se cuenta una vez por materia"
-        />
-        <DataDonut
-          title="Estado de las matrículas"
-          points={data.enrollmentStates.map((p) => ({
-            ...p,
-            label:
-              (
-                {
-                  activa: "Activas",
-                  suspendida: "Suspendidas",
-                  abandonada: "Abandonadas",
-                  cancelada: "Canceladas",
-                } as Record<string, string>
-              )[p.label] ?? p.label,
-          }))}
-        />
-        <Timeline
-          title="Actividad académica reciente"
-          points={data.academicActivity}
-          unit="Eventos por día · últimos 14 días"
-        />
-        <DataBars
-          title="Distribución de docentes y materias"
-          points={data.teacherCourses}
-          unit="Materias asignadas"
-          note="Asignaciones docentes vigentes"
-        />
-        {data.enrollmentTrend.filter((p) => p.value > 0).length > 1 && (
-          <Timeline
-            title="Evolución de inscripciones"
-            points={data.enrollmentTrend}
-            unit="Nuevas matrículas por semana"
+      <details className="portal-disclosure">
+        <summary>Ver gráficos y tendencias</summary>
+        <div>
+          <h2 className="text-xl font-semibold">Información detallada</h2>
+          <p className="mt-2 text-sm text-muted">
+            Distribución y evolución del ciclo académico. Usa el Centro de Datos
+            para aplicar filtros.
+          </p>
+        </div>
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <DataBars
+            title="Estudiantes por materia"
+            points={data.studentsByCourse}
+            unit="Estudiantes con matrícula activa"
+            note="Cada estudiante se cuenta una vez por materia"
           />
-        )}
-      </div>
+          <DataDonut
+            title="Estado de las matrículas"
+            points={data.enrollmentStates.map((p) => ({
+              ...p,
+              label:
+                (
+                  {
+                    activa: "Activas",
+                    suspendida: "Suspendidas",
+                    abandonada: "Abandonadas",
+                    cancelada: "Canceladas",
+                  } as Record<string, string>
+                )[p.label] ?? p.label,
+            }))}
+          />
+          <Timeline
+            title="Actividad académica reciente"
+            points={data.academicActivity}
+            unit="Eventos por día · últimos 14 días"
+          />
+          <DataBars
+            title="Distribución de docentes y materias"
+            points={data.teacherCourses}
+            unit="Materias asignadas"
+            note="Asignaciones docentes vigentes"
+          />
+          {data.enrollmentTrend.filter((p) => p.value > 0).length > 1 && (
+            <Timeline
+              title="Evolución de inscripciones"
+              points={data.enrollmentTrend}
+              unit="Nuevas matrículas por semana"
+            />
+          )}
+        </div>
+      </details>
     </div>
   );
 }

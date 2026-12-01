@@ -17,15 +17,15 @@ import {
 
 export function SpaceChoices({ role }: { role: WorkspaceRole }) {
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2">
       {(["gestion", "aula"] as const).map((space, index) => (
         <Link
           key={space}
           href={`/portal/${role}/${space}`}
           prefetch={false}
-          className="group ui-card flex min-h-72 flex-col p-6 transition-colors hover:border-brand sm:p-8"
+          className="group ui-card portal-shortcut flex min-h-48 flex-col p-5"
         >
-          <div className="mb-6 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between">
             <span
               className={`flex h-14 w-14 items-center justify-center rounded-2xl ${index === 0 ? "bg-brand-soft text-brand" : "bg-accent-soft text-accent"}`}
             >
@@ -33,11 +33,11 @@ export function SpaceChoices({ role }: { role: WorkspaceRole }) {
             </span>
             <span className="text-sm text-muted">0{index + 1}</span>
           </div>
-          <h2 className="text-2xl font-semibold">
-            {portalSpaces[space].title}
-          </h2>
-          <p className="mt-3 text-muted">{portalSpaces[space].description}</p>
-          <span className="mt-8 inline-flex items-center gap-2 font-semibold text-brand">
+          <h2 className="text-xl font-semibold">{portalSpaces[space].title}</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            {portalSpaces[space].description}
+          </p>
+          <span className="mt-5 inline-flex items-center gap-2 font-semibold text-brand">
             Entrar {index === 0 ? "a gestión" : "al aula"} <Icon name="arrow" />
           </span>
         </Link>
@@ -73,13 +73,16 @@ export function SpaceHome({
             : "Selecciona una materia para abrir sus contenidos, entregar o revisar tareas y consultar evaluaciones."
         }
       />
-      <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {links.map((item) => (
+      <nav
+        aria-label="Accesos principales"
+        className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+      >
+        {links.slice(0, 3).map((item) => (
           <Link
             key={item.section}
             href={item.href}
             prefetch={false}
-            className="ui-card p-5 hover:border-brand"
+            className="ui-card portal-shortcut p-4"
           >
             <span className="flex items-center gap-3 font-semibold">
               <Icon name={item.icon} />
@@ -91,7 +94,28 @@ export function SpaceHome({
             </p>
           </Link>
         ))}
-      </div>
+      </nav>
+      {links.length > 3 && (
+        <details className="portal-disclosure mb-6">
+          <summary>Ver todas las opciones ({links.length})</summary>
+          <nav
+            aria-label="Opciones adicionales"
+            className="divide-y divide-line rounded-lg border border-line bg-surface"
+          >
+            {links.slice(3).map((item) => (
+              <Link
+                key={item.section}
+                href={item.href}
+                className="flex min-h-11 items-center gap-3 p-3 text-sm font-medium text-brand hover:bg-brand-soft"
+              >
+                <Icon name={item.icon} />
+                {item.label}
+                <Icon name="arrow" className="ml-auto h-4 w-4" />
+              </Link>
+            ))}
+          </nav>
+        </details>
+      )}
     </>
   );
 }
