@@ -1,7 +1,4 @@
-import { bootstrapService } from './services/bootstrap';
 import { PaymentsServiceModule } from './services/payments.module';
+import { startService } from './services/bootstrap';
 
-void bootstrapService(PaymentsServiceModule, {
-  serviceName: 'service-payments',
-  defaultPort: 4005,
-});
+void startService(PaymentsServiceModule, 'payments', 4005);
