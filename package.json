@@ -11,6 +11,9 @@
     "dev:local": "node scripts/start-local.mjs",
     "dev:apps": "turbo dev",
     "setup:demo": "node scripts/start-local.mjs --demo --prepare-only",
+    "demo:seed": "node scripts/demo-local.mjs",
+    "demo:start": "node scripts/start-local.mjs --compiled",
+    "demo:apps": "turbo run demo:serve --env-mode=loose",
     "infra:up": "docker compose -f docker-compose.dev.yml up -d --wait",
     "build": "turbo build",
     "lint": "turbo lint",
@@ -26,7 +29,8 @@
     "db:init": "node scripts/database.mjs init",
     "db:prepare": "node scripts/database.mjs prepare",
     "db:seed:demo": "node scripts/database.mjs seed-demo",
-    "db:seed:classroom": "node scripts/database.mjs seed-classroom"
+    "db:seed:classroom": "node scripts/database.mjs seed-classroom",
+    "db:seed:deployed-demo": "node scripts/demo-local.mjs --deployed"
   },
   "devDependencies": {
     "prettier": "3.9.6",

@@ -14,6 +14,8 @@ coverage/
 !.vscode/settings.json
 
 # Local DB / dumps / credentials
+/CREDENCIALES_DEMO_LOCAL.txt
+/CREDENCIALES_DEMO_LOCAL.txt.tmp
 *.dump
 *.backup
 **/*credentials*.csv
@@ -35,3 +37,5 @@ uploads/
 # Swagger browser assets generated during the web build
 /apps/web/public/api/docs/
 /apps/api/dist-*/
+
+CREDENCIALES_DEMO_*.txt*

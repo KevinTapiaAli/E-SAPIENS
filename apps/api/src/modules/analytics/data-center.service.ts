@@ -170,6 +170,7 @@ export class DataCenterService {
     limit: number,
     offset: number,
     clock: ReturnType<DataCenterService['period']>,
+    includeSummary = true,
   ) {
     const order =
       {
@@ -186,14 +187,24 @@ export class DataCenterService {
       items: DataCenterRow[];
       courseComparison: DataCenterResult['courseComparison'];
       requestStates: DataCenterResult['requestStates'];
+      trackingSince: Date;
+      courseOptions: DataCenterResult['courseOptions'];
     }>(
-      `${dataCenterCte}, summary AS (${summarySelect}), data_rows AS (${rowSelects[query.indicator]}),
+      `${dataCenterCte}, ${includeSummary ? `summary AS (${summarySelect}),` : 'export_period AS (SELECT $12::timestamptz AS previous_from),'} data_rows AS (${rowSelects[query.indicator]}),
       page AS (SELECT id,label,course_id,courses,cells,row_number() OVER(ORDER BY ${order} ${direction} NULLS LAST,id) AS position
         FROM data_rows ORDER BY ${order} ${direction} NULLS LAST,id LIMIT $14 OFFSET $15)
-      SELECT (SELECT value FROM summary) AS summary,(SELECT count(*)::int FROM data_rows) AS total,
+      SELECT ${
+        includeSummary
+          ? `(SELECT value FROM summary) AS summary,
+        (SELECT enabled_at FROM lms.web_analytics_config WHERE singleton) AS "trackingSince",
+        coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'title',titulo) ORDER BY lower(titulo),id)
+          FROM (SELECT id,titulo FROM lms.cursos ORDER BY lower(titulo),id LIMIT 501) options),'[]') AS "courseOptions",
         coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'title',titulo,'students',students,'averageProgress',progress) ORDER BY lower(titulo),id)
           FROM (SELECT id,titulo,students,progress FROM course_measures ORDER BY lower(titulo),id LIMIT 10) comparison),'[]') AS "courseComparison",
-        (SELECT jsonb_build_object('pending',count(*) FILTER(WHERE estado='pendiente'),'approved',count(*) FILTER(WHERE estado='aprobada'),'rejected',count(*) FILTER(WHERE estado='rechazada')) FROM selected_requests) AS "requestStates",
+        (SELECT jsonb_build_object('pending',count(*) FILTER(WHERE estado='pendiente'),'approved',count(*) FILTER(WHERE estado='aprobada'),'rejected',count(*) FILTER(WHERE estado='rechazada')) FROM selected_requests) AS "requestStates",`
+          : ''
+      }
+        (SELECT count(*)::int FROM data_rows) AS total,
         coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'label',label,'courseId',course_id,'courses',courses,'values',cells) ORDER BY position) FROM page),'[]') AS items`,
       [
         null,
@@ -218,7 +229,7 @@ export class DataCenterService {
 
   async query(query: DataCenterQuery): Promise<DataCenterResult> {
     const clock = this.period(query);
-    const [records, traffic, config, options] = await Promise.all([
+    const [records, traffic] = await Promise.all([
       this.records(
         query,
         query.pageSize,
@@ -231,14 +242,8 @@ export class DataCenterService {
         clock.period.previousFrom,
         query.courseId ?? null,
       ]),
-      this.db.query<{ enabled_at: Date }>(
-        'SELECT enabled_at FROM lms.web_analytics_config WHERE singleton',
-      ),
-      this.db.query<{ id: string; title: string }>(
-        'SELECT id,titulo AS title FROM lms.cursos ORDER BY lower(titulo),id LIMIT 501',
-      ),
     ]);
-    const trackingSince = config.rows[0].enabled_at.toISOString();
+    const trackingSince = records.trackingSince.toISOString();
     return {
       ...clock,
       trackingSince,
@@ -253,8 +258,8 @@ export class DataCenterService {
       page: query.page,
       pageSize: query.pageSize,
       total: records.total,
-      courseOptions: options.rows.slice(0, 500),
-      courseOptionsTruncated: options.rows.length > 500,
+      courseOptions: records.courseOptions.slice(0, 500),
+      courseOptionsTruncated: records.courseOptions.length > 500,
       courseComparison: records.courseComparison,
       requestStates: records.requestStates,
     };
@@ -262,7 +267,7 @@ export class DataCenterService {
 
   async export(query: DataCenterQuery): Promise<DataCenterExport> {
     const clock = this.period(query);
-    const records = await this.records(query, exportLimit, 0, clock);
+    const records = await this.records(query, exportLimit, 0, clock, false);
     const columns = dataCenterColumns[query.indicator];
     const csv = [
       ['Nombre / día UTC', ...columns.map((c) => c.label), 'Materias asignadas']

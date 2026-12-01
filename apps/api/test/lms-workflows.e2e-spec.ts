@@ -30,10 +30,13 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
       process.env.NODE_ENV === 'production' ||
       !['local', 'test'].includes(process.env.APP_ENV ?? '') ||
       !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-      !['/esapiens', '/esapiens_test'].includes(url.pathname)
+      !(
+        ['/esapiens', '/esapiens_test'].includes(url.pathname) ||
+        (url.pathname === '/esapiens_demo_local' && url.port === '55433')
+      )
     )
       throw new Error(
-        'Esta prueba solo admite esapiens/esapiens_test en un entorno local/test.',
+        'Esta prueba exige una base local/test o esapiens_demo_local en el puerto 55433.',
       );
     client = new Client({
       connectionString: url.toString(),
