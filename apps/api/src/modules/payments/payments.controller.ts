@@ -2,20 +2,18 @@ import {
   Body,
   Controller,
   Get,
-  Headers,
+  Header,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
+  Req,
   Res,
-  UnauthorizedException,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiCookieAuth,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
-import type { Response } from 'express';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+import { IdentitySecurityService } from '../identity/identity-security.service';
+import { IdentityService } from '../identity/identity.service';
 import {
   CreatePaymentOrderDto,
   ReviewTransferDto,
@@ -25,116 +23,101 @@ import { PaymentsService } from './payments.service';
 
 @ApiTags('Payments & Transfers')
 @ApiCookieAuth()
-@ApiBearerAuth()
 @Controller('api/v1/payments')
 export class PaymentsController {
-  constructor(private readonly paymentsService: PaymentsService) {}
+  constructor(
+    private readonly paymentsService: PaymentsService,
+    private readonly identity: IdentityService,
+    private readonly security: IdentitySecurityService,
+  ) {}
 
-  private extractUserId(
-    authHeader?: string,
-    forwardedUserId?: string,
-  ): string {
-    if (forwardedUserId) {
-      return forwardedUserId;
-    }
-    if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.slice(7);
-      const parts = token.split('.');
-      if (parts.length === 3) {
-        try {
-          const payload = JSON.parse(
-            Buffer.from(parts[1], 'base64url').toString('utf8'),
-          );
-          if (payload?.sub) {
-            return payload.sub;
-          }
-        } catch {
-          throw new UnauthorizedException('Token JWT malformado.');
-        }
-      }
-    }
-    throw new UnauthorizedException(
-      'Sesión o token JWT válido requerido para operar en el microservicio de pagos.',
-    );
+  private async user(req: Request, write = false) {
+    if (write) this.security.checkOrigin(req);
+    return this.identity.authenticate(this.security.token(req));
   }
 
   @Post('orders')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Crear orden de pago para inscripción a un curso',
+    summary: 'Crear orden idempotente con precio autorizado por el servidor',
   })
-  createOrder(
-    @Headers('authorization') auth: string,
-    @Headers('x-user-id') userIdHeader: string,
-    @Body() dto: CreatePaymentOrderDto,
-  ) {
-    const userId = this.extractUserId(auth, userIdHeader);
-    return this.paymentsService.createOrder(userId, dto);
+  async createOrder(@Req() req: Request, @Body() dto: CreatePaymentOrderDto) {
+    return this.paymentsService.createOrder(await this.user(req, true), dto);
   }
 
-  @Post(':id/receipt')
+  @Post('orders/:orderId/receipt')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Subir comprobante de transferencia bancaria o QR',
+    summary: 'Registrar referencia bancaria y adjuntar comprobante de transferencia/QR',
   })
-  submitReceipt(
-    @Param('id') id: string,
-    @Headers('authorization') auth: string,
-    @Headers('x-user-id') userIdHeader: string,
+  async submitReceipt(
+    @Req() req: Request,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: SubmitTransferReceiptDto,
   ) {
-    const userId = this.extractUserId(auth, userIdHeader);
-    return this.paymentsService.submitReceipt(id, userId, dto);
+    return this.paymentsService.submitReceipt(
+      await this.user(req, true),
+      orderId,
+      dto,
+    );
   }
 
   @Get(':id/receipt/download')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Descargar comprobante de transferencia adjunto',
+    summary: 'Descargar comprobante adjunto (solo propietario o administrador)',
   })
-  async downloadReceipt(@Param('id') id: string, @Res() res: Response) {
-    const file = await this.paymentsService.downloadReceipt(id);
+  async downloadReceipt(
+    @Req() req: Request,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    const file = await this.paymentsService.downloadReceipt(
+      await this.user(req, false),
+      id,
+    );
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${file.filename}"`,
+      `attachment; filename="${file.filename.replace(/["\r\n]/g, '')}"`,
     );
     res.send(file.data);
   }
 
   @Patch(':id/review')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary:
-      'Aprobar o rechazar transferencia y activar matrícula automáticamente',
+    summary: 'Administrador: aprobar o rechazar transferencia y activar matrícula',
   })
-  reviewTransfer(
-    @Param('id') id: string,
-    @Headers('authorization') auth: string,
-    @Headers('x-user-id') reviewerHeader: string,
+  async reviewTransfer(
+    @Req() req: Request,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReviewTransferDto,
   ) {
-    const reviewerId = this.extractUserId(auth, reviewerHeader);
-    return this.paymentsService.reviewTransfer(id, reviewerId, dto);
+    return this.paymentsService.reviewTransfer(
+      await this.user(req, true),
+      id,
+      dto,
+    );
   }
 
   @Get('my-transfers')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Listar historial de pagos y transferencias del estudiante',
+    summary: 'Estudiante: listar historial propio de órdenes y transferencias',
   })
-  listMyTransfers(
-    @Headers('authorization') auth: string,
-    @Headers('x-user-id') userIdHeader: string,
-  ) {
-    const userId = this.extractUserId(auth, userIdHeader);
-    return this.paymentsService.listByUser(userId);
+  async listMyTransfers(@Req() req: Request) {
+    return this.paymentsService.listByUser(await this.user(req, false));
   }
 
   @Get('pending-reviews')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Listar transferencias pendientes de validación administrativa',
+    summary: 'Administrador: listar transferencias pendientes de validación',
   })
-  listPendingReviews(
-    @Headers('authorization') auth: string,
-    @Headers('x-user-id') userIdHeader: string,
-  ) {
-    this.extractUserId(auth, userIdHeader);
-    return this.paymentsService.listPendingReviews();
+  async listPendingReviews(@Req() req: Request) {
+    return this.paymentsService.listPendingReviews(
+      await this.user(req, false),
+    );
   }
 }
