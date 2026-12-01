@@ -1,5 +1,4 @@
 "use client";
-
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
@@ -7,18 +6,16 @@ import { usePathname } from "next/navigation";
 import type { WorkspaceRole } from "@esapiens/contracts";
 import { Icon } from "@/shared/ui/icon";
 import styles from "./agenda-drawer.module.css";
-
 const Calendar = dynamic(
-  () => import("./portal-agenda").then((module) => module.PortalAgenda),
+  () => import("./portal-agenda").then((m) => m.PortalAgenda),
   {
     loading: () => (
-      <p role="status" className="p-6 text-sm text-muted">
-        Cargando calendario…
+      <p role="status" className="p-4 text-sm text-muted">
+        Cargando…
       </p>
     ),
   },
 );
-
 export function AgendaDrawer({
   role,
   timeZone,
@@ -27,74 +24,133 @@ export function AgendaDrawer({
   timeZone: string;
 }) {
   const id = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keyboard = useRef(false);
+  const [state, setState] = useState({ path: pathname, visible: false });
+  const open = state.path === pathname && state.visible;
+  function cancelClose() {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }
+  function close(restore = false) {
+    cancelClose();
+    setState({ path: pathname, visible: false });
+    if (restore) button.current?.focus();
+  }
+  function show() {
+    cancelClose();
+    setState({ path: pathname, visible: true });
+  }
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
   useEffect(() => {
-    dialog.current?.close();
-  }, [pathname]);
-
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (e.target instanceof Node && !root.current?.contains(e.target))
+        setState({ path: pathname, visible: false });
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open, pathname]);
   return (
-    <>
+    <div
+      ref={root}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") {
+          keyboard.current = false;
+          show();
+        }
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse" && !keyboard.current) {
+          cancelClose();
+          timer.current = setTimeout(() => close(), 220);
+        }
+      }}
+      onFocusCapture={cancelClose}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
+      }}
+      onKeyDown={(e) => {
+        keyboard.current = true;
+        if (e.key === "Escape" && open) {
+          e.preventDefault();
+          e.stopPropagation();
+          close(true);
+        }
+      }}
+    >
       <button
         ref={button}
         type="button"
         className={styles.trigger}
-        aria-label="Abrir mi calendario"
+        aria-label="Abrir calendario"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => {
-          setOpen(true);
-          dialog.current?.showModal();
+        onClick={(e) => {
+          keyboard.current = e.detail === 0;
+          if (open && e.detail > 0) {
+            close();
+            return;
+          }
+          show();
+          if (e.detail === 0)
+            requestAnimationFrame(() =>
+              panel.current
+                ?.querySelector<HTMLButtonElement>("button")
+                ?.focus(),
+            );
         }}
       >
         <Icon name="calendar" />
         <span>Calendario</span>
       </button>
-      <dialog
-        ref={dialog}
+      <section
+        ref={panel}
         id={id}
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby={id + "-heading"}
+        hidden={!open}
         className={styles.drawer}
-        aria-labelledby={`${id}-heading`}
-        onClose={() => {
-          setOpen(false);
-          button.current?.focus();
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) dialog.current?.close();
-        }}
       >
         <div className={styles.content}>
           <div className={styles.header}>
-            <div>
-              <p className="eyebrow">Organiza tu semana</p>
-              <h2 id={`${id}-heading`} className="mt-1 text-xl font-semibold">
-                Mi calendario
-              </h2>
-            </div>
+            <h2 id={id + "-heading"} className="text-lg font-semibold">
+              Calendario
+            </h2>
             <button
               type="button"
               className="icon-button"
               aria-label="Cerrar calendario"
-              onClick={() => dialog.current?.close()}
+              onClick={() => close(true)}
             >
               <Icon name="close" />
             </button>
           </div>
-          <Link
-            href={`/portal/${role}/agenda`}
-            className="text-link mb-4 inline-flex min-h-11 items-center text-sm"
-            onClick={() => dialog.current?.close()}
-          >
-            Abrir agenda completa: mes, semana y próximos eventos →
-          </Link>
           {open && (
             <Calendar key={role} role={role} timeZone={timeZone} compact />
           )}
+          <Link
+            href={`/portal/${role}/agenda`}
+            className="text-link flex min-h-11 items-center justify-center text-sm"
+            onClick={() => close()}
+          >
+            Ver agenda completa →
+          </Link>
         </div>
-      </dialog>
-    </>
+      </section>
+    </div>
   );
 }

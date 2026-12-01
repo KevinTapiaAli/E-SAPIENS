@@ -177,7 +177,10 @@ export function AgendaCalendar({
           {children}
         </div>
       </div>
-      <p id={hintId} className="mt-3 text-xs leading-5 text-muted">
+      <p
+        id={hintId}
+        className={compact ? "sr-only" : "mt-3 text-xs leading-5 text-muted"}
+      >
         Desliza a los lados o usa las flechas para cambiar de {unit}. Dentro del
         calendario, las flechas recorren los días.
       </p>

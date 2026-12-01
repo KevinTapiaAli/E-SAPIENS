@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   AgendaEvent,
   AgendaHolidays,
@@ -38,6 +38,31 @@ const shortFormatter = new Intl.DateTimeFormat("es-BO", {
 const labelDate = (day: string, short = false) =>
   (short ? shortFormatter : dateFormatter).format(new Date(`${day}T12:00:00Z`));
 const eventKey = (event: AgendaEvent) => `${event.kind}:${event.id}`;
+
+function EventAction({
+  event,
+  role,
+  onSelect,
+  className,
+  children,
+}: {
+  event: AgendaEvent;
+  role: WorkspaceRole;
+  onSelect: () => void;
+  className: string;
+  children: ReactNode;
+}) {
+  const href = eventPath(event, role);
+  return href ? (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <button type="button" onClick={onSelect} className={className}>
+      {children}
+    </button>
+  );
+}
 
 function EventDetails({
   event,
@@ -464,7 +489,7 @@ export function PortalAgenda({
             ))}
           </div>
         )}
-        <div className={`mt-4 grid gap-3 ${compact ? "" : "sm:grid-cols-2"}`}>
+        <div className={compact ? "hidden" : "mt-4 grid gap-3 sm:grid-cols-2"}>
           <label className="form-label">
             Tipo de actividad
             <select
@@ -499,7 +524,9 @@ export function PortalAgenda({
         </div>
         <ul
           aria-label="Leyenda de actividades"
-          className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs"
+          className={
+            compact ? "hidden" : "mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs"
+          }
         >
           {Object.entries(agendaLabels).map(([kind, label]) => (
             <li
@@ -563,7 +590,7 @@ export function PortalAgenda({
                     aria-pressed={date === day}
                     aria-current={date === today ? "date" : undefined}
                     aria-label={`${labelDate(date)}${date === today ? ", hoy" : ""}, ${activity?.count ?? 0} actividades, ${activity?.pending ?? 0} pendientes`}
-                    className={`flex min-w-0 flex-col items-center justify-center rounded-xl border px-0.5 py-2 text-sm ${compact ? "min-h-11" : "min-h-16 sm:min-h-20"} ${date === day ? "border-brand bg-brand text-on-brand ring-2 ring-brand ring-offset-2 ring-offset-surface" : date === today ? "border-brand bg-brand-soft" : "border-line hover:bg-surface-soft"}`}
+                    className={`flex min-w-0 flex-col items-center justify-center rounded-xl border px-0.5 py-2 text-sm ${compact ? "h-12" : "min-h-16 sm:min-h-20"} ${date === day ? "border-brand bg-brand text-on-brand ring-2 ring-brand ring-offset-2 ring-offset-surface" : date === today ? "border-brand bg-brand-soft" : "border-line hover:bg-surface-soft"}`}
                     onKeyDown={(event) => {
                       const moves: Record<string, number> = {
                         ArrowLeft: -1,
@@ -593,7 +620,7 @@ export function PortalAgenda({
                     }}
                   >
                     <strong>{Number(date.slice(-2))}</strong>
-                    {!!activity?.pending && (
+                    {!compact && !!activity?.pending && (
                       <span
                         className={`mt-1 text-[9px] font-semibold ${date === day ? "" : "text-warning"}`}
                         title={`${activity.pending} pendientes`}
@@ -604,11 +631,12 @@ export function PortalAgenda({
                     )}
                     {!!activity?.count && (
                       <span className="mt-1 text-[10px]">
+                        {compact ? "● " : ""}
                         {activity.count}
                         <span className="sr-only"> actividades</span>
                       </span>
                     )}
-                    {!!activity?.count && (
+                    {!compact && !!activity?.count && (
                       <span
                         className="mt-1 flex flex-wrap justify-center gap-0.5"
                         aria-hidden="true"
@@ -632,11 +660,16 @@ export function PortalAgenda({
             {labelDate(period.to, true)}
           </h2>
         )}
-        <p className="mt-4 text-xs leading-6 text-muted">
+        <p
+          className={compact ? "sr-only" : "mt-4 text-xs leading-6 text-muted"}
+        >
           Zona horaria: {timeZone}. Las evaluaciones muestran la fecha de su
           registro o el vencimiento real de un intento.
         </p>
-        <p role="status" className="mt-2 text-xs leading-6 text-muted">
+        <p
+          role="status"
+          className={compact ? "sr-only" : "mt-2 text-xs leading-6 text-muted"}
+        >
           {holidayPending
             ? "Consultando feriados informativos…"
             : holidayAvailable
@@ -658,7 +691,7 @@ export function PortalAgenda({
               Reintentar
             </button>
           </>
-        ) : (
+        ) : compact && selection.day ? null : (
           <div className="mt-5 border-t border-line pt-5">
             <h2 className="font-semibold">
               {activeView === "month"
@@ -667,7 +700,7 @@ export function PortalAgenda({
                   ? "Actividades de la semana"
                   : "Próximos eventos"}
             </h2>
-            <p className="mt-2 text-xs text-muted">
+            <p className={compact ? "sr-only" : "mt-2 text-xs text-muted"}>
               {activeView === "month"
                 ? "Clases, tareas, evaluaciones y recordatorios pendientes de los próximos 30 días."
                 : `${events.length} actividades disponibles con el filtro seleccionado.`}
@@ -678,10 +711,11 @@ export function PortalAgenda({
               >
                 {listEvents.map((event) => (
                   <li key={eventKey(event)}>
-                    <button
-                      type="button"
-                      onClick={() => selectEvent(event)}
-                      className={`w-full rounded-xl border p-3 text-left hover:border-brand ${eventKey(event) === eventKey(selectedEvent ?? event) && selectedEvent ? "border-brand bg-brand-soft" : "border-line"}`}
+                    <EventAction
+                      event={event}
+                      role={role}
+                      onSelect={() => selectEvent(event)}
+                      className={`block w-full rounded-xl border p-3 text-left hover:border-brand ${eventKey(event) === eventKey(selectedEvent ?? event) && selectedEvent ? "border-brand bg-brand-soft" : "border-line"}`}
                     >
                       <span
                         className={`flex items-center gap-2 text-xs font-semibold ${styles[event.kind]}`}
@@ -698,7 +732,7 @@ export function PortalAgenda({
                           {event.course}
                         </span>
                       )}
-                    </button>
+                    </EventAction>
                   </li>
                 ))}
               </ul>
@@ -716,7 +750,13 @@ export function PortalAgenda({
             )}
           </div>
         )}
-        <div className="mt-5 flex flex-wrap gap-3 border-t border-line pt-5">
+        <div
+          className={
+            compact
+              ? "hidden"
+              : "mt-5 flex flex-wrap gap-3 border-t border-line pt-5"
+          }
+        >
           <button
             type="button"
             disabled={pending}
@@ -744,71 +784,73 @@ export function PortalAgenda({
         </div>
         <ActionFeedback feedback={exportFeedback} />
       </section>
-      <section
-        className={`ui-card min-w-0 ${compact ? "p-4" : "p-5 sm:p-6"}`}
-        aria-label="Detalle del día y de la actividad"
-      >
-        <p className="eyebrow">Día seleccionado</p>
-        <h2 className="mt-2 text-xl font-semibold">{labelDate(day)}</h2>
-        {!pending &&
-          data &&
-          (selectedEvents.length ? (
-            <>
-              <p className="mt-2 text-sm text-muted">
-                {selectedEvents.length} actividades. Elige una para abrir su
-                detalle.
+      {(!compact || selection.day) && (
+        <section
+          className={`ui-card min-w-0 ${compact ? "p-4" : "p-5 sm:p-6"}`}
+          aria-label="Detalle del día y de la actividad"
+        >
+          <p className="eyebrow">Día seleccionado</p>
+          <h2 className="mt-2 text-xl font-semibold">
+            {labelDate(day, compact)}
+          </h2>
+          {!pending &&
+            data &&
+            (selectedEvents.length ? (
+              <>
+                <p className={compact ? "sr-only" : "mt-2 text-sm text-muted"}>
+                  {selectedEvents.length} actividades. Elige una para abrir su
+                  detalle.
+                </p>
+                <ul className="mt-4 space-y-2">
+                  {selectedEvents.map((event) => (
+                    <li key={eventKey(event)}>
+                      <EventAction
+                        event={event}
+                        role={role}
+                        onSelect={() => setSelectedKey(eventKey(event))}
+                        className={`flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm ${eventKey(event) === eventKey(selectedEvent ?? event) ? "border-brand bg-brand-soft" : "border-line hover:border-brand"}`}
+                      >
+                        <span
+                          className={`${styles.dot} ${styles[event.kind]}`}
+                          aria-hidden="true"
+                        />
+                        <span className="break-words">{event.title}</span>
+                        {event.done && (
+                          <span className="ml-auto text-xs text-success">
+                            Hecho
+                          </span>
+                        )}
+                      </EventAction>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="my-5 text-sm text-muted">
+                No hay actividades para este día y filtro. Puedes añadir un
+                recordatorio personal.
               </p>
-              <ul className="mt-4 space-y-2">
-                {selectedEvents.map((event) => (
-                  <li key={eventKey(event)}>
-                    <button
-                      type="button"
-                      aria-pressed={
-                        eventKey(event) === eventKey(selectedEvent ?? event)
-                      }
-                      onClick={() => setSelectedKey(eventKey(event))}
-                      className={`flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm ${eventKey(event) === eventKey(selectedEvent ?? event) ? "border-brand bg-brand-soft" : "border-line hover:border-brand"}`}
-                    >
-                      <span
-                        className={`${styles.dot} ${styles[event.kind]}`}
-                        aria-hidden="true"
-                      />
-                      <span className="break-words">{event.title}</span>
-                      {event.done && (
-                        <span className="ml-auto text-xs text-success">
-                          Hecho
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
+            ))}
+          {selectedEvent && (!compact || !eventPath(selectedEvent, role)) && (
+            <EventDetails
+              event={selectedEvent}
+              role={role}
+              timeZone={timeZone}
+              onSaved={refresh}
+            />
+          )}
+          {compact ? (
+            <details className="mt-5">
+              <summary className="text-link cursor-pointer py-3 text-sm">
+                Añadir recordatorio personal
+              </summary>
+              <ReminderForm key={day} day={day} role={role} onSaved={refresh} />
+            </details>
           ) : (
-            <p className="my-5 text-sm text-muted">
-              No hay actividades para este día y filtro. Puedes añadir un
-              recordatorio personal.
-            </p>
-          ))}
-        {selectedEvent && (
-          <EventDetails
-            event={selectedEvent}
-            role={role}
-            timeZone={timeZone}
-            onSaved={refresh}
-          />
-        )}
-        {compact ? (
-          <details className="mt-5">
-            <summary className="text-link cursor-pointer py-3 text-sm">
-              Añadir recordatorio personal
-            </summary>
             <ReminderForm key={day} day={day} role={role} onSaved={refresh} />
-          </details>
-        ) : (
-          <ReminderForm key={day} day={day} role={role} onSaved={refresh} />
-        )}
-      </section>
+          )}
+        </section>
+      )}
     </div>
   );
 }
