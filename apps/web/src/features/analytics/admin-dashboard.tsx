@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { administrativeLabel } from "@/features/portal/navigation";
 import type { SessionUser } from "@esapiens/contracts";
 import { readPrivateApi } from "@/features/auth/server";
 import { isRecord } from "@/shared/api/public-api";
@@ -222,7 +223,7 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
       <section className="admin-hero relative overflow-hidden rounded-3xl p-6 text-white sm:p-9">
         <div className="relative z-10 max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-100">
-            E-SAPIENS · Dirección académica
+            E-SAPIENS · {administrativeLabel(user)}
           </p>
           <h1 className="mt-4 text-3xl font-bold sm:text-4xl">
             Tu comunidad, en perspectiva.
@@ -232,6 +233,12 @@ export async function AdminDashboard({ user }: { user: SessionUser }) {
             docentes y transforma los datos en decisiones.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              href="/portal/administrador/direccion"
+              className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-indigo-900"
+            >
+              Gestionar equipo y responsabilidades
+            </Link>
             <Link
               href="/portal/administrador/datos"
               className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-indigo-900"

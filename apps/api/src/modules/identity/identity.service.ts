@@ -168,7 +168,12 @@ export class IdentityService {
             ['administrador', 'administrador_general'].includes(r),
           )
         : user.roles.includes(role);
-    if (!hasRole || !user.permissions.includes(expected))
+    if (
+      !hasRole ||
+      !user.permissions.includes(expected) ||
+      (expected === 'commerce.manage' &&
+        !user.roles.includes('administrador_general'))
+    )
       throw new ForbiddenException({
         code: 'INSUFFICIENT_PERMISSION',
         message: 'Tu cuenta no tiene permiso para acceder a esta sección.',

@@ -47,9 +47,11 @@ export class AcademicCoursesQuery extends AcademicListQuery {
   role: AcademicRole;
 }
 export class AcademicPeopleQuery extends AcademicListQuery {
-  @ApiPropertyOptional({ enum: ['estudiante', 'docente', 'todos'] })
-  @IsIn(['estudiante', 'docente', 'todos'])
-  kind: 'estudiante' | 'docente' | 'todos' = 'todos';
+  @ApiPropertyOptional({
+    enum: ['estudiante', 'docente', 'administrador', 'todos'],
+  })
+  @IsIn(['estudiante', 'docente', 'administrador', 'todos'])
+  kind: 'estudiante' | 'docente' | 'administrador' | 'todos' = 'todos';
 
   @ApiPropertyOptional({
     enum: ['aprobado', 'pendiente', 'rechazado', 'suspendido', 'todos'],

@@ -6,7 +6,14 @@ export const roleLabels: Record<WorkspaceRole, string> = {
   docente: "Docente",
   estudiante: "Estudiante",
 };
+export function administrativeLabel(user: SessionUser): string {
+  return user.roles.includes("administrador_general")
+    ? "Administrador general"
+    : "Director académico";
+}
+
 export type PortalSection =
+  | "direccion"
   | "gestion"
   | "aula"
   | "agenda"
@@ -28,6 +35,7 @@ export type PortalSection =
   | "cuenta";
 
 export const sectionDescriptions: Record<PortalSection, string> = {
+  direccion: "Responsables, funciones y gestión del equipo académico.",
   gestion: "Consulta materias, inscripciones, historial y pagos.",
   aula: "Trabaja en tus contenidos, tareas, evaluaciones y avances.",
   agenda:
@@ -123,6 +131,13 @@ export function portalNavigation(
     },
   ];
   if (role === "administrador") {
+    items.push({
+      section: "direccion",
+      label: user.roles.includes("administrador_general")
+        ? "Administración general"
+        : "Dirección académica",
+      icon: "users",
+    });
     if (
       user.permissions.includes("dashboard.admin") &&
       user.permissions.includes("academic.read")

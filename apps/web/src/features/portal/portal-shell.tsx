@@ -10,6 +10,7 @@ import { ProfileAvatar } from "./profile-photo";
 import {
   isPortalItemActive,
   roleLabels,
+  administrativeLabel,
   sectionDescriptions,
   workspaceGuides,
 } from "./navigation";
@@ -126,6 +127,11 @@ export function PortalShell({
         <PortalNavigation
           key={space ?? "selector"}
           role={role}
+          roleLabel={
+            role === "administrador"
+              ? administrativeLabel(user)
+              : roleLabels[role]
+          }
           roles={roles}
           items={items}
           pathname={pathname}
@@ -193,8 +199,10 @@ export function PortalShell({
           </button>
           <div className="min-w-0">
             <p className="text-xs text-muted">
-              {roleLabels[role]} ·{" "}
-              {space ? portalSpaces[space].title : "Mis espacios"}
+              {role === "administrador"
+                ? administrativeLabel(user)
+                : roleLabels[role]}{" "}
+              · {space ? portalSpaces[space].title : "Mis espacios"}
             </p>
             <p className="truncate text-sm font-semibold">
               {active?.label ??
