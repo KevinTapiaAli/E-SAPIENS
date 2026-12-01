@@ -1,9 +1,8 @@
 {
-  "name": "@e-sapiens/service-payments",
+  "name": "esapiens-service-payments",
   "private": true,
-  "version": "1.0.0",
-  "main": "index.cjs",
-  "scripts": {
-    "start": "node index.cjs"
+  "version": "0.0.1",
+  "dependencies": {
+    "esapiens-api": "workspace:*"
   }
 }
