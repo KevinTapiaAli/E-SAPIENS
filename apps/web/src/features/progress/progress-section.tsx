@@ -93,12 +93,13 @@ export async function ProgressSection({
         }
       />
       <DashboardRefresh />
-      {role === "docente" && stage === "todos" && (
+      {role === "docente" && result.data && (
         <ExcelDownload
           kind="estudiantes"
           role="docente"
           q={q}
           state={state}
+          stage={stage}
           courseId={courseId}
           label="Exportar estudiantes a Excel"
         />

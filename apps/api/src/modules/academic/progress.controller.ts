@@ -46,6 +46,17 @@ export class ProgressController {
     );
   }
 
+  @Get('student-home')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Materias, próxima lección y notas del estudiante autenticado',
+  })
+  async studentHome(@Req() request: Request) {
+    return this.progress.studentHome(
+      await this.identity.authenticate(this.security.token(request)),
+    );
+  }
+
   @Get(':id')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({

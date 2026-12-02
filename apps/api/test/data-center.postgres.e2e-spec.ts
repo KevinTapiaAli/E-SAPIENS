@@ -8,13 +8,17 @@ import { DataCenterService } from '../src/modules/analytics/data-center.service'
 import { DataCenterQuery } from '../src/modules/analytics/data-center.dto';
 import type { SessionUser } from '@esapiens/contracts';
 import { IdentityService } from '../src/modules/identity/identity.service';
+import { testSessionJwt } from './session-fixture';
 import { ProgressService } from '../src/modules/academic/progress.service';
 import { ProgressQuery } from '../src/modules/academic/progress.dto';
 import { AcademicService } from '../src/modules/academic/academic.service';
 import { AcademicRole } from '../src/modules/academic/academic.dto';
+import { EnrollmentReportQuery } from '../src/modules/academic/enrollment-report';
 import { ForbiddenException } from '@nestjs/common';
 import { AgendaService } from '../src/modules/academic/agenda.service';
 import { AgendaQuery } from '../src/modules/academic/agenda.dto';
+import { EnrollmentService } from '../src/modules/academic/enrollment.service';
+import { EnrollmentRequestsQuery } from '../src/modules/academic/enrollment.dto';
 
 describe('Centro de Datos: PostgreSQL fixtures isolated by ROLLBACK', () => {
   let module: TestingModule;
@@ -286,6 +290,102 @@ describe('Centro de Datos: PostgreSQL fixtures isolated by ROLLBACK', () => {
     );
     expect(month.items[0].values.submissions).toBe(2);
   });
+  it('uses the same filter for courses without an enabled teacher and their CSV', async () => {
+    const unassigned = query({
+      courseId: emptyCourse,
+      indicator: 'courses',
+      courseState: 'publicado',
+      assignment: 'sin_docente',
+    });
+    const result = await service.query(unassigned);
+    expect(result.items.map((item) => item.id)).toEqual([emptyCourse]);
+    expect(result.summary.unassignedCourses).toBe(1);
+    expect((await service.export(unassigned)).rows).toBe(result.total);
+    expect(
+      (
+        await service.query(
+          query({ indicator: 'courses', assignment: 'sin_docente' }),
+        )
+      ).total,
+    ).toBe(0);
+  });
+  it('retains the enrollment cohort across sorted cursor pages and authorizes either admin role', async () => {
+    const database = module.get(DatabaseService);
+    const identity = new IdentityService(database, testSessionJwt());
+    const academic = new AcademicService(
+      database,
+      identity,
+      new ProgressService(database, identity),
+    );
+    const selected = Object.assign(new EnrollmentReportQuery(), {
+      courseId: course,
+      state: 'activa',
+      sort: 'student',
+      direction: 'desc',
+      limit: 1,
+      from: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
+      to: new Date().toISOString().slice(0, 10),
+    });
+    const actor = (role: string) =>
+      ({
+        id: admin,
+        roles: [role],
+        permissions: ['academic.read'],
+      }) as SessionUser;
+    const first = await academic.enrollments(actor('administrador'), selected);
+    const second = await academic.enrollments(
+      actor('administrador_general'),
+      Object.assign(new EnrollmentReportQuery(), selected, {
+        cursor: first.nextCursor ?? undefined,
+      }),
+    );
+    expect([first.total, second.total]).toEqual([2, 2]);
+    expect([first.items[0].id, second.items[0].id].sort()).toEqual(
+      [enrollment1, enrollment2].sort(),
+    );
+    expect(second.nextCursor).toBeNull();
+    await expect(
+      academic.enrollments(actor('docente'), selected),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+  it('includes old pending requests in the administrative inbox and filters by state', async () => {
+    const database = module.get(DatabaseService);
+    const identity = new IdentityService(database, testSessionJwt());
+    const enrollment = new EnrollmentService(database, identity);
+    const actor = {
+      id: admin,
+      roles: ['administrador'],
+      permissions: ['academic.read'],
+    } as SessionUser;
+    const requestQuery = (state: string) =>
+      Object.assign(new EnrollmentRequestsQuery(), { courseId: course, state });
+    await db.query('SAVEPOINT old_request');
+    try {
+      await db.query(
+        "UPDATE lms.solicitudes_inscripcion SET created_at=now()-interval '120 days' WHERE estudiante_id=$1 AND curso_id=$2",
+        [s1, course],
+      );
+      const pending = await enrollment.requests(
+        actor,
+        requestQuery('pendiente'),
+      );
+      expect(pending.items).toHaveLength(1);
+      expect(pending.items[0].status).toBe('pendiente');
+      const rejected = await enrollment.requests(
+        actor,
+        requestQuery('rechazada'),
+      );
+      expect(rejected.items).toHaveLength(0);
+      const report = await service.query(
+        query({ indicator: 'requests', requestState: 'pendiente' }),
+      );
+      expect(report.total).toBe(0);
+      expect(report.requestStates.pending).toBe(0);
+      expect(report.summary.pendingRequests).toBe(1);
+    } finally {
+      await db.query('ROLLBACK TO SAVEPOINT old_request');
+    }
+  });
   it('exports all filtered pages safely and never exports private data', async () => {
     const csv = await service.export(query({ pageSize: 1, page: 2 }));
     expect(csv.rows).toBe(2);
@@ -445,7 +545,7 @@ describe('Centro de Datos: PostgreSQL fixtures isolated by ROLLBACK', () => {
       const database = {
         query: (sql: string, values: unknown[]) => db.query(sql, values),
       } as unknown as DatabaseService;
-      const identity = new IdentityService(database);
+      const identity = new IdentityService(database, testSessionJwt());
       const academic = new AcademicService(
         database,
         identity,
@@ -517,7 +617,7 @@ describe('Centro de Datos: PostgreSQL fixtures isolated by ROLLBACK', () => {
       } as unknown as DatabaseService;
       const progress = new ProgressService(
         database,
-        new IdentityService(database),
+        new IdentityService(database, testSessionJwt()),
       );
       const result = await progress.list(
         {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { WorkspaceRole } from "@esapiens/contracts";
 import {
+  clarificationHelp,
   helpEntries,
   searchHelp,
   suggestedHelp,
@@ -11,7 +12,11 @@ import {
 } from "./help-assistant-data";
 import styles from "./help-assistant.module.css";
 
-type Exchange = { question: string; answer: HelpEntry | null };
+type Exchange = {
+  question: string;
+  answer: HelpEntry | null;
+  choices: HelpEntry[];
+};
 
 export function HelpConversation({
   role,
@@ -37,9 +42,14 @@ export function HelpConversation({
   function ask(question: string, answer?: HelpEntry) {
     const value = question.trim().slice(0, 240);
     if (!value) return;
+    const choices = answer ? [] : clarificationHelp(value, entries);
     setHistory((previous) => [
       ...previous.slice(-19),
-      { question: value, answer: answer ?? searchHelp(value, entries) },
+      {
+        question: value,
+        answer: answer ?? (choices.length ? null : searchHelp(value, entries)),
+        choices,
+      },
     ]);
     setQuery("");
     input.current?.focus();
@@ -77,8 +87,25 @@ export function HelpConversation({
                 <p>
                   <span className="sr-only">Respuesta del asistente: </span>
                   {exchange.answer?.answer ??
-                    "No encontré una respuesta clara en la guía. Prueba con una pregunta más concreta, como las sugerencias de abajo. Para gestiones que requieran revisión, consulta a la administración de tu institución."}
+                    (exchange.choices.length
+                      ? "¿Qué necesitas hacer con el módulo? Elige una opción de tu perfil."
+                      : "No encontré una respuesta clara. Prueba con una pregunta más concreta o elige una sugerencia de esta sección.")}
                 </p>
+                {!!exchange.choices.length && (
+                  <ul className="mt-3 space-y-2">
+                    {exchange.choices.map((entry) => (
+                      <li key={entry.id}>
+                        <button
+                          type="button"
+                          className={styles.suggestion}
+                          onClick={() => ask(entry.question, entry)}
+                        >
+                          {entry.question}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {exchange.answer && (
                   <Link
                     href={exchange.answer.href}

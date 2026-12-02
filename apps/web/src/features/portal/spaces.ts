@@ -49,7 +49,7 @@ export function spaceNavigation(
     return [
       {
         section: "resumen",
-        label: "Elegir espacio",
+        label: "Mi inicio",
         icon: "dashboard",
         href: base,
       },

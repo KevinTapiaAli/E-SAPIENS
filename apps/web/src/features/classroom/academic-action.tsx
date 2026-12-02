@@ -25,7 +25,7 @@ export function useAcademicAction(path: string, refreshOnSuccess = true) {
         body: JSON.stringify(payload),
       });
       const data: unknown = await response.json();
-      const result = actionFeedback(data);
+      const result = actionFeedback(data, response.ok);
       const enrollmentId =
         data &&
         typeof data === "object" &&

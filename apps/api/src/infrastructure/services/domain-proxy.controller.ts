@@ -8,6 +8,11 @@ import {
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import {
+  readUpstreamProblem,
+  sendProblem,
+} from '../../common/http/problem-details';
+import { normalizeRequestId } from '../../common/http/request-context';
 import { ServiceClient, type ServiceName } from './service-client';
 
 @ApiExcludeController()
@@ -48,14 +53,6 @@ export class DomainProxyController {
       ['GET', 'HEAD'].includes(req.method) ? undefined : req.body,
       headers,
     );
-    let bytes: Buffer;
-    try {
-      bytes = Buffer.from(await upstream.arrayBuffer());
-    } catch {
-      throw new ServiceUnavailableException(
-        'El servicio no pudo completar la respuesta.',
-      );
-    }
     for (const name of [
       'content-type',
       'content-disposition',
@@ -69,6 +66,19 @@ export class DomainProxyController {
     res.setHeader('Cache-Control', 'private, no-store');
     const cookies = upstream.headers.getSetCookie();
     if (cookies.length) res.setHeader('Set-Cookie', cookies);
+    if (!upstream.ok) {
+      const id = normalizeRequestId(res.getHeader('X-Request-Id'));
+      sendProblem(res, await readUpstreamProblem(upstream, id));
+      return;
+    }
+    let bytes: Buffer;
+    try {
+      bytes = Buffer.from(await upstream.arrayBuffer());
+    } catch {
+      throw new ServiceUnavailableException(
+        'El servicio no pudo completar la respuesta.',
+      );
+    }
     res.status(upstream.status).send(bytes);
   }
 }

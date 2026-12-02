@@ -4,7 +4,17 @@ import {
   useAcademicAction,
   ActionFeedback,
 } from "@/features/classroom/academic-action";
-export function BuyPlan({ id, enabled }: { id: string; enabled: boolean }) {
+export function BuyPlan({
+  id,
+  enabled,
+  price,
+  currency,
+}: {
+  id: string;
+  enabled: boolean;
+  price: string;
+  currency: string;
+}) {
   const operation = useRef<string | null>(null);
   const action = useAcademicAction("commerce/orders");
   return (
@@ -14,7 +24,12 @@ export function BuyPlan({ id, enabled }: { id: string; enabled: boolean }) {
         disabled={!enabled || action.pending}
         onClick={() => {
           operation.current ??= crypto.randomUUID();
-          void action.submit({ planId: id, operationId: operation.current });
+          void action.submit({
+            planId: id,
+            operationId: operation.current,
+            expectedPrice: price,
+            expectedCurrency: currency,
+          });
         }}
       >
         {action.pending ? "Registrando…" : "Crear orden de compra"}

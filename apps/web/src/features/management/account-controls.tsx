@@ -11,10 +11,12 @@ export function CreateAccount({
   generalAdmin,
   teacherOnly = false,
   administratorOnly = false,
+  defaultOpen = false,
 }: {
   generalAdmin: boolean;
   teacherOnly?: boolean;
   administratorOnly?: boolean;
+  defaultOpen?: boolean;
 }) {
   const [role, setRole] = useState(
     administratorOnly
@@ -52,9 +54,17 @@ export function CreateAccount({
     }
   }
   return (
-    <details className="ui-card mb-8 p-6">
+    <details
+      id={teacherOnly ? undefined : "crear-cuenta"}
+      open={defaultOpen}
+      className="ui-card mb-8 p-6"
+    >
       <summary className="cursor-pointer py-2 text-lg font-semibold text-brand">
-        {teacherOnly ? "Dar de alta a un docente" : "Crear una cuenta"}
+        {administratorOnly
+          ? "Dar de alta a un director académico"
+          : teacherOnly
+            ? "Dar de alta a un docente"
+            : "Crear una cuenta"}
       </summary>
       <form
         onSubmit={submit}

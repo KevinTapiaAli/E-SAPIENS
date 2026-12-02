@@ -1,8 +1,9 @@
 import { Transform } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   Length,
@@ -10,6 +11,17 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { AcademicListQuery } from './academic.dto';
+
+export class CommerceListQuery extends AcademicListQuery {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Materia cubierta por el plan o la compra',
+  })
+  @IsOptional()
+  @IsUUID()
+  courseId?: string;
+}
 
 export class CreatePlanDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() courseId: string;
@@ -38,6 +50,19 @@ export class CreateOrderDto {
   })
   @IsUUID()
   operationId: string;
+
+  @ApiPropertyOptional({
+    example: '120.00',
+    description: 'Importe mostrado al seleccionar el plan',
+  })
+  @IsOptional()
+  @Matches(/^(?:0|[1-9]\d{0,5})\.\d{2}$/)
+  expectedPrice?: string;
+
+  @ApiPropertyOptional({ enum: ['BOB', 'USD'] })
+  @IsOptional()
+  @IsIn(['BOB', 'USD'])
+  expectedCurrency?: string;
 }
 export class ReportPaymentDto {
   @ApiProperty({ enum: ['transferencia', 'qr'] })

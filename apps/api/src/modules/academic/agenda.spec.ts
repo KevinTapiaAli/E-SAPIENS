@@ -13,6 +13,7 @@ import { AgendaHolidaysService } from './agenda-holidays.service';
 import { agendaIcal } from './agenda-ical';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { IdentityService } from '../identity/identity.service';
+import { testSessionJwt } from '../../../test/session-fixture';
 import { IdentitySecurityService } from '../identity/identity-security.service';
 
 const query = (day: string, view?: AgendaQuery['view']) =>
@@ -182,7 +183,10 @@ describe('Agenda: sesión, rol y exportación', () => {
     period: { from: '2026-11-01', to: '2026-11-30', total: 0, limit: 1000 },
   };
   const database = { query: jest.fn() };
-  const identity = new IdentityService(database as unknown as DatabaseService);
+  const identity = new IdentityService(
+    database as unknown as DatabaseService,
+    testSessionJwt(),
+  );
   const security = {
     token: jest.fn(() => 'test-only'),
     checkOrigin: jest.fn(),

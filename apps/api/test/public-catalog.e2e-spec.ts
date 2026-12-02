@@ -2,17 +2,20 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { Client } from 'pg';
+import type { PoolClient } from 'pg';
 import request from 'supertest';
+import type { QueryRunner } from 'typeorm';
 import { RuntimeModule } from '../src/common/runtime.module';
 import { configureHttp } from '../src/common/http/configure-http';
 import { DatabaseService } from '../src/infrastructure/database/database.service';
+import { CatalogDatabase } from '../src/modules/catalog/catalog.database';
 import { CatalogModule } from '../src/modules/catalog/catalog.module';
 import { LibraryModule } from '../src/modules/library/library.module';
 
 describe('Catálogo público contra PostgreSQL (e2e)', () => {
   let app: INestApplication;
-  let database: Client;
+  let database: PoolClient;
+  let runner: QueryRunner;
   const marker = `catalog-${randomUUID()}`;
   const userId = randomUUID();
   const categoryId = randomUUID();
@@ -20,6 +23,7 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
   const draftId = randomUUID();
   const archivedId = randomUUID();
   const moduleId = randomUUID();
+  const emptyModuleId = randomUUID();
   const hiddenModuleId = randomUUID();
   const libraryIds = [randomUUID(), randomUUID()];
   const privateItemId = randomUUID();
@@ -53,15 +57,17 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
         'Las pruebas de integración solo pueden usar PostgreSQL local con APP_ENV local/test.',
       );
     }
-    database = new Client({
-      connectionString: url.toString(),
-      connectionTimeoutMillis: 3000,
-      statement_timeout: 5000,
-    });
-    await database.connect();
-    // La API usa esta misma conexión: las fixtures son visibles solo en la transacción.
-    // ROLLBACK elimina todas las inserciones sin borrar ni cambiar datos preexistentes.
-    await database.query('BEGIN');
+    const catalogDatabase = moduleRef.get(CatalogDatabase);
+    const [manager, concurrentManager] = await Promise.all([
+      catalogDatabase.manager(),
+      catalogDatabase.manager(),
+    ]);
+    expect(concurrentManager).toBe(manager);
+    runner = manager.dataSource.createQueryRunner();
+    database = (await runner.connect()) as PoolClient;
+    await runner.startTransaction();
+    // El catálogo y la biblioteca leen las fixtures de la misma transacción.
+    jest.spyOn(catalogDatabase, 'manager').mockResolvedValue(runner.manager);
     await database.query(
       `INSERT INTO lms.usuarios(id,email,username,nombres,apellidos,password_hash,estado)
       VALUES($1,$2,$3,'Prueba','Catálogo',$4,'suspendido')`,
@@ -85,17 +91,20 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
             : 'publicado';
       await database.query(
         `INSERT INTO lms.cursos(id,categoria_id,titulo,slug,descripcion,objetivos,nivel,duracion_horas,estado,creado_por,aprobado_por,aprobado_en)
-        VALUES($1,$2,$3,$3,'Descripción pública','Objetivos públicos','Inicial',10,$4,$5,$5,now())`,
+        VALUES($1,$2,$3,$3,'Descripción pública','Objetivos públicos','Inicial',10.75,$4,$5,$5,now())`,
         [id, categoryId, `${marker}-${index}`, state, userId],
       );
     }
     await database.query(
       `INSERT INTO lms.modulos(id,curso_id,titulo,descripcion,orden,publicado) VALUES
-      ($1,$3,'Módulo visible','Descripción interna del módulo',1,true),($2,$3,'Módulo oculto','No público',2,false)`,
-      [moduleId, hiddenModuleId, courseIds[0]],
+      ($1,$4,'Módulo sin lecciones','Descripción interna',3,true),
+      ($2,$4,'Módulo visible','Descripción interna del módulo',1,true),
+      ($3,$4,'Módulo oculto','No público',2,false)`,
+      [emptyModuleId, moduleId, hiddenModuleId, courseIds[0]],
     );
     await database.query(
       `INSERT INTO lms.lecciones(curso_id,modulo_id,titulo,tipo,contenido,orden,duracion_minutos,publicada) VALUES
+      ($1,$2,'Segunda lección visible','video','SECRET_LESSON_CONTENT',3,10,true),
       ($1,$2,'Lección visible','lectura','SECRET_LESSON_CONTENT',1,20,true),
       ($1,$2,'Lección oculta','lectura','SECRET_LESSON_CONTENT',2,20,false),
       ($1,$3,'Lección de módulo oculto','lectura','SECRET_LESSON_CONTENT',1,20,true)`,
@@ -147,13 +156,17 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
 
   afterAll(async () => {
     try {
-      if (database) {
-        await database.query('ROLLBACK');
-        await database.end();
+      if (runner) {
+        try {
+          if (runner.isTransactionActive) await runner.rollbackTransaction();
+        } finally {
+          await runner.release();
+        }
       }
     } finally {
       if (app) await app.close();
     }
+    if (runner) expect(runner.manager.dataSource.isInitialized).toBe(false);
   });
 
   it('lista únicamente cursos publicados y pagina sin duplicarlos', async () => {
@@ -181,6 +194,7 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
         'id',
         'language',
         'level',
+        'offers',
         'slug',
         'title',
       ].sort(),
@@ -191,10 +205,25 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
     const response = await request(app.getHttpServer())
       .get(`/api/v1/courses/${marker}-0`)
       .expect(200);
-    expect(response.body.modules).toHaveLength(1);
-    expect(response.body.modules[0].title).toBe('Módulo visible');
-    expect(response.body.modules[0].lessons).toHaveLength(1);
-    expect(response.body.modules[0].lessons[0].title).toBe('Lección visible');
+    expect(response.body.durationHours).toBe(10.75);
+    expect(
+      response.body.modules.map((module: { id: string }) => module.id),
+    ).toEqual([moduleId, emptyModuleId]);
+    expect(response.body.modules[0].lessons).toEqual([
+      {
+        id: expect.any(String),
+        title: 'Lección visible',
+        type: 'lectura',
+        durationMinutes: 20,
+      },
+      {
+        id: expect.any(String),
+        title: 'Segunda lección visible',
+        type: 'video',
+        durationMinutes: 10,
+      },
+    ]);
+    expect(response.body.modules[1].lessons).toEqual([]);
     expect(Object.keys(response.body.modules[0].lessons[0]).sort()).toEqual([
       'durationMinutes',
       'id',
@@ -205,27 +234,46 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
     expect(response.body).not.toHaveProperty('creado_por');
   });
 
+  it('devuelve un temario vacío si el curso publicado no tiene módulos', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/courses/${marker}-1`)
+      .expect(200);
+    expect(response.body.modules).toEqual([]);
+  });
+
+  it('busca sin distinguir mayúsculas y permite coincidencias entre título y descripción', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/courses')
+      .query({ q: `${marker.toUpperCase()}-0 DESCRIPCIÓN` })
+      .expect(200);
+    expect(response.body.items).toMatchObject([
+      { id: courseIds[0], durationHours: 10.75 },
+    ]);
+    expect(response.body.nextCursor).toBeNull();
+  });
+
   it.each([3, 4, 99])(
     'responde 404 para cursos no públicos o inexistentes (%s)',
     async (index) => {
       const response = await request(app.getHttpServer())
         .get(`/api/v1/courses/${marker}-${index}`)
         .expect(404);
-      expect(response.body.error.code).toBe('COURSE_NOT_FOUND');
+      expect(response.body.code).toBe('COURSE_NOT_FOUND');
     },
   );
 
   it('respeta búsqueda literal y no interpreta SQL ni comodines del usuario', async () => {
-    for (const q of [`${marker}' OR 1=1 --`, '%', `${marker}-inexistente`]) {
+    for (const q of [
+      `${marker}' OR 1=1 --`,
+      `${marker}%`,
+      `${marker}_`,
+      `${marker}-inexistente`,
+    ]) {
       const response = await request(app.getHttpServer())
         .get('/api/v1/courses')
         .query({ q })
         .expect(200);
-      // El comodín es literal; las fixtures no contienen %, pero podrían existir datos ajenos.
-      if (q !== '%') expect(response.body.items).toEqual([]);
-      expect(
-        response.body.items.some((item: { id: string }) => item.id === draftId),
-      ).toBe(false);
+      expect(response.body.items).toEqual([]);
     }
   });
 
@@ -244,7 +292,7 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
           .get(`/api/v1${path}`)
           .query(query)
           .expect(400);
-        expect(response.body.error.code).toBe('VALIDATION_ERROR');
+        expect(response.body.code).toBe('VALIDATION_ERROR');
       }
     },
   );
@@ -295,7 +343,7 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
       const response = await request(app.getHttpServer())
         .get(`/api/v1/library/${id}`)
         .expect(404);
-      expect(response.body.error.code).toBe('LIBRARY_ITEM_NOT_FOUND');
+      expect(response.body.code).toBe('LIBRARY_ITEM_NOT_FOUND');
     },
   );
 

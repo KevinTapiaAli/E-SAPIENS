@@ -1,30 +1,58 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Client, type PoolClient } from 'pg';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { SessionUser } from '@esapiens/contracts';
 import { DatabaseService } from '../src/infrastructure/database/database.service';
 import { IdentityService } from '../src/modules/identity/identity.service';
 import { TeachingService } from '../src/modules/academic/teaching.service';
 import { CommerceService } from '../src/modules/academic/commerce.service';
 import { EvaluationService } from '../src/modules/academic/evaluation.service';
+import { CourseManagementService } from '../src/modules/academic/course-management.service';
+import { ProgressService } from '../src/modules/academic/progress.service';
+import { TeacherDeliveriesService } from '../src/modules/academic/teacher-deliveries.service';
+import { EnrollmentService } from '../src/modules/academic/enrollment.service';
+import { EnrollmentRequestsQuery } from '../src/modules/academic/enrollment.dto';
+import { testSessionJwt } from './session-fixture';
 
 describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () => {
   let client: Client;
   let commerce: CommerceService;
   let evaluation: EvaluationService;
+  let teaching: TeachingService;
+  let management: CourseManagementService;
+  let progress: ProgressService;
+  let deliveries: TeacherDeliveriesService;
+  let enrollment: EnrollmentService;
   const course = randomUUID(),
     moduleId = randomUUID(),
     category = randomUUID();
   const session = (role: string, permissions: string[]) =>
-    ({ id: randomUUID(), roles: [role], permissions }) as SessionUser;
+    ({
+      id: randomUUID(),
+      roles: [role],
+      permissions,
+      timeZone: 'America/La_Paz',
+    }) as SessionUser;
   const admin = session('administrador_general', [
     'commerce.manage',
     'academic.read',
+    'academic.edit',
+    'academic.enroll',
   ]);
-  const teacher = session('docente', ['teaching.manage']);
-  const student = session('estudiante', ['classroom.study']);
-  const outsider = session('estudiante', ['classroom.study']);
+  const teacher = session('docente', [
+    'teaching.manage',
+    'teaching.enroll',
+    'dashboard.teacher',
+  ]);
+  const study = ['classroom.study', 'dashboard.student'];
+  const student = session('estudiante', study);
+  const outsider = session('estudiante', study);
+  const learner = session('estudiante', study);
   const marker = 'lms-test-' + randomUUID();
   beforeAll(async () => {
     await ConfigModule.forRoot({ envFilePath: ['../../.env', '.env'] });
@@ -64,8 +92,12 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
         }
       },
     } as unknown as DatabaseService;
-    const identity = new IdentityService(db);
-    const teaching = new TeachingService(db, identity);
+    const identity = new IdentityService(db, testSessionJwt());
+    teaching = new TeachingService(db, identity);
+    progress = new ProgressService(db, identity);
+    deliveries = new TeacherDeliveriesService(db, identity);
+    enrollment = new EnrollmentService(db, identity);
+    management = new CourseManagementService(db, identity);
     commerce = new CommerceService(
       db,
       identity,
@@ -74,7 +106,13 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
       }),
     );
     evaluation = new EvaluationService(db, identity, teaching);
-    for (const [index, user] of [admin, teacher, student, outsider].entries()) {
+    for (const [index, user] of [
+      admin,
+      teacher,
+      student,
+      outsider,
+      learner,
+    ].entries()) {
       await client.query(
         `INSERT INTO lms.usuarios(id,email,username,nombres,apellidos,password_hash,estado,aprobado_en)
         VALUES($1,$2,$3,'Prueba','LMS',$4,'aprobado',now())`,
@@ -118,6 +156,349 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
       await client.end();
     }
   });
+
+  it('publica un temario completo y protege la revisión y requisitos de materias matriculadas', async () => {
+    const draft = {
+      title: 'Materia editable de prueba',
+      category: marker + '-edicion',
+      description: 'Descripción académica para la prueba',
+      objectives: 'Preparar un temario completo',
+      level: 'Inicial',
+      durationHours: 10,
+      status: 'borrador',
+      requireLessons: true,
+      exam: 'presentar',
+      reason: 'Validación académica aislada',
+    };
+    await expect(
+      management.create(admin, { ...draft, status: 'publicado' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    const { courseId } = await management.create(admin, draft);
+    const original = await management.read(admin, courseId);
+    expect(original.status).toBe('borrador');
+    await expect(
+      management.save(admin, courseId, {
+        ...draft,
+        status: 'publicado',
+        revision: original.revision,
+      }),
+    ).rejects.toThrow('Publica al menos un módulo');
+    await expect(management.read(teacher, courseId)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+
+    const moduleInput = {
+      title: 'Módulo uno',
+      description: 'Contenido del módulo',
+      order: 1,
+      published: true,
+      reason: draft.reason,
+    };
+    await management.module(admin, courseId, null, moduleInput);
+    await expect(
+      management.module(admin, courseId, null, moduleInput),
+    ).rejects.toThrow('posición');
+    const module = (await management.read(admin, courseId)).modules[0];
+    await management.module(admin, courseId, module.id, {
+      ...moduleInput,
+      revision: module.revision,
+      title: 'Módulo revisado',
+    });
+    const lesson = {
+      title: 'Lectura inicial',
+      type: 'lectura',
+      content: 'Contenido de prueba',
+      order: 1,
+      durationMinutes: 20,
+      published: true,
+      required: true,
+      reason: draft.reason,
+    };
+    await expect(
+      management.lesson(admin, courseId, module.id, null, {
+        ...lesson,
+        content: ' ',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      management.lesson(admin, courseId, module.id, null, {
+        ...lesson,
+        type: 'enlace',
+        content: 'http://example.test',
+      }),
+    ).rejects.toThrow('HTTPS');
+    await management.lesson(admin, courseId, module.id, null, lesson);
+    const updated = await management.read(admin, courseId);
+    expect(updated.modules[0].lessons[0].content).toBeNull();
+    const item = updated.modules[0].lessons[0];
+    const detail = await management.readLesson(admin, courseId, item.id);
+    expect(detail.lesson.content).toBe(lesson.content);
+    await management.lesson(admin, courseId, module.id, item.id, {
+      ...lesson,
+      revision: item.revision,
+      content: 'Contenido revisado',
+    });
+    await expect(
+      management.save(admin, courseId, { ...draft, revision: -1 }),
+    ).rejects.toThrow('Recarga');
+    await management.save(admin, courseId, {
+      ...draft,
+      status: 'publicado',
+      revision: (await management.read(admin, courseId)).revision,
+    });
+    const enrollment = await client.query<{ id: string }>(
+      'INSERT INTO lms.inscripciones(estudiante_id,curso_id) VALUES($1,$2) RETURNING id',
+      [student.id, courseId],
+    );
+    const published = await management.read(admin, courseId);
+    expect(published).toMatchObject({ enrolled: true, status: 'publicado' });
+    expect(await progress.studentHome(student)).toEqual({
+      courses: [
+        {
+          courseId,
+          course: draft.title,
+          completedLessons: 0,
+          totalLessons: 1,
+          percent: 0,
+          stage: 'sin_iniciar',
+        },
+      ],
+      nextLesson: null,
+      grades: [],
+    });
+    await expect(
+      management.save(admin, courseId, {
+        ...draft,
+        status: 'publicado',
+        exam: 'ninguno',
+        revision: published.revision,
+      }),
+    ).rejects.toThrow('ya tiene matrículas');
+    await expect(
+      management.module(admin, courseId, null, {
+        ...moduleInput,
+        order: 2,
+      }),
+    ).rejects.toThrow('ya tiene matrículas');
+    await management.enrollmentState(admin, enrollment.rows[0].id, {
+      status: 'suspendida',
+      expectedStatus: 'activa',
+      reason: draft.reason,
+    });
+    expect((await progress.studentHome(student)).courses).toEqual([]);
+    await expect(
+      management.enrollmentState(admin, enrollment.rows[0].id, {
+        status: 'cancelada',
+        expectedStatus: 'activa',
+        reason: draft.reason,
+      }),
+    ).rejects.toThrow('La matrícula cambió');
+  });
+
+  it('conserva intentos, notas y retroalimentación al reintentar operaciones de aula', async () => {
+    const plan = await commerce.createPlan(admin, {
+      courseId: course,
+      name: 'Acceso de prueba para tareas',
+      price: '100.00',
+      currency: 'BOB',
+      days: 30,
+    });
+    const orderId = randomUUID();
+    await commerce.order(learner, { planId: plan.id, operationId: orderId });
+    await commerce.report(learner, orderId, {
+      method: 'transferencia',
+      reference: marker + '-tarea',
+    });
+    const payment = await client.query<{ id: string }>(
+      'SELECT id FROM lms.pagos WHERE orden_id=$1',
+      [orderId],
+    );
+    await commerce.review(admin, payment.rows[0].id, {
+      decision: 'confirmar',
+      reason: 'Prueba de acceso para tareas',
+    });
+
+    await teaching.saveMaterial(teacher, course, null, {
+      moduleId,
+      title: 'Apoyo de la tarea',
+      kind: 'apoyo',
+      content: 'Lee el material.',
+      url: '',
+      published: true,
+    });
+    expect(
+      (
+        await teaching.materials(learner, course, {
+          role: 'estudiante',
+          limit: 5,
+        })
+      ).items,
+    ).toEqual([expect.objectContaining({ title: 'Apoyo de la tarea' })]);
+
+    const task = {
+      moduleId,
+      title: 'Trabajo de prueba',
+      instructions: 'Presenta el resultado escrito.',
+      dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+      allowLate: false,
+      maxSubmissions: 1,
+      published: true,
+    };
+    await expect(
+      teaching.saveTask(teacher, course, null, {
+        ...task,
+        dueAt: '2026-12-01T16:00:00',
+      }),
+    ).rejects.toThrow('zona horaria');
+    await teaching.saveTask(teacher, course, null, task);
+    const [listed] = (
+      await teaching.tasks(learner, course, { role: 'estudiante', limit: 5 })
+    ).items;
+    expect(listed.title).toBe(task.title);
+    const submission = {
+      operationId: randomUUID(),
+      text: 'Solución de prueba',
+      comment: '',
+      url: '',
+    };
+    await expect(
+      teaching.submit(teacher, course, listed.id, submission),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await teaching.submit(learner, course, listed.id, submission);
+    await teaching.submit(learner, course, listed.id, submission);
+    await expect(
+      teaching.submit(learner, course, listed.id, {
+        ...submission,
+        text: 'Otro texto con el mismo identificador',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      teaching.submit(learner, course, listed.id, {
+        ...submission,
+        operationId: randomUUID(),
+      }),
+    ).rejects.toThrow('todos los intentos');
+    const before = await teaching.submissions(teacher, course, listed.id, {
+      role: 'docente',
+      limit: 5,
+    });
+    expect(before.items).toHaveLength(1);
+    const submissionId = before.items[0].id;
+    const grade = {
+      expectedGrade: null,
+      grade: 84,
+      reason: 'Solución correcta',
+    };
+    await teaching.grade(teacher, course, listed.id, submissionId, grade);
+    await expect(
+      teaching.grade(teacher, course, listed.id, submissionId, grade),
+    ).rejects.toThrow('La nota cambió');
+    const feedback = {
+      operationId: randomUUID(),
+      comment: 'Amplía la explicación final.',
+    };
+    await teaching.feedback(teacher, course, listed.id, submissionId, feedback);
+    await teaching.feedback(teacher, course, listed.id, submissionId, feedback);
+    const after = await teaching.submissions(learner, course, listed.id, {
+      role: 'estudiante',
+      limit: 5,
+    });
+    expect(after.items).toEqual([
+      expect.objectContaining({
+        grade: 84,
+        attempt: 1,
+        feedback: expect.arrayContaining([
+          expect.objectContaining({ comment: feedback.comment }),
+        ]),
+      }),
+    ]);
+    expect(after.items[0].feedback).toHaveLength(2);
+    expect((await progress.studentHome(learner)).grades).toEqual([
+      expect.objectContaining({
+        activityId: listed.id,
+        title: task.title,
+        kind: 'tarea',
+        score: 84,
+        scale: 100,
+        gradedAt: expect.any(String),
+      }),
+    ]);
+    await expect(progress.studentHome(teacher)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    const period = {
+      courseId: course,
+      from: '2026-01-03',
+      to: '2026-01-03',
+      page: 1,
+    };
+    // 23:00 del día 3 en la zona del docente. Una nota cero cuenta como calificada.
+    await teaching.grade(teacher, course, listed.id, submissionId, {
+      expectedGrade: 84,
+      grade: 0,
+      reason: 'Validar nota cero en el informe',
+    });
+    await client.query(
+      'UPDATE lms.entregas_tarea SET entregado_en=$2 WHERE id=$1',
+      [submissionId, '2026-01-04T03:00:00Z'],
+    );
+    const report = await deliveries.report(teacher, period);
+    expect(report.counts).toEqual([
+      expect.objectContaining({ pending: 0, graded: 1 }),
+    ]);
+    expect(report.rows).toEqual([
+      expect.objectContaining({ id: submissionId, grade: 0, attempt: 1 }),
+    ]);
+    expect(await deliveries.export(teacher, period)).toEqual(report.rows);
+    expect(
+      (
+        await teaching.submissions(teacher, course, listed.id, {
+          role: 'docente',
+          limit: 8,
+          submissionId,
+        })
+      ).items.map((item) => item.id),
+    ).toEqual([submissionId]);
+
+    await teaching.saveTask(teacher, course, listed.id, {
+      ...task,
+      revision: listed.revision,
+      maxSubmissions: 2,
+    });
+    await teaching.submit(learner, course, listed.id, {
+      ...submission,
+      operationId: randomUUID(),
+    });
+    await client.query(
+      'UPDATE lms.entregas_tarea SET entregado_en=$2 WHERE tarea_id=$1 AND numero=2',
+      [listed.id, '2026-01-04T04:30:00Z'],
+    );
+    expect((await deliveries.report(teacher, period)).total).toBe(0);
+    const nextDay = { ...period, from: '2026-01-04', to: '2026-01-04' };
+    const nextReport = await deliveries.report(teacher, nextDay);
+    expect(nextReport.counts).toEqual([
+      expect.objectContaining({ pending: 1, graded: 0 }),
+    ]);
+    expect(nextReport.rows).toEqual([
+      expect.objectContaining({ grade: null, attempt: 2 }),
+    ]);
+    expect(await deliveries.export(teacher, nextDay)).toEqual(nextReport.rows);
+    const roster = await progress.list(teacher, {
+      role: 'docente',
+      courseId: course,
+      limit: 12,
+      q: `${marker}-4@example.test`,
+      state: 'activa',
+      stage: 'todos',
+    });
+    expect(roster.items).toHaveLength(1);
+    await expect(
+      deliveries.report(teacher, { ...period, courseId: randomUUID() }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(deliveries.export(learner, period)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
   it('compra pendiente → revisión → acceso → examen → nota, con propiedad e idempotencia', async () => {
     await expect(
       commerce.pending({ ...admin, roles: ['administrador'] }, { limit: 24 }),
@@ -133,8 +514,34 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
       Array,
     );
     const orderId = randomUUID();
+    await expect(
+      commerce.order(student, {
+        planId: plan.id,
+        operationId: orderId,
+        expectedPrice: '99.00',
+        expectedCurrency: 'BOB',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'PLAN_PRICE_CHANGED' } });
+    await commerce.order(student, {
+      planId: plan.id,
+      operationId: orderId,
+      expectedPrice: '100.00',
+      expectedCurrency: 'BOB',
+    });
     await commerce.order(student, { planId: plan.id, operationId: orderId });
-    await commerce.order(student, { planId: plan.id, operationId: orderId });
+    await client.query('UPDATE lms.planes_acceso SET precio=135 WHERE id=$1', [
+      plan.id,
+    ]);
+    expect(
+      (await commerce.orders(student, { limit: 12, courseId: course })).items,
+    ).toContainEqual(
+      expect.objectContaining({
+        id: orderId,
+        total: '100.00',
+        description: 'Plan de prueba aislado',
+        courses: [marker],
+      }),
+    );
     expect(
       (
         await client.query(
@@ -257,6 +664,21 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
       },
     );
     expect(result.score).toBe(100);
+    const home = await progress.studentHome(student);
+    expect(home.grades).toEqual([
+      expect.objectContaining({
+        activityId: exam.id,
+        kind: 'evaluacion',
+        score: 100,
+        scale: 100,
+        gradedAt: expect.any(String),
+      }),
+    ]);
+    expect(await progress.studentHome(outsider)).toEqual({
+      courses: [],
+      nextLesson: null,
+      grades: [],
+    });
     const completed = await evaluation.list(student, course, {
       role: 'estudiante',
       limit: 12,
@@ -341,5 +763,156 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
         }),
       ]),
     );
+  });
+
+  it('reabre la misma solicitud, conserva el rechazo y exige revisar el intento vigente', async () => {
+    await expect(enrollment.request(outsider, course)).resolves.toMatchObject({
+      requestStatus: 'pendiente',
+      message: 'Solicitud enviada',
+    });
+    await expect(enrollment.request(outsider, course)).resolves.toMatchObject({
+      requestStatus: 'pendiente',
+      message: 'Tu solicitud ya está registrada.',
+    });
+    const queue = Object.assign(new EnrollmentRequestsQuery(), {
+      role: 'docente',
+      courseId: course,
+      state: 'pendiente',
+    });
+    const [original] = (await enrollment.requests(teacher, queue)).items;
+    const reason = 'Falta de pago de la orden de prueba.';
+    await enrollment.review(teacher, original.id, {
+      decision: 'rechazar',
+      reason,
+      attempt: 1,
+    });
+    expect(
+      (await enrollment.offerings(outsider, { limit: 12 })).items,
+    ).toContainEqual(
+      expect.objectContaining({
+        id: course,
+        requestStatus: 'rechazada',
+        requestReason: reason,
+      }),
+    );
+    await enrollment.request(outsider, course);
+    expect((await enrollment.requests(teacher, queue)).items).toEqual([
+      expect.objectContaining({
+        id: original.id,
+        attempt: 2,
+        status: 'pendiente',
+      }),
+    ]);
+    await expect(
+      enrollment.review(teacher, original.id, {
+        decision: 'aprobar',
+        reason: 'Revisión anterior',
+        attempt: 1,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await enrollment.review(teacher, original.id, {
+      decision: 'aprobar',
+      reason: 'Revisada al volver a solicitar',
+      attempt: 2,
+    });
+    const history = await client.query(
+      'SELECT intento,estado,motivo FROM lms.decisiones_solicitud_inscripcion WHERE solicitud_id=$1 ORDER BY intento',
+      [original.id],
+    );
+    expect(history.rows).toEqual([
+      { intento: 1, estado: 'rechazada', motivo: reason },
+      {
+        intento: 2,
+        estado: 'aprobada',
+        motivo: 'Revisada al volver a solicitar',
+      },
+    ]);
+  });
+
+  it('comparte material y tarea sólo con la matrícula elegida y mantiene el plazo', async () => {
+    await teaching.saveMaterial(teacher, course, null, {
+      moduleId,
+      title: 'Material individual',
+      kind: 'apoyo',
+      content: 'Recurso de prueba.',
+      url: '',
+      published: false,
+    });
+    await teaching.saveTask(teacher, course, null, {
+      moduleId,
+      title: 'Tarea individual vencida',
+      instructions: 'Revisa el ejercicio.',
+      dueAt: new Date(Date.now() - 86400000).toISOString(),
+      allowLate: false,
+      maxSubmissions: 2,
+      published: false,
+    });
+    const context = await teaching.resourceAccess(teacher, course, {
+      q: 'Prueba',
+      resourceQ: 'individual',
+    });
+    expect(context.resources).toHaveLength(2);
+    const recipient = await client.query<{ id: string }>(
+      'SELECT id FROM lms.inscripciones WHERE estudiante_id=$1 AND curso_id=$2',
+      [learner.id, course],
+    );
+    const enrollmentId = recipient.rows[0].id;
+    const foreignTeacher = session('docente', ['teaching.manage']);
+    for (const resource of context.resources) {
+      const grant = {
+        kind: resource.kind,
+        resourceId: resource.id,
+        enrollmentId,
+      };
+      expect(
+        (await teaching.resourceAccess(teacher, course, grant)).selected,
+      ).toMatchObject({
+        moduleAvailable: true,
+        published: false,
+        individual: false,
+      });
+      await expect(
+        teaching.grantResourceAccess(foreignTeacher, course, grant),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        teaching.grantResourceAccess(teacher, course, {
+          ...grant,
+          enrollmentId: randomUUID(),
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await teaching.grantResourceAccess(teacher, course, grant);
+      await teaching.grantResourceAccess(teacher, course, grant);
+      expect(
+        (await teaching.resourceAccess(teacher, course, grant)).selected
+          ?.individual,
+      ).toBe(true);
+    }
+    const material = context.resources.find((row) => row.kind === 'material')!;
+    const task = context.resources.find((row) => row.kind === 'tarea')!;
+    const listing = { role: 'estudiante' as const, limit: 24 };
+    expect(
+      (await teaching.materials(learner, course, listing)).items.some(
+        (row) => row.id === material.id,
+      ),
+    ).toBe(true);
+    expect(
+      (await teaching.materials(student, course, listing)).items.some(
+        (row) => row.id === material.id,
+      ),
+    ).toBe(false);
+    await expect(
+      teaching.task(learner, course, task.id, 'estudiante'),
+    ).resolves.toMatchObject({ id: task.id });
+    await expect(
+      teaching.task(student, course, task.id, 'estudiante'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      teaching.submit(learner, course, task.id, {
+        operationId: randomUUID(),
+        text: 'Intento de prueba.',
+        comment: '',
+        url: '',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'TASK_CLOSED' } });
   });
 });

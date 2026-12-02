@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { identityConfig, sessionCookie } from "@/features/auth/server";
-import { privateHeaders } from "@/shared/api/proxy-request";
+import {
+  forwardProxyError,
+  problemResponse,
+  proxyHeaders,
+} from "@/shared/api/proxy-request";
 
 export async function GET(request: NextRequest) {
   try {
@@ -15,19 +19,13 @@ export async function GET(request: NextRequest) {
       },
     );
     if (!response.ok)
-      return NextResponse.json(
-        {
-          error: {
-            message: "La exportación no está disponible para esta consulta.",
-          },
-        },
-        { status: response.status, headers: privateHeaders },
+      return forwardProxyError(
+        response,
+        "La exportación no está disponible para esta consulta.",
       );
-    const headers = new Headers({
-      ...privateHeaders,
-      "Content-Type": "text/csv; charset=utf-8",
-      "X-Content-Type-Options": "nosniff",
-    });
+    const headers = proxyHeaders(response);
+    headers.set("Content-Type", "text/csv; charset=utf-8");
+    headers.set("X-Content-Type-Options", "nosniff");
     for (const name of [
       "content-disposition",
       "x-export-rows",
@@ -39,9 +37,6 @@ export async function GET(request: NextRequest) {
     }
     return new NextResponse(response.body, { status: 200, headers });
   } catch {
-    return NextResponse.json(
-      { error: { message: "Servicio de analítica no disponible." } },
-      { status: 503, headers: privateHeaders },
-    );
+    return problemResponse(503, "Servicio de analítica no disponible.");
   }
 }

@@ -50,7 +50,9 @@ export async function TeachersSection({
         />
       )}
       {user.permissions.includes("academic.assign") && (
-        <AcademicOperationForm operation="assignments" />
+        <div id="asignar-docente">
+          <AcademicOperationForm operation="assignments" />
+        </div>
       )}
       <PeopleSearch q={q} state={state} kind="docente" teacherOnly />
       <ExcelDownload kind="docentes" q={q} state={state} />

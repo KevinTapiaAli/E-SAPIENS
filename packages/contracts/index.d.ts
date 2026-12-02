@@ -1,4 +1,21 @@
 ﻿/** Contratos públicos de transporte. Importar siempre con `import type`. */
+export interface ProblemFieldError {
+  field: string;
+  message: string;
+}
+
+export interface ProblemDetails {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  instance: string;
+  code: string;
+  requestId: string;
+  errors?: ProblemFieldError[];
+  dependencies?: Record<string, { status: "up" | "down" }>;
+}
+
 export type WorkspaceRole = "estudiante" | "docente" | "administrador";
 export interface SessionUser {
   id: string;
@@ -69,6 +86,24 @@ export interface TeachingMaterial {
   published: boolean;
   revision: number;
 }
+
+export type ResourceKind = "material" | "tarea";
+export interface ResourceAccessState {
+  id: string;
+  title: string;
+  student: string;
+  published: boolean;
+  moduleAvailable: boolean;
+  individual: boolean;
+  dueAt: string | null;
+  allowLate: boolean;
+}
+export interface TeachingResourceAccess {
+  course: string;
+  resources: { id: string; title: string; kind: ResourceKind }[];
+  enrollments: { id: string; student: string }[];
+  selected: ResourceAccessState | null;
+}
 export interface TeachingTask {
   id: string;
   moduleId: string;
@@ -98,6 +133,30 @@ export interface TaskSubmission {
     comment: string;
     createdAt: string;
   }[];
+}
+export interface TeacherDelivery {
+  id: string;
+  taskId: string;
+  task: string;
+  courseId: string;
+  course: string;
+  student: string;
+  submittedAt: string;
+  attempt: number;
+  grade: number | null;
+}
+export interface TeacherDeliveryReport {
+  courses: { courseId: string; course: string }[];
+  counts: {
+    courseId: string;
+    course: string;
+    pending: number;
+    graded: number;
+  }[];
+  rows: TeacherDelivery[];
+  page: number;
+  pageSize: number;
+  total: number;
 }
 export interface AcademicEnrollment {
   id: string;
@@ -170,6 +229,36 @@ export interface StudentProgressDetail {
     lastActivityAt: string | null;
     available: boolean;
     hasCoverage: boolean;
+  }[];
+}
+export interface StudentHome {
+  courses: Pick<
+    StudentProgress,
+    | "courseId"
+    | "course"
+    | "totalLessons"
+    | "completedLessons"
+    | "percent"
+    | "stage"
+  >[];
+  nextLesson: {
+    id: string;
+    title: string;
+    module: string;
+    courseId: string;
+    course: string;
+    durationMinutes: number;
+  } | null;
+  grades: {
+    id: string;
+    activityId: string;
+    title: string;
+    courseId: string;
+    course: string;
+    kind: "tarea" | "evaluacion";
+    score: number;
+    scale: number;
+    gradedAt: string;
   }[];
 }
 export interface AcademicReport {
@@ -296,6 +385,14 @@ export interface ManagedLessonDetail {
   lesson: ManagedLesson;
 }
 
+export interface CoursePlanOffer {
+  id: string;
+  name: string;
+  price: string;
+  currency: "BOB" | "USD";
+  days: number;
+}
+
 export interface CourseOffering {
   id: string;
   title: string;
@@ -304,6 +401,7 @@ export interface CourseOffering {
   enrollmentStatus: string | null;
   requestStatus: string | null;
   requestReason: string | null;
+  offers?: CoursePlanOffer[];
 }
 export interface EnrollmentRequest {
   id: string;
@@ -313,6 +411,7 @@ export interface EnrollmentRequest {
   requestedAt: string;
   reason: string | null;
   enrollmentId: string | null;
+  attempt?: number;
 }
 export interface EnrollmentAccess {
   id: string;
@@ -453,6 +552,7 @@ export interface PublicCourse {
   level: string;
   language: string;
   durationHours: number;
+  offers?: CoursePlanOffer[];
 }
 
 export interface PublicLesson {

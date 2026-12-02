@@ -24,6 +24,8 @@ import { EvaluationController } from './evaluation.controller';
 import { EvaluationService } from './evaluation.service';
 import { ExportsController } from './exports.controller';
 import { AdminDashboardController } from './admin-dashboard.controller';
+import { TeacherDeliveriesController } from './teacher-deliveries.controller';
+import { TeacherDeliveriesService } from './teacher-deliveries.service';
 
 @Module({
   imports: [IdentityAccessModule, DatabaseModule, RedisModule],
@@ -39,6 +41,7 @@ import { AdminDashboardController } from './admin-dashboard.controller';
     CourseManagementService,
     ProgressService,
     TeachingService,
+    TeacherDeliveriesService,
   ],
   controllers: [
     ExportsController,
@@ -51,6 +54,7 @@ import { AdminDashboardController } from './admin-dashboard.controller';
     EnrollmentController,
     ManagementController,
     ProgressController,
+    TeacherDeliveriesController,
     TeachingController,
   ],
 })

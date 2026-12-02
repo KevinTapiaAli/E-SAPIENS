@@ -104,13 +104,22 @@ describe('Centro de Datos: boundary HTTP and real identity authorization', () =>
     'missingDashboard',
     'none',
   ])('denies %s for reads and CSV', async (actor) => {
-    await get(base, actor).expect(403);
+    await get(base, actor)
+      .expect('Content-Type', /application\/problem\+json/)
+      .expect(403);
     await get(`${base}/export.csv`, actor).expect(403);
     expect(data.query).not.toHaveBeenCalled();
     expect(data.export).not.toHaveBeenCalled();
   });
   it('requires a session', async () => {
-    await request(app.getHttpServer()).get(base).expect(401);
+    const result = await request(app.getHttpServer())
+      .get(base)
+      .expect('Content-Type', /application\/problem\+json/)
+      .expect(401);
+    expect(result.body).toMatchObject({
+      status: 401,
+      requestId: result.headers['x-request-id'],
+    });
     expect(data.query).not.toHaveBeenCalled();
   });
   it('passes intersecting filters and numeric pagination to both operations', async () => {
@@ -193,7 +202,14 @@ describe('Centro de Datos: boundary HTTP and real identity authorization', () =>
       );
       (csv ? data.export : data.query).mockRejectedValueOnce(failure);
       const result = await get(csv ? `${base}/export.csv` : base).expect(503);
-      expect(result.body.error.code).toBe('ANALYTICS_SERVICE_UNAVAILABLE');
+      expect(result.headers['content-type']).toMatch(
+        /application\/problem\+json/,
+      );
+      expect(result.body).toMatchObject({
+        status: 503,
+        code: 'ANALYTICS_SERVICE_UNAVAILABLE',
+        requestId: result.headers['x-request-id'],
+      });
       expect(JSON.stringify(result.body)).not.toMatch(
         /SECRET|password_hash|SELECT|stack/,
       );

@@ -15,10 +15,22 @@ import type {
   WorkspaceRole,
 } from '@esapiens/contracts';
 import { DatabaseService } from '../../infrastructure/database/database.service';
+import type {
+  ResourceAccessState,
+  TeachingResourceAccess,
+} from '@esapiens/contracts';
+import {
+  GrantResourceAccessDto,
+  ResourceAccessQuery,
+  individualPublication,
+  resourceAccessState,
+  resourceTables,
+} from './resource-access';
 import { IdentityService } from '../identity/identity.service';
 import {
   MaterialDto,
   GradeSubmissionDto,
+  SubmissionQuery,
   SubmitTaskDto,
   TaskDto,
   TaskFeedbackDto,
@@ -143,7 +155,7 @@ export class TeachingService {
     const r = await this.db.query<TeachingMaterial>(
       `SELECT a.id,a.modulo_id AS "moduleId",m.titulo AS module,a.titulo AS title,a.tipo AS kind,a.contenido AS content,a.enlace AS url,a.publicado AS published,a.revision
       FROM lms.materiales_docentes a JOIN lms.cursos c ON c.id=a.curso_id JOIN lms.modulos m ON m.id=a.modulo_id
-      WHERE c.id=$3 AND ${scope} AND ($2<>'estudiante' OR (a.publicado AND lms.puede_acceder_modulo($1,m.id)))
+      WHERE c.id=$3 AND ${scope} AND ($2<>'estudiante' OR (${individualPublication('material', 'a')} AND lms.puede_acceder_modulo($1,m.id)))
       AND ($6::text='' OR strpos(lower(a.titulo||' '||m.titulo||' '||a.contenido),lower($6))>0)
       AND ($4::uuid IS NULL OR (m.orden,lower(a.titulo),a.id)>(SELECT pm.orden,lower(pa.titulo),pa.id FROM lms.materiales_docentes pa JOIN lms.modulos pm ON pm.id=pa.modulo_id WHERE pa.id=$4 AND pa.curso_id=$3))
       ORDER BY m.orden,lower(a.titulo),a.id LIMIT $5`,
@@ -215,7 +227,7 @@ export class TeachingService {
     this.authorize(user, q.role);
     const r = await this.db.query<TeachingTask>(
       `SELECT ${taskColumns} FROM lms.tareas t JOIN lms.cursos c ON c.id=t.curso_id JOIN lms.modulos m ON m.id=t.modulo_id
-      WHERE c.id=$3 AND ${scope} AND ($2<>'estudiante' OR (t.publicada AND lms.puede_acceder_modulo($1,m.id)))
+      WHERE c.id=$3 AND ${scope} AND ($2<>'estudiante' OR (${individualPublication('tarea', 't')} AND lms.puede_acceder_modulo($1,m.id)))
       AND ($4::uuid IS NULL OR t.id>$4) ORDER BY t.id LIMIT $5`,
       [user.id, q.role, courseId, q.cursor ?? null, q.limit + 1],
     );
@@ -230,7 +242,7 @@ export class TeachingService {
     this.authorize(user, role);
     const r = await this.db.query<TeachingTask>(
       `SELECT ${taskColumns} FROM lms.tareas t JOIN lms.cursos c ON c.id=t.curso_id JOIN lms.modulos m ON m.id=t.modulo_id
-      WHERE c.id=$3 AND t.id=$4 AND ${scope} AND ($2<>'estudiante' OR (t.publicada AND lms.puede_acceder_modulo($1,m.id)))`,
+      WHERE c.id=$3 AND t.id=$4 AND ${scope} AND ($2<>'estudiante' OR (${individualPublication('tarea', 't')} AND lms.puede_acceder_modulo($1,m.id)))`,
       [user.id, role, courseId, id],
     );
     if (!r.rows[0])
@@ -240,6 +252,97 @@ export class TeachingService {
       });
     return r.rows[0];
   }
+  async resourceAccess(
+    user: SessionUser,
+    courseId: string,
+    query: ResourceAccessQuery,
+  ): Promise<TeachingResourceAccess> {
+    return this.db.transaction(async (client) => {
+      await this.writer(client, user, courseId);
+      const course = await client.query<{ title: string }>(
+        'SELECT titulo AS title FROM lms.cursos WHERE id=$1',
+        [courseId],
+      );
+      const resources = await client.query<
+        TeachingResourceAccess['resources'][number]
+      >(
+        `SELECT id,title,kind FROM (
+           SELECT id,titulo AS title,'material' AS kind FROM lms.materiales_docentes WHERE curso_id=$1
+           UNION ALL SELECT id,titulo,'tarea' FROM lms.tareas WHERE curso_id=$1
+         ) resources WHERE (id=$2 AND kind=$3) OR strpos(lower(title),lower($4))>0
+         ORDER BY (id=$2 AND kind=$3) DESC NULLS LAST,lower(title),id LIMIT 100`,
+        [
+          courseId,
+          query.resourceId ?? null,
+          query.kind ?? null,
+          query.resourceQ ?? '',
+        ],
+      );
+      const enrollments = await client.query<
+        TeachingResourceAccess['enrollments'][number]
+      >(
+        `SELECT i.id,u.nombres||' '||u.apellidos AS student
+         FROM lms.inscripciones i JOIN lms.usuarios u ON u.id=i.estudiante_id
+         WHERE i.curso_id=$1 AND (i.id=$2 OR (i.estado='activa' AND u.estado='aprobado'
+           AND strpos(lower(u.nombres||' '||u.apellidos),lower($3))>0))
+         ORDER BY (i.id=$2) DESC NULLS LAST,lower(u.apellidos),lower(u.nombres),i.id LIMIT 100`,
+        [courseId, query.enrollmentId ?? null, query.q ?? ''],
+      );
+      const selected =
+        query.kind && query.resourceId && query.enrollmentId
+          ? ((
+              await client.query<ResourceAccessState>(
+                resourceAccessState(query.kind),
+                [courseId, query.resourceId, query.enrollmentId],
+              )
+            ).rows[0] ?? null)
+          : null;
+      return {
+        course: course.rows[0].title,
+        resources: resources.rows,
+        enrollments: enrollments.rows,
+        selected,
+      };
+    });
+  }
+
+  async grantResourceAccess(
+    user: SessionUser,
+    courseId: string,
+    dto: GrantResourceAccessDto,
+  ) {
+    return this.db.transaction(async (client) => {
+      await this.writer(client, user, courseId);
+      const result = await client.query<ResourceAccessState>(
+        resourceAccessState(dto.kind, true),
+        [courseId, dto.resourceId, dto.enrollmentId],
+      );
+      const selection = result.rows[0];
+      if (!selection)
+        throw new NotFoundException({
+          code: 'RESOURCE_ACCESS_NOT_FOUND',
+          message: 'Selecciona un recurso y una matrícula de esta materia.',
+        });
+      if (!selection.moduleAvailable)
+        throw new ConflictException({
+          code: 'RESOURCE_MODULE_REQUIRED',
+          message:
+            'La matrícula necesita acceso vigente al módulo. Coordina la autorización institucional con administración.',
+        });
+      if (!selection.published) {
+        const { column } = resourceTables[dto.kind];
+        await client.query(
+          `INSERT INTO lms.accesos_recurso_docente(inscripcion_id,curso_id,${column},otorgado_por)
+           VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+          [dto.enrollmentId, courseId, dto.resourceId, user.id],
+        );
+      }
+      return {
+        message: 'El recurso está habilitado para la matrícula seleccionada.',
+      };
+    });
+  }
+
   async saveTask(
     user: SessionUser,
     courseId: string,
@@ -314,7 +417,7 @@ export class TeachingService {
     user: SessionUser,
     courseId: string,
     taskId: string,
-    q: TeachingQuery,
+    q: SubmissionQuery,
   ): Promise<PublicPage<TaskSubmission>> {
     await this.task(user, courseId, taskId, q.role);
     const r = await this.db.query<TaskSubmission>(
@@ -323,8 +426,16 @@ export class TeachingService {
       FROM lms.retroalimentaciones r JOIN lms.usuarios d ON d.id=r.docente_id WHERE r.entrega_id=e.id),'[]'::jsonb) AS feedback
       FROM lms.entregas_tarea e JOIN lms.inscripciones i ON i.id=e.inscripcion_id JOIN lms.usuarios u ON u.id=i.estudiante_id JOIN lms.cursos c ON c.id=e.curso_id
       WHERE e.tarea_id=$3 AND c.id=$4 AND ${scope} AND ($2<>'estudiante' OR i.estudiante_id=$1)
-      AND ($5::uuid IS NULL OR e.id>$5) ORDER BY e.id LIMIT $6`,
-      [user.id, q.role, taskId, courseId, q.cursor ?? null, q.limit + 1],
+      AND ($5::uuid IS NULL OR e.id>$5) AND ($7::uuid IS NULL OR e.id=$7) ORDER BY e.id LIMIT $6`,
+      [
+        user.id,
+        q.role,
+        taskId,
+        courseId,
+        q.submissionId ? null : (q.cursor ?? null),
+        q.limit + 1,
+        q.submissionId ?? null,
+      ],
     );
     return this.page(r.rows, q.limit);
   }
@@ -380,8 +491,9 @@ export class TeachingService {
         max_entregas: number;
       }>(
         `SELECT (t.admite_tardia OR now()<=t.fecha_limite) AS open,lms.puede_acceder_modulo($3,t.modulo_id) AS available,t.max_entregas
-        FROM lms.tareas t WHERE t.id=$1 AND t.curso_id=$2 AND t.publicada FOR SHARE OF t`,
-        [taskId, courseId, user.id],
+        FROM lms.tareas t WHERE t.id=$1 AND t.curso_id=$2
+        AND (t.publicada OR EXISTS(SELECT 1 FROM lms.accesos_recurso_docente x WHERE x.tarea_id=t.id AND x.inscripcion_id=$4)) FOR SHARE OF t`,
+        [taskId, courseId, user.id, enrollmentId],
       );
       if (!task.rows[0]?.available)
         throw new NotFoundException({

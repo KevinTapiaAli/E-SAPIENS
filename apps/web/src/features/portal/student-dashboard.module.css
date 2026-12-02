@@ -1,0 +1,15 @@
+.grid {
+  display: grid;
+  gap: clamp(0.875rem, 2vw, 1.5rem);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+
+  .resume {
+    align-self: stretch;
+  }
+}

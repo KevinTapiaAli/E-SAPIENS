@@ -22,6 +22,15 @@ export class TeachingQuery extends AcademicListQuery {
   @IsIn(['administrador', 'docente', 'estudiante'])
   role: WorkspaceRole;
 }
+export class SubmissionQuery extends TeachingQuery {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Mostrar una entrega de esta tarea.',
+  })
+  @IsOptional()
+  @IsUUID()
+  submissionId?: string;
+}
 export class GradeSubmissionDto {
   @ApiProperty({ minimum: 0, maximum: 100, example: 85 })
   @IsNumber({ maxDecimalPlaces: 2 })

@@ -43,6 +43,7 @@ export function PortalNavigation({
 }) {
   const [query, setQuery] = useState("");
   const space = currentPortalSpace(pathname, role);
+  const homeAction = "Inicio del portal";
   const visible = items.filter((item) =>
     searchable(`${item.label} ${sectionDescriptions[item.section]}`).includes(
       searchable(query.trim()),
@@ -61,7 +62,7 @@ export function PortalNavigation({
           className="flex min-h-11 items-center gap-3 font-bold"
           aria-label="Inicio del portal E-SAPIENS"
         >
-          <BrandLogo compact />
+          <BrandLogo variant={compact ? "icon" : "minimal"} decorative />
         </Link>
         {mobile && (
           <button
@@ -183,12 +184,10 @@ export function PortalNavigation({
           prefetch={false}
           onClick={onNavigate}
           className="text-link inline-flex min-h-11 items-center gap-2 text-sm"
-          title={compact ? "Cambiar de espacio" : undefined}
+          title={compact ? homeAction : undefined}
         >
           <Icon name="dashboard" />
-          <span className={compact ? "sr-only" : undefined}>
-            Cambiar de espacio
-          </span>
+          <span className={compact ? "sr-only" : undefined}>{homeAction}</span>
         </Link>
         <Link
           href="/"

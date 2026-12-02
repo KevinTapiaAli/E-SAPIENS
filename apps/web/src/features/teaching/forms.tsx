@@ -73,10 +73,12 @@ export function MaterialEditor({
   courseId,
   modules,
   material,
+  defaultOpen = false,
 }: {
   courseId: string;
   modules: TeachingCourse["modules"];
   material?: TeachingMaterial;
+  defaultOpen?: boolean;
 }) {
   const action = useAcademicAction(
     `teaching/${courseId}/materials${material ? `/${material.id}` : ""}`,
@@ -97,7 +99,7 @@ export function MaterialEditor({
     if (result?.ok && !material) form.reset();
   }
   return (
-    <details className="ui-card p-5">
+    <details className="ui-card p-5" open={defaultOpen}>
       <summary className="cursor-pointer py-2 font-semibold text-brand">
         {material ? "Editar material" : "Añadir material"}
       </summary>

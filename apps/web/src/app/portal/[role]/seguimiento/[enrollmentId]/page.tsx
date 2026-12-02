@@ -14,6 +14,7 @@ import { DashboardRefresh } from "@/features/portal/dashboard-refresh";
 import { ProgressBar } from "@/shared/ui/progress-bar";
 import { StatePanel } from "@/shared/ui/state-panel";
 import { formatAccountDate } from "@/features/auth/format-date";
+import { ResourceAccessLink } from "@/features/teaching/resource-access";
 
 export default async function StudentProgressPage({
   params,
@@ -47,6 +48,14 @@ export default async function StudentProgressPage({
         title={enrollment.student}
         description={enrollment.course}
       />
+      {role === "docente" && user.permissions.includes("teaching.manage") && (
+        <div className="mb-4">
+          <ResourceAccessLink
+            courseId={enrollment.courseId}
+            enrollmentId={enrollment.id}
+          />
+        </div>
+      )}
       <DashboardRefresh />
       <section
         aria-label="Resumen de la matrícula"

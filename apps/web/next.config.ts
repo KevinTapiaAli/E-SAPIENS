@@ -15,6 +15,12 @@ if (process.env.VERCEL === "1") {
 }
 
 const nextConfig: NextConfig = {
+  ...(process.env.ESAPIENS_DOCKER_BUILD === "1"
+    ? {
+        output: "standalone",
+        outputFileTracingRoot: resolve(process.cwd(), "../.."),
+      }
+    : {}),
   poweredByHeader: false,
   async headers() {
     return [

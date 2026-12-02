@@ -217,7 +217,7 @@ export function AcademicOperationForm({
             : {}),
         }),
       });
-      const result = actionFeedback((await response.json()) as unknown);
+      const result = actionFeedback(await response.json(), response.ok);
       setFeedback({
         ok: response.ok,
         message:

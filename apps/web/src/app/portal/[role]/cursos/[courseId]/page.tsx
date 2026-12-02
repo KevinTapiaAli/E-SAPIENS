@@ -86,7 +86,7 @@ export default async function ClassroomCoursePage({
             className="button button-primary"
             href={`/portal/estudiante/cursos/${course.id}/lecciones/${next.id}`}
           >
-            {completed ? "Continuar estudiando" : "Comenzar a estudiar"}
+            Continuar estudiando
             <Icon name="arrow" />
           </Link>
         )}

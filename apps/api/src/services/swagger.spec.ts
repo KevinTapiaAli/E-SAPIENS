@@ -8,6 +8,7 @@ import { AnalyticsServiceModule } from './analytics.module';
 import { createServiceDocument } from './swagger';
 import { IdentityServiceModule } from './identity.module';
 import { AcademicServiceModule } from './academic.module';
+import { testJwtSecret } from '../../test/session-fixture';
 
 describe('Service OpenAPI documents without network listeners', () => {
   it.each([
@@ -30,6 +31,7 @@ describe('Service OpenAPI documents without network listeners', () => {
             NODE_ENV: 'test',
             APP_URL: 'http://localhost:3000',
             INTERNAL_SERVICE_TOKEN: secret,
+            SESSION_JWT_SECRET: testJwtSecret,
           }),
         )
         .compile();

@@ -141,17 +141,18 @@ export async function SpaceCourses({
     isAcademicCourses,
   );
   const base = `/portal/${role}/${aula ? "aula" : "materias"}`;
+  const Heading = aula ? "h2" : "h1";
   return (
     <section
       aria-label={aula ? "Materias del aula" : "Registro académico de materias"}
     >
-      <h2 className="mb-4 text-xl font-semibold">
+      <Heading className="mb-4 text-xl font-semibold">
         {aula
           ? "Elige una materia"
           : role === "estudiante"
             ? "Materias inscritas"
             : "Registro de materias"}
-      </h2>
+      </Heading>
       <PortalSearch
         q={typeof q === "string" ? q : ""}
         placeholder="Buscar materia o categoría"
@@ -160,7 +161,10 @@ export async function SpaceCourses({
         <p className="mb-5 text-sm text-muted">
           Aquí aparecen tus matrículas. Las solicitudes pendientes todavía no
           habilitan el aula.{" "}
-          <Link className="text-link" href="/portal/estudiante/inscripciones">
+          <Link
+            className="text-link"
+            href="/portal/estudiante/oferta#solicitudes"
+          >
             Consultar mis solicitudes
           </Link>
         </p>

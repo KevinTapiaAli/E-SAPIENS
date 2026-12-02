@@ -23,13 +23,16 @@ function load(name) {
   );
   return mod.exports;
 }
-const { helpEntries, searchHelp, suggestedHelp } = load("help-assistant-data");
+const { clarificationHelp, helpEntries, searchHelp, suggestedHelp } = load(
+  "help-assistant-data",
+);
 const { portalNavigation } = load("navigation");
 const permissions = [
   "academic.read",
   "academic.edit",
   "academic.assign",
   "academic.enroll",
+  "academic.access",
   "dashboard.admin",
   "dashboard.teacher",
   "dashboard.student",
@@ -54,9 +57,12 @@ const byRole = {};
 for (const role of ["administrador", "docente", "estudiante"]) {
   const base = `/portal/${role}`;
   const entries = (byRole[role] = helpEntries(role, permissions, base));
-  test(`${role}: ocho temas completos`, () => {
-    assert.equal(entries.length, 8);
-    assert.equal(new Set(entries.map((e) => e.id)).size, 8);
+  test(`${role}: temas completos y sin duplicados`, () => {
+    assert.equal(
+      entries.length,
+      { administrador: 9, docente: 10, estudiante: 11 }[role],
+    );
+    assert.equal(new Set(entries.map((e) => e.id)).size, entries.length);
   });
   const navigation = portalNavigation(role, account);
   test(`${role}: solo rutas de navegación permitidas`, () => {
@@ -122,11 +128,36 @@ for (const [role, query, id] of [
   ["estudiante", "entregar mi trabajo", "estudiante-tareas"],
   ["estudiante", "como veo mi prógreso", "estudiante-progreso"],
   ["estudiante", "rendir examen", "estudiante-evaluaciones"],
+  ["estudiante", "enviar solisitud de inscripcion", "estudiante-inscripcion"],
+  ["estudiante", "reintentar solicitu rechasada", "estudiante-reenviar"],
+  ["estudiante", "estatus solicitud pendente", "estudiante-estado-solicitud"],
+  ["estudiante", "prezio de la materia", "estudiante-precios"],
+  ["estudiante", "historial de comprass", "estudiante-compras"],
+  ["docente", "desbloqear material para alumno", "docente-acceso-recursos"],
 ])
   test(`Escritura: ${query}`, () =>
     assert.equal(searchHelp(query, byRole[role])?.id, id));
 test("Consulta ambigua no inventa una respuesta", () =>
   assert.equal(searchHelp("crear", byRole.docente), null));
+test("Aclara cómo actualizar el módulo con opciones permitidas", () => {
+  const query = "como actualizo el modulo del estudiante";
+  assert.deepEqual(
+    clarificationHelp(query, byRole.administrador).map((e) => e.id),
+    ["admin-materias", "admin-vigencia"],
+  );
+  assert.deepEqual(
+    clarificationHelp(query, byRole.docente).map((e) => e.id),
+    ["docente-materiales", "docente-acceso-recursos"],
+  );
+  assert.deepEqual(
+    clarificationHelp(query, helpEntries("docente", [], "/portal/docente")),
+    [],
+  );
+  assert.deepEqual(
+    clarificationHelp("consulta desconocida", byRole.docente),
+    [],
+  );
+});
 test("Sin permisos administrativos no hay ayuda administrativa", () =>
   assert.deepEqual(
     helpEntries("administrador", [], "/portal/administrador"),
@@ -155,7 +186,7 @@ test("Aula sin dashboard.student no ofrece progreso ni cárdex", () => {
     ["classroom.study"],
     "/portal/estudiante",
   );
-  assert.equal(entries.length, 6);
+  assert.equal(entries.length, 9);
   assert.ok(
     entries.every(
       (entry) =>
@@ -176,13 +207,13 @@ test("dashboard.student permite informes sin conceder acceso al Aula", () => {
     ["estudiante-calificaciones", "estudiante-progreso"],
   );
 });
-test("Permisos de Aula e indicadores conservan los ocho temas de estudiante", () => {
+test("Permisos de Aula e indicadores ofrecen todos los temas del estudiante", () => {
   const entries = helpEntries(
     "estudiante",
     ["classroom.study", "dashboard.student"],
     "/portal/estudiante",
   );
-  assert.equal(entries.length, 8);
+  assert.equal(entries.length, 11);
   assert.ok(entries.some((entry) => entry.id === "estudiante-calificaciones"));
   assert.ok(entries.some((entry) => entry.id === "estudiante-progreso"));
 });

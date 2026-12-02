@@ -19,6 +19,7 @@
         "API_URL",
         "APP_URL",
         "SWAGGER_ORIGIN",
+        "SESSION_JWT_SECRET",
         "PORT",
         "API_PORT",
         "APP_ENV",
@@ -53,6 +54,7 @@
         "API_URL",
         "APP_URL",
         "APP_ENV",
+        "SESSION_JWT_SECRET",
         "NODE_ENV"
       ]
     }

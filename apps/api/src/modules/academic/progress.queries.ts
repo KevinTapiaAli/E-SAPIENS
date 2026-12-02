@@ -1,12 +1,15 @@
 // El ámbito se aplica antes de agregar o paginar. Nunca se filtran permisos en el navegador.
 // $1 actor, $2 rol verificado, $3 materia, $4 búsqueda, $5 estado, $6 matrícula.
+import { taskPublishedForSubmission } from './resource-access';
+
 export const progressCte = `WITH scoped AS (
   SELECT i.id,i.estudiante_id,i.curso_id,i.estado,i.inscrito_en,
     u.nombres||' '||u.apellidos AS student,u.estado AS account_status,c.titulo AS course
   FROM lms.inscripciones i JOIN lms.usuarios u ON u.id=i.estudiante_id JOIN lms.cursos c ON c.id=i.curso_id
   WHERE ($2::text='administrador' OR ($2='estudiante' AND i.estudiante_id=$1) OR ($2='docente' AND EXISTS(SELECT 1 FROM lms.curso_docentes d WHERE d.curso_id=i.curso_id AND d.docente_id=$1)))
     AND ($3::uuid IS NULL OR i.curso_id=$3)
-    AND ($4::text='' OR strpos(lower(u.nombres||' '||u.apellidos||' '||c.titulo),lower($4))>0)
+    AND ($4::text='' OR strpos(lower(u.nombres||' '||u.apellidos||' '||c.titulo),lower($4))>0
+      OR ($2='docente' AND strpos(lower(u.nombres||' '||u.apellidos||' '||u.email||' '||c.titulo),lower($4))>0))
     AND ($5::text='todos' OR i.estado::text=$5)
     AND ($6::uuid IS NULL OR i.id=$6)
 ), lesson_counts AS (
@@ -23,7 +26,7 @@ export const progressCte = `WITH scoped AS (
 ), latest_grades AS (
   SELECT DISTINCT ON(e.inscripcion_id,e.tarea_id) e.inscripcion_id,e.nota
   FROM lms.entregas_tarea e JOIN scoped s ON s.id=e.inscripcion_id JOIN lms.tareas t ON t.id=e.tarea_id
-  WHERE t.publicada ORDER BY e.inscripcion_id,e.tarea_id,e.numero DESC
+  WHERE ${taskPublishedForSubmission} ORDER BY e.inscripcion_id,e.tarea_id,e.numero DESC
 ), grades AS (
   SELECT inscripcion_id,round(avg(nota)::numeric,1)::float8 AS average,
     count(nota)::int AS graded,count(*)::int AS submitted
@@ -54,3 +57,5 @@ export const progressCte = `WITH scoped AS (
       AND coalesce("lastActivityAt","enrolledAt")<now()-interval '14 days') AS inactive
   FROM measures
 )`;
+
+export const progressStageCondition = `($7::text='todos' OR stage=$7 OR ($7='sin_actividad' AND inactive) OR ($7='sin_cobertura' AND NOT "hasCoverage"))`;

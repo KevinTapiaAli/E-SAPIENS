@@ -1,5 +1,5 @@
+import { notFound, redirect } from "next/navigation";
 import { AdministrationSection } from "@/features/management/administration-section";
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import { EnrollmentSection } from "@/features/classroom/enrollment-sections";
 import {
@@ -15,7 +15,6 @@ import {
   portalSession,
   isAcademicCourses,
   isAcademicPeople,
-  isAcademicEnrollments,
 } from "@/features/portal/server";
 import {
   readIdentity,
@@ -31,10 +30,8 @@ import {
   StatusBadge,
 } from "@/features/portal/portal-ui";
 import { AccountReview } from "@/features/auth/account-review";
-import { AcademicOperationForm } from "@/features/portal/academic-operation-form";
 import { StatePanel } from "@/shared/ui/state-panel";
 import { LogoutButton } from "@/features/auth/logout-button";
-import { formatAccountDate } from "@/features/auth/format-date";
 import {
   ProgressSection,
   type ProgressFilters,
@@ -50,6 +47,10 @@ import { StudentCourses } from "@/features/portal/student-courses";
 import { SpaceHome, SpaceCourses } from "@/features/portal/space-home";
 import { ExecutiveDashboardView } from "@/features/analytics/executive-dashboard";
 import { ExcelDownload } from "@/features/management/excel-download";
+import {
+  EnrollmentRegistry,
+  type EnrollmentFilters,
+} from "@/features/management/enrollment-registry";
 import { TeacherAttention } from "@/features/teaching/teacher-attention";
 
 export default async function PortalSectionPage({
@@ -57,11 +58,21 @@ export default async function PortalSectionPage({
   searchParams,
 }: {
   params: Promise<{ role: string; section: string }>;
-  searchParams: Promise<ProgressFilters & { days?: string; kind?: string }>;
+  searchParams: Promise<
+    ProgressFilters &
+      EnrollmentFilters & { days?: string; kind?: string; alta?: string }
+  >;
 }) {
   const { role, section } = await params;
   if (!isWorkspaceRole(role)) notFound();
   const user = await portalSession();
+  if (
+    role === "estudiante" &&
+    section === "inscripciones" &&
+    user.roles.includes("estudiante")
+  ) {
+    redirect("/portal/estudiante/oferta#solicitudes");
+  }
   if (section === "gestion" || section === "aula") {
     const filters = await searchParams;
     return (
@@ -133,6 +144,7 @@ export default async function PortalSectionPage({
         user={user}
         q={q}
         cursor={cursor}
+        state={role === "administrador" ? filters.state : undefined}
       />
     );
   if (section === "cuenta")
@@ -170,9 +182,11 @@ export default async function PortalSectionPage({
                   .map((r) =>
                     r === "administrador_general"
                       ? "Administrador general"
-                      : isWorkspaceRole(r)
-                        ? roleLabels[r]
-                        : r,
+                      : r === "administrador"
+                        ? "Director académico"
+                        : isWorkspaceRole(r)
+                          ? roleLabels[r]
+                          : r,
                   )
                   .join(", ")}
               </dd>
@@ -197,7 +211,7 @@ export default async function PortalSectionPage({
       <>
         <PortalHeading
           title="Solicitudes de acceso"
-          description="Revisa los datos de cada estudiante y deja constancia de tu decisión."
+          description="Revisa las solicitudes de cuenta y deja constancia de tu decisión."
         />
         {!result.data ? (
           <PortalUnavailable />
@@ -244,6 +258,7 @@ export default async function PortalSectionPage({
         {user.permissions.includes("identity.manage") && (
           <CreateAccount
             generalAdmin={user.roles.includes("administrador_general")}
+            defaultOpen={filters.alta === "1"}
           />
         )}
         <PeopleSearch q={q} {...people} />
@@ -349,95 +364,8 @@ export default async function PortalSectionPage({
       </>
     );
   }
-  if (section === "matriculas") {
-    const result = await readPrivateApi(
-      `academic/enrollments?${query}`,
-      isAcademicEnrollments,
-    );
-    return (
-      <>
-        <PortalHeading
-          title="Matrículas"
-          description="Registra la incorporación de estudiantes a los cursos y consulta sus inscripciones."
-        />
-        {user.permissions.includes("academic.enroll") && (
-          <AcademicOperationForm operation="enrollments" />
-        )}
-        <PortalSearch q={q} placeholder="Estudiante o curso" />
-        {!result.data ? (
-          <PortalUnavailable />
-        ) : (
-          <>
-            {!result.data.items.length ? (
-              <StatePanel
-                title="Sin matrículas para mostrar"
-                description="Las matrículas registradas aparecerán aquí con su estado y motivo."
-              />
-            ) : (
-              <div className="ui-card overflow-x-auto">
-                <table className="w-full min-w-[700px] text-left text-sm">
-                  <caption className="sr-only">Registro de matrículas</caption>
-                  <thead className="border-b border-line bg-surface-soft text-muted">
-                    <tr>
-                      {["Estudiante", "Curso", "Estado", "Fecha", "Motivo"].map(
-                        (label) => (
-                          <th
-                            key={label}
-                            scope="col"
-                            className="px-5 py-4 font-medium"
-                          >
-                            {label}
-                          </th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.data.items.map((enrollment) => (
-                      <tr
-                        key={enrollment.id}
-                        className="border-b border-line last:border-0"
-                      >
-                        <th scope="row" className="px-5 py-4 font-medium">
-                          <Link
-                            href={`/portal/administrador/matriculas/${enrollment.id}`}
-                            className="text-link inline-flex min-h-11 items-center"
-                          >
-                            {enrollment.student} →
-                          </Link>
-                        </th>
-                        <td className="max-w-64 px-5 py-4">
-                          {enrollment.course}
-                        </td>
-                        <td className="px-5 py-4">
-                          <StatusBadge status={enrollment.status} />
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-4 text-muted">
-                          {formatAccountDate(
-                            enrollment.enrolledAt,
-                            user.timeZone,
-                          )}
-                        </td>
-                        <td className="max-w-72 break-words px-5 py-4 text-muted">
-                          {enrollment.reason ?? "No registrado"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <PortalPagination
-              base={base}
-              cursor={cursor}
-              next={result.data.nextCursor}
-              q={q}
-            />
-          </>
-        )}
-      </>
-    );
-  }
+  if (section === "matriculas")
+    return <EnrollmentRegistry filters={filters} user={user} />;
   const result = await readPrivateApi(
     `academic/courses?${query}&role=${role}`,
     isAcademicCourses,

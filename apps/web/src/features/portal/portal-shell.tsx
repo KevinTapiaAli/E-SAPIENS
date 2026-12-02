@@ -57,6 +57,14 @@ export function PortalShell({
   const items = spaceNavigation(role, user, space);
   const active = items.find((item) => isPortalItemActive(pathname, item));
   const base = `/portal/${role}`;
+  const homeLabel =
+    role === "estudiante"
+      ? "Mi aprendizaje"
+      : role === "docente"
+        ? "Mi jornada docente"
+        : "Panel administrativo";
+  const roleName =
+    role === "administrador" ? administrativeLabel(user) : roleLabels[role];
   const guide = space
     ? {
         description: portalSpaces[space].description,
@@ -127,11 +135,7 @@ export function PortalShell({
         <PortalNavigation
           key={space ?? "selector"}
           role={role}
-          roleLabel={
-            role === "administrador"
-              ? administrativeLabel(user)
-              : roleLabels[role]
-          }
+          roleLabel={roleName}
           roles={roles}
           items={items}
           pathname={pathname}
@@ -199,14 +203,10 @@ export function PortalShell({
           </button>
           <div className="min-w-0">
             <p className="text-xs text-muted">
-              {role === "administrador"
-                ? administrativeLabel(user)
-                : roleLabels[role]}{" "}
-              · {space ? portalSpaces[space].title : "Mis espacios"}
+              {roleName} · {space ? portalSpaces[space].title : homeLabel}
             </p>
             <p className="truncate text-sm font-semibold">
-              {active?.label ??
-                (space ? portalSpaces[space].title : "Mis espacios")}
+              {active?.label ?? (space ? portalSpaces[space].title : homeLabel)}
             </p>
           </div>
         </div>
@@ -260,7 +260,7 @@ export function PortalShell({
                   className="text-link inline-flex min-h-11 items-center"
                   aria-current={pathname === base ? "page" : undefined}
                 >
-                  {space ? portalSpaces[space].title : "Elegir espacio"}
+                  {space ? portalSpaces[space].title : "Mi inicio"}
                 </Link>
               </li>
               {active && active.section !== "resumen" && (

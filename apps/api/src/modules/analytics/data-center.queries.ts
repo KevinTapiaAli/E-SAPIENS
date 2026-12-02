@@ -1,5 +1,5 @@
 import { progressCte } from '../academic/progress.queries';
-import { studentActivitySql } from './dashboard.queries';
+import { studentActivitySql, withoutEnabledTeacher } from './dashboard.queries';
 
 // $1..$6 reuse the academic progress scope. $7 stage, $8 course state,
 // $9 snapshot, $10..$12 equal UTC windows, $13 request state.
@@ -7,6 +7,7 @@ export const dataCenterCte = `${progressCte},
 selected_courses AS (
   SELECT c.id,c.titulo,c.estado FROM lms.cursos c
   WHERE ($3::uuid IS NULL OR c.id=$3) AND ($8::text='todos' OR c.estado=$8)
+    AND ($16::text='todos' OR ${withoutEnabledTeacher})
 ), recorded_activity AS (${studentActivitySql}),
 last_recorded AS (
   SELECT a.enrollment_id,max(a.at) AS last_at FROM recorded_activity a

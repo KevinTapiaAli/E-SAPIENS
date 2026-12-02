@@ -25,7 +25,7 @@ const topics: Record<WorkspaceRole, HelpTopic[]> = {
       id: "admin-usuarios",
       question: "¿Cómo crear usuarios?",
       answer:
-        "En Usuarios, abre Crear una cuenta. Completa nombre, correo, contraseña inicial, perfil y motivo. Para un docente, registra también su especialidad y revisión de formación. La cuenta queda aprobada al confirmarse el guardado; solo el administrador general puede crear administradores.",
+        "En Usuarios, abre Crear una cuenta. Completa nombre, correo, contraseña inicial, perfil y motivo. Para un docente, registra también su especialidad y revisión de formación. La cuenta queda aprobada al guardarla. El alta de directores académicos corresponde al administrador general.",
       section: "usuarios",
       permission: "identity.manage",
       actionLabel: "Abrir Usuarios",
@@ -37,7 +37,7 @@ const topics: Record<WorkspaceRole, HelpTopic[]> = {
       id: "admin-solicitudes",
       question: "¿Cómo revisar solicitudes de cuenta?",
       answer:
-        "Abre Solicitudes de cuenta y revisa los datos de la persona. Registra la decisión y su motivo en la tarjeta correspondiente. Las solicitudes de inscripción a materias se consultan en Inscripciones y las decide el docente asignado.",
+        "En Pendientes, abre Cuentas por revisar. Registra la decisión y su motivo en la tarjeta correspondiente. Las solicitudes de inscripción se consultan por separado y las decide el docente asignado.",
       section: "solicitudes",
       actionLabel: "Revisar solicitudes de cuenta",
       keywords:
@@ -89,6 +89,18 @@ const topics: Record<WorkspaceRole, HelpTopic[]> = {
       keywords:
         "centro datos indicadores estadisticas graficos resumen interpretar actividad web reportes",
       contexts: ["/datos"],
+    },
+    {
+      id: "admin-vigencia",
+      question: "¿Cómo gestionar el acceso a módulos de un estudiante?",
+      answer:
+        "Abre Matrículas y acceso, busca al estudiante y selecciona la materia. En Definir módulos y vigencia elige los módulos, la duración y el motivo. Revisa el estado al guardar.",
+      section: "matriculas",
+      permission: "academic.access",
+      actionLabel: "Abrir Matrículas y acceso",
+      keywords:
+        "gestionar actualizar habilitar vigencia autorizar modulo estudiante acceso",
+      contexts: ["/matriculas/"],
     },
     {
       id: "admin-exportar",
@@ -153,10 +165,35 @@ const topics: Record<WorkspaceRole, HelpTopic[]> = {
       contexts: ["/tareas"],
     },
     {
+      id: "docente-acceso-recursos",
+      question: "¿Cómo desbloquear materiales o tareas para un estudiante?",
+      answer:
+        "En la materia asignada, abre Gestionar acceso desde el material, la tarea o el seguimiento del estudiante. Selecciona el recurso y la matrícula, consulta el estado y pulsa Desbloquear para estudiante. Se requiere acceso vigente al módulo y se conserva el plazo de entrega.",
+      section: "cursos",
+      permission: "teaching.manage",
+      actionLabel: "Elegir la materia en Mis aulas",
+      keywords:
+        "gestionar acceso individual desbloquear desbloqueo liberar habilitar alumno estudiante materiales material tarea tareas recurso recursos",
+      contexts: ["/acceso", "/materiales", "/tareas", "/seguimiento/"],
+    },
+    {
+      id: "docente-solicitudes",
+      question:
+        "¿Cómo revisar solicitudes de inscripción que se volvieron a enviar?",
+      answer:
+        "En Solicitudes de inscripción, busca al estudiante o la materia. Si figura Pendiente, revisa el intento vigente, elige la decisión y escribe el motivo que verá el estudiante.",
+      section: "inscripciones",
+      permission: "teaching.enroll",
+      actionLabel: "Abrir Solicitudes de inscripción",
+      keywords:
+        "solicitudes inscripcion reinscripcion reenviar rechazar rechazo aprobar decision pendiente intento",
+      contexts: ["/inscripciones"],
+    },
+    {
       id: "docente-entregas",
       question: "¿Cómo revisar entregas?",
       answer:
-        "En Tareas y entregas, abre la tarea para consultar los envíos, intentos, fechas y comentarios de tus estudiantes. Puedes abrir el enlace al trabajo si lo incluyeron y responder con retroalimentación. Inicio del Aula virtual destaca entregas que requieren atención.",
+        "En Mi inicio, abre Entregas por revisar y elige la fila que quieres atender. También puedes abrir la tarea en Tareas y entregas para consultar los envíos, intentos, fechas y comentarios. Desde el detalle puedes calificar o dejar retroalimentación.",
       section: "cursos",
       permission: "teaching.manage",
       courseSection: "tareas",
@@ -233,19 +270,55 @@ const topics: Record<WorkspaceRole, HelpTopic[]> = {
       id: "estudiante-inscripcion",
       question: "¿Cómo solicitar una inscripción?",
       answer:
-        "Abre Inscribirme, busca una materia y envía su solicitud con el motivo solicitado. El docente asignado aprueba o rechaza la solicitud. Después, administración habilita los módulos y su vigencia; la aprobación por sí sola no garantiza acceso a todos los contenidos.",
+        "Abre Oferta e inscripciones, busca una materia y pulsa Quiero inscribirme. Tras la confirmación, la tarjeta muestra que la solicitud está pendiente. El docente asignado revisa la solicitud y administración gestiona el acceso a los módulos.",
       section: "oferta",
       permission: "classroom.study",
-      actionLabel: "Abrir Inscribirme",
+      actionLabel: "Abrir Oferta e inscripciones",
       keywords:
-        "solicitar inscripcion inscribirme inscribir matricula matricularme oferta autorizacion solicitud",
+        "enviar solicitar inscripcion inscribirme inscribir matricularme oferta envio solicitud",
       contexts: ["/oferta"],
+    },
+    {
+      id: "estudiante-estado-solicitud",
+      question: "¿Dónde consulto el estado de mi solicitud?",
+      answer:
+        "Busca la materia en Oferta e inscripciones. Su tarjeta muestra el estado de tu solicitud. Si está pendiente, el docente aún debe revisarla. Si la rechazó, allí puedes leer el motivo.",
+      section: "oferta",
+      permission: "classroom.study",
+      actionLabel: "Consultar el estado en Oferta e inscripciones",
+      keywords:
+        "estado estatus seguimiento solicitud inscripcion pendiente revision decision respuesta resultado respondieron",
+      contexts: ["/oferta"],
+    },
+    {
+      id: "estudiante-reenviar",
+      question: "¿Cómo vuelvo a enviar una solicitud rechazada?",
+      answer:
+        "En Oferta e inscripciones, revisa el motivo del rechazo. Cuando la tarjeta permite un nuevo intento, pulsa Volver a solicitar. Si el motivo menciona un pago pendiente, abre Planes y mis compras y sigue el paso indicado antes de reenviar.",
+      section: "oferta",
+      permission: "classroom.study",
+      actionLabel: "Abrir la solicitud rechazada",
+      keywords:
+        "volver reenviar repetir reintentar reinscribir nueva solicitud rechazada rechazo denegada",
+      contexts: ["/oferta"],
+    },
+    {
+      id: "estudiante-precios",
+      question: "¿Dónde veo el precio de una materia?",
+      answer:
+        "Consulta el precio en la tarjeta de Oferta e inscripciones o en el catálogo. Desde indica el menor importe de los planes de esa moneda. Abre Ver planes de esta materia para comparar cobertura, vigencia e importe.",
+      section: "oferta",
+      permission: "classroom.study",
+      actionLabel: "Buscar precios en Oferta e inscripciones",
+      keywords:
+        "precio precios coste costo costos cuesta vale importe tarifa materia gratis gratuito beca",
+      contexts: ["/oferta", "/pagos"],
     },
     {
       id: "estudiante-lecciones",
       question: "¿Cómo acceder a las lecciones?",
       answer:
-        "Abre una materia en Mis aulas y busca un módulo Disponible. Pulsa Abrir lección o Continuar estudiando. Al terminar, usa Marcar como completada cuando esté habilitado. Un módulo bloqueado muestra su motivo y puede requerir autorización vigente o aprobar una evaluación anterior.",
+        "En Mi inicio, pulsa Continuar estudiando cuando aparezca una lección disponible. También puedes abrir una materia en Mis aulas y elegir una lección de un módulo disponible. Al terminar, usa Marcar como completada cuando esté habilitado. Si un módulo está bloqueado, revisa el motivo en su aula.",
       section: "cursos",
       permission: "classroom.study",
       actionLabel: "Abrir Mis aulas",
@@ -270,7 +343,7 @@ const topics: Record<WorkspaceRole, HelpTopic[]> = {
       id: "estudiante-calificaciones",
       question: "¿Cómo consultar mis calificaciones?",
       answer:
-        "Abre una tarea para consultar la nota y comentarios de tus entregas; Pendiente significa que aún no tienen calificación. En Evaluaciones verás tu mejor nota y estado de intentos. Mi cárdex reúne los indicadores académicos disponibles; no todos se calculan si faltan registros.",
+        "En Mi inicio, revisa Calificaciones recientes para ver la actividad, la fecha y la nota. Abre una tarea para consultar la devolución o entra en Evaluaciones para ver tu mejor nota y el estado de tus intentos. Mi cárdex reúne los indicadores académicos disponibles.",
       section: "informes",
       permission: "dashboard.student",
       actionLabel: "Abrir Mi cárdex",
@@ -305,14 +378,14 @@ const topics: Record<WorkspaceRole, HelpTopic[]> = {
     },
     {
       id: "estudiante-compras",
-      question: "¿Cómo visualizar compras e inscripciones?",
+      question: "¿Cómo consultar mis compras y pagos?",
       answer:
         "En Planes y mis compras puedes consultar tus órdenes, pagos y estados. Para pagar, sigue las instrucciones institucionales y registra la referencia: el acceso se habilita después de la revisión. En Materias inscritas puedes consultar tus materias. Si aún no tienes acceso, pide a administración que revise la autorización y vigencia.",
       section: "pagos",
       permission: "classroom.study",
       actionLabel: "Abrir Planes y mis compras",
       keywords:
-        "compras compra pagos pago planes orden ordenes historial recibo referencia inscripciones matriculas",
+        "compras compra pagar pagos pago planes orden ordenes historial recibo referencia comprobante transferencia",
       contexts: ["/pagos"],
     },
   ],
@@ -446,6 +519,11 @@ export function searchHelp(
   entries: HelpEntry[],
 ): HelpEntry | null {
   if (query.length > 320) return null;
+  const normalized = normalize(query);
+  const exact = entries.find(
+    (entry) => normalize(entry.question) === normalized,
+  );
+  if (exact) return exact;
   const terms = words(query);
   if (!terms.length) return null;
   const ranked = entries
@@ -475,4 +553,31 @@ export function searchHelp(
   )
     return null;
   return first.entry;
+}
+
+export function clarificationHelp(
+  query: string,
+  entries: HelpEntry[],
+): HelpEntry[] {
+  if (query.length > 320) return [];
+  const terms = words(query);
+  const includes = (choices: string[]) =>
+    terms.some((term) =>
+      choices.some((choice) => term === choice || nearby(term, choice)),
+    );
+  if (
+    !includes(["actualizo", "actualizar", "editar", "cambiar", "gestionar"]) ||
+    !includes(["modulo", "modulos"]) ||
+    !includes(["estudiante", "alumno"])
+  )
+    return [];
+  const options = new Set([
+    "admin-materias",
+    "admin-vigencia",
+    "docente-materiales",
+    "docente-acceso-recursos",
+    "estudiante-lecciones",
+    "estudiante-progreso",
+  ]);
+  return entries.filter((entry) => options.has(entry.id));
 }

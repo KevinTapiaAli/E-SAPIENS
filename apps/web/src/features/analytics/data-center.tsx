@@ -4,6 +4,7 @@ import type {
   DataCenterColumn,
   DataCenterIndicator,
   DataCenterResult,
+  DataCenterRow,
   SessionUser,
 } from "@esapiens/contracts";
 import { readPrivateApi } from "@/features/auth/server";
@@ -23,19 +24,26 @@ const base = "/portal/administrador/datos";
 const views = {
   overview: "Resumen general",
   students: "Estudiantes",
-  courses: "Cursos",
+  courses: "Materias",
   teachers: "Docentes",
   traffic: "Actividad web",
   reports: "Reportes y exportaciones",
 };
 const indicators: Record<DataCenterIndicator, string> = {
   students: "Estudiantes y matrículas",
-  courses: "Cursos",
+  courses: "Materias",
   teachers: "Docentes",
   requests: "Solicitudes de inscripción",
   traffic: "Tráfico diario",
 };
 const number = new Intl.NumberFormat("es-BO");
+const sortOptions = {
+  name: "Nombre / día",
+  progress: "Avance",
+  students: "Estudiantes",
+  pending: "Pendientes",
+  activity: "Actividad / fecha",
+};
 const pct = (n: number, d: number) =>
   d ? `${number.format(Math.round((1000 * n) / d) / 10)} %` : "Sin datos";
 type Filters = Record<string, string | string[] | undefined>;
@@ -98,6 +106,51 @@ function Cell({
   );
 }
 
+function RowLinks({
+  row,
+  indicator,
+  user,
+}: {
+  row: DataCenterRow;
+  indicator: DataCenterIndicator;
+  user: SessionUser;
+}) {
+  if (indicator === "students" && user.permissions.includes("academic.read"))
+    return (
+      <Link
+        className="text-link inline-flex min-h-11 items-center"
+        href={`/portal/administrador/seguimiento/${row.id}`}
+      >
+        Abrir expediente →
+      </Link>
+    );
+  if (indicator === "teachers")
+    return row.courses.length ? (
+      <ul className="space-y-2">
+        {row.courses.map((c) => (
+          <li key={c.id}>
+            <Link
+              className="text-link inline-flex min-h-11 items-center"
+              href={`/portal/administrador/cursos/${c.id}`}
+            >
+              {c.title} →
+            </Link>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <span className="text-muted">Sin materias asignadas</span>
+    );
+  return row.courseId ? (
+    <Link
+      className="text-link inline-flex min-h-11 items-center"
+      href={`/portal/administrador/cursos/${row.courseId}`}
+    >
+      Abrir materia →
+    </Link>
+  ) : null;
+}
+
 function ResultsTable({
   data,
   user,
@@ -112,6 +165,24 @@ function ResultsTable({
     next.set(key, value);
     if (key !== "page") next.set("page", "1");
     return `${base}?${next}`;
+  };
+  const sort = query.get("sort") ?? "name";
+  const descending = query.get("direction") === "desc";
+  const orderLabel = (key: string) =>
+    sort === key ? (descending ? "descending" : "ascending") : undefined;
+  const sortLink = (key: string, label: string) => {
+    const next = new URLSearchParams(query);
+    next.set("page", "1");
+    next.set("sort", key);
+    next.set("direction", sort === key && !descending ? "desc" : "asc");
+    return (
+      <Link className="text-link" href={`${base}?${next}`}>
+        {label}{" "}
+        <span aria-hidden="true">
+          {sort === key ? (descending ? "↓" : "↑") : "↕"}
+        </span>
+      </Link>
+    );
   };
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   return (
@@ -131,111 +202,121 @@ function ResultsTable({
         </div>
         <DataCenterExportButton
           query={new URLSearchParams(
-            [...query].filter(([key]) => key !== "view"),
+            [...query].filter(
+              ([key]) => !["view", "page", "pageSize"].includes(key),
+            ),
           ).toString()}
         />
       </div>
       {!data.items.length ? (
         <StatePanel
           title="Sin registros en esta consulta"
-          description="Prueba otra materia, estado o nivel de avance. No se han agregado datos de ejemplo."
+          description="Prueba otro período, materia o estado para consultar más registros."
         />
       ) : (
-        <div
-          className="ui-card overflow-x-auto"
-          role="region"
-          aria-label="Resultados, desplazamiento horizontal"
-          tabIndex={0}
-        >
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <caption className="sr-only">
-              {indicators[data.indicator]}; fechas de registros en{" "}
-              {user.timeZone}. Días de tráfico agrupados en UTC.
-            </caption>
-            <thead className="border-b border-line bg-surface-soft text-muted">
-              <tr>
-                <th scope="col" className="px-5 py-4 font-medium">
-                  <Link className="text-link" href={link("sort", "name")}>
-                    {data.indicator === "traffic" ? "Día UTC" : "Nombre"} ↕
-                  </Link>
-                </th>
-                {data.columns.map((c) => (
-                  <th key={c.key} scope="col" className="px-5 py-4 font-medium">
-                    {["progress", "students", "pending", "activity"].includes(
-                      c.key,
-                    ) ? (
-                      <Link href={link("sort", c.key)} className="text-link">
-                        {c.label} ↕
-                      </Link>
-                    ) : (
-                      c.label
-                    )}
-                  </th>
-                ))}
-                <th scope="col" className="px-5 py-4 font-medium">
-                  Acceso relacionado
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((row) => (
-                <tr key={row.id} className="border-b border-line last:border-0">
-                  <th scope="row" className="max-w-64 px-5 py-4 font-medium">
+        <>
+          <ul
+            className="space-y-3 md:hidden"
+            aria-label="Resultados detallados"
+          >
+            {data.items.map((row) => (
+              <li key={row.id} className="ui-card p-4">
+                <details>
+                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-brand">
                     {row.label}
+                  </summary>
+                  <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-line pt-3 text-sm">
+                    {data.columns.map((c) => (
+                      <div key={c.key} className="contents">
+                        <dt className="text-muted">{c.label}</dt>
+                        <dd>
+                          <Cell
+                            value={row.values[c.key]}
+                            column={c}
+                            timeZone={user.timeZone}
+                          />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <RowLinks row={row} indicator={data.indicator} user={user} />
+                </details>
+              </li>
+            ))}
+          </ul>
+          <div
+            className="ui-card hidden overflow-x-auto md:block"
+            role="region"
+            aria-label="Resultados, desplazamiento horizontal"
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <caption className="sr-only">
+                {indicators[data.indicator]}; fechas de registros en{" "}
+                {user.timeZone}. Días de tráfico agrupados en UTC.
+              </caption>
+              <thead className="border-b border-line bg-surface-soft text-muted">
+                <tr>
+                  <th
+                    scope="col"
+                    aria-sort={orderLabel("name")}
+                    className="px-5 py-4 font-medium"
+                  >
+                    {sortLink(
+                      "name",
+                      data.indicator === "traffic" ? "Día UTC" : "Nombre",
+                    )}
                   </th>
                   {data.columns.map((c) => (
-                    <td key={c.key} className="max-w-72 px-5 py-4">
-                      <Cell
-                        value={row.values[c.key]}
-                        column={c}
-                        timeZone={user.timeZone}
+                    <th
+                      key={c.key}
+                      scope="col"
+                      aria-sort={orderLabel(c.key)}
+                      className="px-5 py-4 font-medium"
+                    >
+                      {["progress", "students", "pending", "activity"].includes(
+                        c.key,
+                      )
+                        ? sortLink(c.key, c.label)
+                        : c.label}
+                    </th>
+                  ))}
+                  <th scope="col" className="px-5 py-4 font-medium">
+                    Acceso relacionado
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="border-b border-line last:border-0"
+                  >
+                    <th scope="row" className="max-w-64 px-5 py-4 font-medium">
+                      {row.label}
+                    </th>
+                    {data.columns.map((c) => (
+                      <td key={c.key} className="max-w-72 px-5 py-4">
+                        <Cell
+                          value={row.values[c.key]}
+                          column={c}
+                          timeZone={user.timeZone}
+                        />
+                      </td>
+                    ))}
+                    <td className="min-w-48 px-5 py-4">
+                      <RowLinks
+                        row={row}
+                        indicator={data.indicator}
+                        user={user}
                       />
                     </td>
-                  ))}
-                  <td className="min-w-48 px-5 py-4">
-                    {data.indicator === "students" &&
-                    user.permissions.includes("academic.read") ? (
-                      <Link
-                        className="text-link inline-flex min-h-11 items-center"
-                        href={`/portal/administrador/seguimiento/${row.id}`}
-                      >
-                        Abrir expediente →
-                      </Link>
-                    ) : data.indicator === "teachers" ? (
-                      row.courses.length ? (
-                        <ul className="space-y-2">
-                          {row.courses.map((c) => (
-                            <li key={c.id}>
-                              <Link
-                                className="text-link inline-flex min-h-11 items-center"
-                                href={`/portal/administrador/cursos/${c.id}`}
-                              >
-                                {c.title} →
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <span className="text-muted">
-                          Sin materias asignadas
-                        </span>
-                      )
-                    ) : row.courseId ? (
-                      <Link
-                        className="text-link inline-flex min-h-11 items-center"
-                        href={`/portal/administrador/cursos/${row.courseId}`}
-                      >
-                        Abrir materia →
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <nav
         aria-label="Paginación de resultados"
@@ -259,7 +340,7 @@ function ResultsTable({
         )}
         <span className="text-xs text-muted">
           Hasta {data.pageSize} registros por página · orden:{" "}
-          {query.get("sort")}{" "}
+          {sortOptions[sort as keyof typeof sortOptions] ?? sort}{" "}
           {query.get("direction") === "desc" ? "descendente" : "ascendente"}
         </span>
       </nav>
@@ -296,8 +377,10 @@ function Analysis({
               next.set("stage", "sin_cobertura");
               next.set("state", "activa");
             }
-            if (r.indicator === "unassignedCourses")
+            if (r.indicator === "unassignedCourses") {
               next.set("courseState", "publicado");
+              next.set("assignment", "sin_docente");
+            }
             if (r.indicator === "pendingSubmissions") {
               next.set("sort", "pending");
               next.set("direction", "desc");
@@ -360,6 +443,7 @@ export async function DataCenter({
     indicator,
     state: value("state", "todos"),
     courseState: value("courseState", "todos"),
+    assignment: view === "traffic" ? "todos" : value("assignment", "todos"),
     requestState: value("requestState", "todos"),
     stage: value("stage", "todos"),
     page: value("page", "1"),
@@ -420,6 +504,7 @@ export async function DataCenter({
             next.set("stage", "todos");
             next.set("state", "todos");
             next.set("courseState", "todos");
+            next.set("assignment", "todos");
             next.set("requestState", "todos");
             next.set("sort", "activity");
           }
@@ -502,9 +587,9 @@ export async function DataCenter({
           {view !== "traffic" &&
             select(
               "courseState",
-              "Estado del curso",
+              "Estado de la materia",
               {
-                todos: "Todos los cursos",
+                todos: "Todas las materias",
                 publicado: "Publicado",
                 borrador: "Borrador",
                 revision: "En revisión",
@@ -514,6 +599,16 @@ export async function DataCenter({
             )}
           {view === "reports" &&
             select("indicator", "Tipo de indicador", indicators, "students")}
+          {view !== "traffic" &&
+            select(
+              "assignment",
+              "Asignación docente",
+              {
+                todos: "Todas las materias",
+                sin_docente: "Sin docente habilitado",
+              },
+              "todos",
+            )}
           {view === "reports" &&
             select(
               "requestState",
@@ -529,13 +624,7 @@ export async function DataCenter({
           {select(
             "sort",
             "Ordenar por",
-            {
-              name: "Nombre / día",
-              progress: "Avance",
-              students: "Estudiantes",
-              pending: "Pendientes",
-              activity: "Actividad / fecha",
-            },
+            sortOptions,
             view === "traffic" ? "activity" : "name",
           )}
           {select(
@@ -561,11 +650,11 @@ export async function DataCenter({
           </Link>
         </div>
         <p className="text-xs leading-6 text-muted">
-          El período filtra la actividad y el tráfico; las cuentas, matrículas,
-          contenidos y pendientes muestran su estado actual. Los filtros
-          académicos delimitan las matrículas y sus materias; el tráfico usa
-          período y materia. Los totales de cuentas aprobadas son
-          institucionales.
+          El período filtra la actividad, el tráfico y el informe de
+          solicitudes. Las cuentas, matrículas, contenidos y métricas de
+          pendientes muestran su estado actual. Los filtros académicos delimitan
+          las matrículas y sus materias; el tráfico usa período y materia. Los
+          totales de cuentas aprobadas son institucionales.
         </p>
         {data?.courseOptionsTruncated && (
           <p className="text-xs text-warning">
@@ -615,7 +704,7 @@ export async function DataCenter({
                   detail="Cuenta aprobada y rol docente. No representa horas trabajadas."
                 />
                 <Metric
-                  label="Cursos publicados"
+                  label="Materias publicadas"
                   value={s.publishedCourses}
                   detail={`${s.draftCourses} borradores · ${s.reviewCourses} en revisión · ${s.archivedCourses} archivados`}
                 />
@@ -723,7 +812,7 @@ export async function DataCenter({
                   }))}
                 />
                 <DataDonut
-                  title="Estado de solicitudes de inscripción"
+                  title="Solicitudes de inscripción del período"
                   points={[
                     { label: "Pendientes", value: data.requestStates.pending },
                     { label: "Aprobadas", value: data.requestStates.approved },
@@ -751,7 +840,12 @@ export async function DataCenter({
                   </p>
                   <Link
                     className="text-link mt-4 inline-flex min-h-11 items-center"
-                    href={`${base}?view=reports&indicator=requests&days=${data.period.days}`}
+                    href={`${base}?${new URLSearchParams({
+                      ...Object.fromEntries(query),
+                      view: "reports",
+                      indicator: "requests",
+                      page: "1",
+                    })}`}
                   >
                     Consultar estados de inscripción →
                   </Link>
