@@ -13,6 +13,7 @@ import {
   PortalSearch,
   PortalUnavailable,
   StatusBadge,
+  TeacherCourseActions,
 } from "./portal-ui";
 
 export function SpaceHome({
@@ -163,7 +164,11 @@ export async function SpaceCourses({
                     )}
                   </div>
                 )}
-                {aula ? (
+                {role === "docente" ? (
+                  <div className="mt-5">
+                    <TeacherCourseActions courseId={course.id} />
+                  </div>
+                ) : aula ? (
                   <div className="mt-5 grid gap-2 sm:grid-cols-2">
                     <Link
                       className="button button-primary"

@@ -60,18 +60,16 @@ export async function EnrollmentSection({
         }
       />
       <PortalSearch q={q} placeholder="Estudiante o materia">
-        {role === "administrador" && (
-          <label className="form-label">
-            Estado de solicitud
-            <select name="state" className="form-input" defaultValue={state}>
-              {Object.entries(requestStates).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <label className="form-label">
+          Estado de solicitud
+          <select name="state" className="form-input" defaultValue={state}>
+            {Object.entries(requestStates).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
       </PortalSearch>
       {!result.data ? (
         <PortalUnavailable />
@@ -79,8 +77,16 @@ export async function EnrollmentSection({
         <>
           {!result.data.items.length && (
             <StatePanel
-              title="Sin solicitudes para mostrar"
-              description="Las solicitudes enviadas desde el portal del estudiante aparecerán aquí."
+              title={
+                state === "pendiente"
+                  ? "Sin solicitudes pendientes"
+                  : "Sin solicitudes para mostrar"
+              }
+              description={
+                q
+                  ? "Prueba con otro nombre o cambia el estado de solicitud."
+                  : "Las solicitudes enviadas desde el portal del estudiante aparecerán aquí."
+              }
             />
           )}
           <div className="grid gap-5 xl:grid-cols-2">

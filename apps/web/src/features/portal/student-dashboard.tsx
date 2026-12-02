@@ -3,7 +3,8 @@ import type { SessionUser, StudentHome } from "@esapiens/contracts";
 import { readPrivateApi } from "@/features/auth/server";
 import { formatAccessTime } from "@/features/classroom/format-time";
 import { isResourceId } from "@/features/classroom/server";
-import { isRecord } from "@/shared/api/public-api";
+import { isStudentHome } from "@/features/progress/server";
+import { StudentGrades } from "./student-grades";
 import { ActionLink } from "@/shared/ui/action-link";
 import { DashboardPanel } from "@/shared/ui/dashboard-panel";
 import { Icon } from "@/shared/ui/icon";
@@ -16,9 +17,6 @@ import styles from "./student-dashboard.module.css";
 
 const base = "/portal/estudiante";
 const courseHref = (courseId: string) => `${base}/cursos/${courseId}`;
-const scoreFormat = new Intl.NumberFormat("es-BO", {
-  maximumFractionDigits: 2,
-});
 const stageLabel: Record<StudentHome["courses"][number]["stage"], string> = {
   en_curso: "En curso",
   sin_iniciar: "Por iniciar",
@@ -28,51 +26,6 @@ const stageLabel: Record<StudentHome["courses"][number]["stage"], string> = {
 
 const uuid = (value: unknown): value is string =>
   typeof value === "string" && isResourceId(value);
-const count = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0;
-const validCourse = (value: unknown): value is Record<string, unknown> =>
-  isRecord(value) && uuid(value.courseId) && typeof value.course === "string";
-
-function isStudentHome(value: unknown): value is StudentHome {
-  if (!isRecord(value)) return false;
-  const { courses, nextLesson, grades } = value;
-  return (
-    Array.isArray(courses) &&
-    courses.every(
-      (course: unknown) =>
-        validCourse(course) &&
-        count(course.totalLessons) &&
-        count(course.completedLessons) &&
-        (course.percent === null ||
-          (count(course.percent) && course.percent <= 100)) &&
-        typeof course.stage === "string" &&
-        Object.hasOwn(stageLabel, course.stage),
-    ) &&
-    (nextLesson === null ||
-      (validCourse(nextLesson) &&
-        uuid(nextLesson.id) &&
-        typeof nextLesson.title === "string" &&
-        typeof nextLesson.module === "string" &&
-        count(nextLesson.durationMinutes))) &&
-    Array.isArray(grades) &&
-    grades.every(
-      (grade: unknown) =>
-        validCourse(grade) &&
-        uuid(grade.id) &&
-        uuid(grade.activityId) &&
-        typeof grade.title === "string" &&
-        (grade.kind === "tarea" || grade.kind === "evaluacion") &&
-        count(grade.scale) &&
-        grade.scale > 0 &&
-        typeof grade.score === "number" &&
-        grade.score >= 0 &&
-        grade.score <= grade.scale &&
-        typeof grade.gradedAt === "string" &&
-        Number.isFinite(Date.parse(grade.gradedAt)),
-    )
-  );
-}
-
 export async function StudentDashboard({ user }: { user: SessionUser }) {
   const today = dateInZone(new Date(), user.timeZone);
   const agendaQuery = new URLSearchParams({
@@ -319,71 +272,7 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
           title="Notas recientes"
           icon="chart"
         >
-          {grades?.length ? (
-            <table className="w-full table-fixed border-collapse text-left text-sm">
-              <caption className="sr-only">
-                Última nota calificada de cada actividad reciente
-              </caption>
-              <thead className="border-b border-line text-xs text-muted">
-                <tr>
-                  <th scope="col" className="py-3 font-semibold">
-                    Actividad
-                  </th>
-                  <th
-                    scope="col"
-                    className="w-20 py-3 text-right font-semibold"
-                  >
-                    Nota
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {grades.map((grade) => (
-                  <tr key={`${grade.kind}:${grade.id}`}>
-                    <th scope="row" className="py-3 pr-2 align-top font-normal">
-                      <Link
-                        className="text-link font-semibold"
-                        href={`${courseHref(grade.courseId)}/${grade.kind === "tarea" ? `tareas/${grade.activityId}` : "evaluaciones"}`}
-                      >
-                        {grade.title}
-                      </Link>
-                      <span className="block text-xs text-muted">
-                        {grade.kind === "tarea" ? "Tarea" : "Evaluación"} ·{" "}
-                        {grade.course}
-                      </span>
-                      <time
-                        dateTime={grade.gradedAt}
-                        className="block text-xs text-muted"
-                      >
-                        {formatAccessTime(grade.gradedAt, user.timeZone)}
-                      </time>
-                    </th>
-                    <td className="whitespace-nowrap py-3 text-right align-top font-semibold text-ink tabular-nums">
-                      {scoreFormat.format(grade.score)} / {grade.scale}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <div className="mt-4">
-              <StatePanel
-                as="h3"
-                compact
-                type={grades ? "empty" : "error"}
-                title={
-                  grades
-                    ? "Aún no hay calificaciones"
-                    : "No pudimos cargar tus calificaciones"
-                }
-                description={
-                  grades
-                    ? "Cuando se califique una tarea o evaluación disponible, verás el resultado aquí."
-                    : `Vuelve a intentarlo desde ${portalSectionLabels.progress}.`
-                }
-              />
-            </div>
-          )}
+          <StudentGrades grades={grades} timeZone={user.timeZone} />
           <Link
             href={`${base}/progreso?topic=avance`}
             className="text-link mt-3 inline-flex min-h-11 items-center gap-2 text-sm"

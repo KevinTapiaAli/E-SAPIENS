@@ -14,6 +14,7 @@ import {
   eventPath,
   validAgenda,
 } from "@/features/portal/agenda-data";
+import { isAcademicOverview } from "@/features/portal/server";
 import { isRecord } from "@/shared/api/public-api";
 import { ActionLink } from "@/shared/ui/action-link";
 import { DashboardPanel } from "@/shared/ui/dashboard-panel";
@@ -30,8 +31,17 @@ const dayFormat = new Intl.DateTimeFormat("es-BO", {
 });
 const filterKeys = ["courseId", "from", "to"] as const;
 export type TeacherDashboardFilters = Partial<
-  Record<(typeof filterKeys)[number] | "page", string>
+  Record<(typeof filterKeys)[number] | "page" | "state", string>
 >;
+
+function deliveryPeriod(from: string, to: string) {
+  const format = (day: string) =>
+    dayFormat.format(new Date(`${day}T12:00:00Z`));
+  if (from && to) return `${format(from)} al ${format(to)}`;
+  if (from) return `Desde el ${format(from)}`;
+  if (to) return `Hasta el ${format(to)}`;
+  return "Todo el periodo";
+}
 
 const uuid = (v: unknown) => typeof v === "string" && isResourceId(v);
 const count = (v: unknown): v is number =>
@@ -72,17 +82,24 @@ const isReport = (v: unknown): v is TeacherDeliveryReport =>
 
 function DeliveryChart({
   counts,
+  pendingOnly,
 }: {
   counts: TeacherDeliveryReport["counts"];
+  pendingOnly: boolean;
 }) {
   const max = counts.reduce(
-    (value, course) => Math.max(value, course.pending, course.graded),
+    (value, course) =>
+      Math.max(value, course.pending, pendingOnly ? 0 : course.graded),
     1,
   );
-  if (!counts.length)
+  if (
+    !counts.some((course) => course.pending || (!pendingOnly && course.graded))
+  )
     return (
       <p className="pt-4 text-sm text-muted">
-        Las materias asignadas aparecerán aquí.
+        {counts.length
+          ? "No hay entregas para los filtros aplicados."
+          : "Las materias asignadas aparecerán aquí."}
       </p>
     );
   return (
@@ -93,21 +110,25 @@ function DeliveryChart({
       {counts.map((course) => (
         <li key={course.courseId} className="py-4">
           <h3 className="mb-2 text-sm font-semibold">{course.course}</h3>
-          <div className="grid grid-cols-[6.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm">
+          <div className="grid grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 text-sm sm:gap-x-3">
             <span className="text-muted">Por revisar</span>
             <HorizontalBar value={course.pending} max={max} fill="bg-warning" />
             <strong className="text-right tabular-nums">
               {number.format(course.pending)}
             </strong>
-            <span className="text-muted">Calificadas</span>
-            <HorizontalBar
-              value={course.graded}
-              max={max}
-              fill="bg-[var(--progress-fill)]"
-            />
-            <strong className="text-right tabular-nums">
-              {number.format(course.graded)}
-            </strong>
+            {!pendingOnly && (
+              <>
+                <span className="text-muted">Calificadas</span>
+                <HorizontalBar
+                  value={course.graded}
+                  max={max}
+                  fill="bg-[var(--progress-fill)]"
+                />
+                <strong className="text-right tabular-nums">
+                  {number.format(course.graded)}
+                </strong>
+              </>
+            )}
           </div>
         </li>
       ))}
@@ -175,12 +196,21 @@ function Upcoming({
 function DeliveryTable({
   report,
   filters,
+  pendingOnly,
+  total,
   timeZone,
 }: {
   report: TeacherDeliveryReport;
   filters: URLSearchParams;
+  pendingOnly: boolean;
+  total: number;
   timeZone: string;
 }) {
+  // El servicio coloca todas las pendientes antes de las calificadas.
+  // En esta vista, el prefijo pendiente ocupa las mismas páginas del informe.
+  const rows = pendingOnly
+    ? report.rows.filter((row) => row.grade === null)
+    : report.rows;
   const first = (report.page - 1) * report.pageSize;
   const href = (page: number) => {
     const params = new URLSearchParams(filters);
@@ -193,8 +223,8 @@ function DeliveryTable({
       title="Seguimiento de entregas"
       icon="clipboard"
     >
-      {report.rows.length ? (
-        <table className="w-full border-collapse text-left text-sm">
+      {rows.length ? (
+        <table className="w-full table-fixed border-collapse text-left text-sm">
           <caption className="sr-only">
             Últimas entregas por estudiante y tarea en las materias y el periodo
             consultados
@@ -204,10 +234,16 @@ function DeliveryTable({
               <th scope="col" className="py-3 pr-2">
                 Tarea y materia
               </th>
-              <th scope="col" className="hidden px-3 py-3 md:table-cell">
+              <th
+                scope="col"
+                className="hidden w-[22%] px-3 py-3 md:table-cell"
+              >
                 Estudiante
               </th>
-              <th scope="col" className="hidden px-3 py-3 md:table-cell">
+              <th
+                scope="col"
+                className="hidden w-[23%] px-3 py-3 md:table-cell"
+              >
                 Entregada
               </th>
               <th scope="col" className="w-24 py-3 text-right sm:w-32">
@@ -216,12 +252,15 @@ function DeliveryTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {report.rows.map((row) => {
+            {rows.map((row) => {
               const date = formatAccountDate(row.submittedAt, timeZone);
               const detail = `${base}/cursos/${row.courseId}/tareas/${row.taskId}?entrega=${row.id}#entregas`;
               return (
                 <tr key={row.id}>
-                  <th scope="row" className="py-3 pr-2 align-top font-normal">
+                  <th
+                    scope="row"
+                    className="py-3 pr-2 align-top font-normal wrap-anywhere"
+                  >
                     <Link
                       href={detail}
                       prefetch={false}
@@ -243,7 +282,7 @@ function DeliveryTable({
                       {date}
                     </time>
                   </th>
-                  <td className="hidden px-3 py-3 align-top md:table-cell">
+                  <td className="hidden px-3 py-3 align-top wrap-anywhere md:table-cell">
                     {row.student}
                   </td>
                   <td className="hidden px-3 py-3 align-top md:table-cell">
@@ -277,12 +316,14 @@ function DeliveryTable({
             compact
             as="h3"
             title={
-              report.total
+              total
                 ? "No hay entregas en esta página"
-                : "Sin entregas para este filtro"
+                : pendingOnly
+                  ? "Sin entregas por revisar"
+                  : "Sin entregas para este filtro"
             }
             description={
-              report.total
+              total
                 ? "Vuelve a la primera página para ver las entregas del periodo."
                 : "Cambia la materia o amplía el periodo para consultar otros envíos."
             }
@@ -291,24 +332,24 @@ function DeliveryTable({
       )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
         <p className="text-xs text-muted tabular-nums">
-          {report.rows.length
-            ? `${number.format(first + 1)}–${number.format(first + report.rows.length)} de ${number.format(report.total)} entregas`
-            : `${number.format(report.total)} entregas en total`}
+          {rows.length
+            ? `${number.format(first + 1)}–${number.format(first + rows.length)} de ${number.format(total)} entregas`
+            : `${number.format(total)} entregas en total`}
         </p>
-        {(report.page > 1 || first + report.rows.length < report.total) && (
+        {(report.page > 1 || first + rows.length < total) && (
           <nav
             aria-label="Páginas de entregas"
             className="flex flex-wrap gap-2"
           >
             {report.page > 1 && (
               <ActionLink
-                href={href(report.rows.length ? report.page - 1 : 1)}
+                href={href(rows.length ? report.page - 1 : 1)}
                 variant="secondary"
               >
-                {report.rows.length ? "Anterior" : "Primera página"}
+                {rows.length ? "Anterior" : "Primera página"}
               </ActionLink>
             )}
-            {first + report.rows.length < report.total && (
+            {first + rows.length < total && (
               <ActionLink href={href(report.page + 1)} variant="secondary">
                 Siguiente
               </ActionLink>
@@ -332,6 +373,9 @@ export async function TeacherDashboard({
     const value = filters[key];
     if (typeof value === "string" && value) query.set(key, value);
   }
+  const pendingOnly = filters.state === "pendiente";
+  const tableQuery = new URLSearchParams(query);
+  if (pendingOnly) tableQuery.set("state", "pendiente");
   const reportQuery = new URLSearchParams(query);
   if (typeof filters.page === "string" && filters.page)
     reportQuery.set("page", filters.page);
@@ -342,22 +386,33 @@ export async function TeacherDashboard({
     day: today,
     month: today.slice(0, 7),
   });
-  const [result, agenda] = await Promise.all([
+  const canReviewRequests = user.permissions.includes("teaching.enroll");
+  const [result, agenda, overview] = await Promise.all([
     readPrivateApi(
       `academic/teaching/report/deliveries?${reportQuery}`,
       isReport,
     ),
     readPrivateApi(`academic/agenda?${agendaQuery}`, validAgenda),
+    canReviewRequests
+      ? readPrivateApi("academic/overview/docente", isAcademicOverview)
+      : undefined,
   ]);
   const report = result.data;
   const pending = report?.counts.reduce(
     (sum, course) => sum + course.pending,
     0,
   );
-  const course = report?.counts[0];
+  const pendingRequests = overview?.data?.teachingAttention?.pendingRequests;
+  const course = report?.courses.find(
+    (item) => item.courseId === query.get("courseId"),
+  );
   const courseHref = course ? `${base}/cursos/${course.courseId}` : undefined;
   const from = query.get("from") ?? "";
   const to = query.get("to") ?? "";
+  const deliveriesTotal = (pendingOnly ? pending : report?.total) ?? 0;
+  const pendingQuery = new URLSearchParams(query);
+  pendingQuery.set("state", "pendiente");
+  const tableHref = `${base}${query.size ? `?${query}` : ""}#seguimiento-entregas`;
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -366,67 +421,72 @@ export async function TeacherDashboard({
         </h1>
         {user.permissions.includes("dashboard.teacher") && (
           <ActionLink
-            href={`${base}/seguimiento${course && query.has("courseId") ? `?courseId=${course.courseId}` : ""}`}
+            href={`${base}/seguimiento${course ? `?courseId=${course.courseId}` : ""}`}
             variant="secondary"
           >
             <Icon name="users" /> Mis estudiantes
           </ActionLink>
         )}
       </div>
-      {report && (
-        <div className="grid min-w-0 gap-5 xl:grid-cols-[1.4fr_1fr]">
-          <section aria-labelledby="teacher-pending" className={styles.hero}>
-            <h2 id="teacher-pending" className="text-lg font-semibold">
-              Entregas por revisar
-            </h2>
-            <p className="mt-1 text-5xl leading-tight font-bold tabular-nums">
-              {number.format(pending ?? 0)}
+      <div
+        className={`grid min-w-0 gap-4 ${canReviewRequests ? "sm:grid-cols-2" : ""}`}
+      >
+        <section aria-labelledby="teacher-pending" className={styles.hero}>
+          <h2 id="teacher-pending" className="text-lg font-semibold">
+            Entregas por revisar
+          </h2>
+          {pending !== undefined && (
+            <p className="mt-1 text-4xl leading-tight font-bold tabular-nums">
+              {number.format(pending)}
             </p>
-            <p className={`${styles.heroDetail} mt-1 text-sm`}>
-              {pending
-                ? "Últimos envíos sin nota en este filtro."
+          )}
+          <p className={`${styles.heroDetail} mt-1 text-sm`}>
+            {pending === undefined
+              ? "No pudimos consultar las entregas."
+              : pending
+                ? "Entregas sin nota con los filtros aplicados."
                 : "Estás al día con las entregas de este filtro."}
-            </p>
-            <div className="mt-5">
-              <ActionLink href="#seguimiento-entregas">
-                Ver entregas <Icon name="arrow" />
-              </ActionLink>
-            </div>
-          </section>
+          </p>
+          <div className="mt-4">
+            <ActionLink
+              href={
+                report ? `${base}?${pendingQuery}#seguimiento-entregas` : base
+              }
+            >
+              {report ? "Revisar entregas" : "Volver a consultar"}{" "}
+              <Icon name="arrow" />
+            </ActionLink>
+          </div>
+        </section>
+        {canReviewRequests && (
           <DashboardPanel
-            id="teacher-actions"
-            title="Accesos de la materia"
-            icon="book"
+            id="teacher-requests"
+            title="Solicitudes pendientes"
+            icon="users"
           >
-            {courseHref ? (
-              <>
-                <p className="mt-4 mb-3 font-semibold">{course?.course}</p>
-                <div className="flex flex-wrap gap-2">
-                  <ActionLink href={`${courseHref}/tareas`} variant="secondary">
-                    Abrir tareas
-                  </ActionLink>
-                  <ActionLink
-                    href={`${courseHref}/materiales?nuevo=1#publicar-material`}
-                    variant="secondary"
-                  >
-                    Publicar materiales
-                  </ActionLink>
-                  <ActionLink
-                    href={`${courseHref}/evaluaciones`}
-                    variant="secondary"
-                  >
-                    Revisar evaluaciones
-                  </ActionLink>
-                </div>
-              </>
-            ) : (
-              <p className="pt-4 text-sm text-muted">
-                Los accesos se habilitan al recibir una materia asignada.
+            {pendingRequests !== undefined && (
+              <p className="mt-3 text-3xl font-bold tabular-nums">
+                {number.format(pendingRequests)}
               </p>
             )}
+            <p className="mt-1 text-sm text-muted">
+              {pendingRequests === undefined
+                ? "No pudimos consultar el total de solicitudes."
+                : pendingRequests
+                  ? "Solicitudes de inscripción que requieren una decisión."
+                  : "No tienes solicitudes de inscripción por resolver."}
+            </p>
+            <div className="mt-3">
+              <ActionLink
+                href={`${base}/inscripciones?state=pendiente`}
+                variant="secondary"
+              >
+                Revisar solicitudes <Icon name="arrow" />
+              </ActionLink>
+            </div>
           </DashboardPanel>
-        </div>
-      )}
+        )}
+      </div>
 
       {!report ? (
         <StatePanel
@@ -447,94 +507,139 @@ export async function TeacherDashboard({
         />
       ) : (
         <>
-          <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[1.4fr_1fr]">
-            <DashboardPanel
-              id="teacher-chart"
-              title="Entregas por materia"
-              icon="chart"
+          <DashboardPanel
+            id="teacher-chart"
+            title="Entregas por materia"
+            icon="chart"
+          >
+            <form
+              method="get"
+              action={`${base}#teacher-chart`}
+              aria-label="Filtrar entregas"
+              className="mt-3 grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"
             >
-              <form
-                method="get"
-                action={base}
-                aria-label="Filtrar entregas"
-                className="mt-4 grid items-end gap-3 sm:grid-cols-2"
-              >
-                <label className="form-label sm:col-span-2">
-                  Materia
-                  <select
-                    className="form-input"
-                    name="courseId"
-                    defaultValue={query.get("courseId") ?? ""}
+              {pendingOnly && (
+                <input type="hidden" name="state" value="pendiente" />
+              )}
+              <label className="form-label min-w-0 sm:col-span-2">
+                Materia
+                <select
+                  className="form-input w-full min-w-0"
+                  name="courseId"
+                  defaultValue={query.get("courseId") ?? ""}
+                >
+                  <option value="">Todas las materias asignadas</option>
+                  {report.courses.map((item) => (
+                    <option key={item.courseId} value={item.courseId}>
+                      {item.course}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="form-label min-w-0">
+                Desde
+                <input
+                  className="form-input w-full min-w-0"
+                  type="date"
+                  name="from"
+                  min="2000-01-01"
+                  max="2099-12-31"
+                  defaultValue={from}
+                />
+              </label>
+              <label className="form-label min-w-0">
+                Hasta
+                <input
+                  className="form-input w-full min-w-0"
+                  type="date"
+                  name="to"
+                  min="2000-01-01"
+                  max="2099-12-31"
+                  defaultValue={to}
+                />
+              </label>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-4">
+                <button type="submit" className="button button-primary">
+                  Aplicar filtros
+                </button>
+                {query.size > 0 && (
+                  <Link
+                    href={`${base}${pendingOnly ? "?state=pendiente" : ""}#teacher-chart`}
+                    className="text-link inline-flex min-h-11 items-center text-sm"
                   >
-                    <option value="">Todas las materias asignadas</option>
-                    {report.courses.map((item) => (
-                      <option key={item.courseId} value={item.courseId}>
-                        {item.course}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="form-label">
-                  Desde
-                  <input
-                    className="form-input"
-                    type="date"
-                    name="from"
-                    min="2000-01-01"
-                    max="2099-12-31"
-                    defaultValue={from}
-                  />
-                </label>
-                <label className="form-label">
-                  Hasta
-                  <input
-                    className="form-input"
-                    type="date"
-                    name="to"
-                    min="2000-01-01"
-                    max="2099-12-31"
-                    defaultValue={to}
-                  />
-                </label>
-                <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-                  <button type="submit" className="button button-primary">
-                    Aplicar filtros
-                  </button>
-                  {query.size > 0 && (
-                    <Link
-                      href={base}
-                      className="text-link inline-flex min-h-11 items-center text-sm"
-                    >
-                      Limpiar filtros
-                    </Link>
-                  )}
-                </div>
-              </form>
-              <p className="mt-4 border-b border-line pb-3 text-xs text-muted">
-                Por fecha de entrega en {user.timeZone}. El último día está
-                incluido.
+                    Limpiar filtros
+                  </Link>
+                )}
+              </div>
+            </form>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg bg-surface-soft px-3 py-2 text-sm">
+              <p>
+                <strong>{number.format(deliveriesTotal)}</strong>{" "}
+                {pendingOnly ? "entregas por revisar" : "entregas"} ·{" "}
+                {deliveryPeriod(from, to)}
               </p>
-              <DeliveryChart counts={report.counts} />
+              <p className="text-xs text-muted">
+                Fecha de entrega en {user.timeZone}
+              </p>
+            </div>
+            <DeliveryChart counts={report.counts} pendingOnly={pendingOnly} />
+            {pendingOnly ? (
+              <ActionLink href={tableHref} variant="secondary">
+                Ver todas las entregas
+              </ActionLink>
+            ) : (
               <ExcelDownload
                 kind="entregas"
-                courseId={query.get("courseId") ?? undefined}
+                courseId={course?.courseId}
                 from={from}
                 to={to}
                 label="Exportar entregas a Excel"
               />
-            </DashboardPanel>
-            <Upcoming items={agenda.data?.upcoming} timeZone={user.timeZone} />
-          </div>
+            )}
+          </DashboardPanel>
           <DeliveryTable
             report={report}
-            filters={query}
+            filters={tableQuery}
+            pendingOnly={pendingOnly}
+            total={deliveriesTotal}
             timeZone={user.timeZone}
           />
         </>
       )}
-      {!report && (
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
+        <DashboardPanel
+          id="teacher-actions"
+          title="Accesos de la materia"
+          icon="book"
+        >
+          {courseHref && <p className="mt-3 font-semibold">{course?.course}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <ActionLink href={courseHref ?? `${base}/cursos`}>
+              {courseHref ? "Abrir aula" : "Mis materias"}
+            </ActionLink>
+            {courseHref && (
+              <>
+                <ActionLink href={`${courseHref}/tareas`} variant="secondary">
+                  Tareas
+                </ActionLink>
+                <ActionLink
+                  href={`${courseHref}/materiales?nuevo=1#publicar-material`}
+                  variant="secondary"
+                >
+                  Publicar materiales
+                </ActionLink>
+                <ActionLink
+                  href={`${courseHref}/evaluaciones`}
+                  variant="secondary"
+                >
+                  Evaluaciones
+                </ActionLink>
+              </>
+            )}
+          </div>
+        </DashboardPanel>
         <Upcoming items={agenda.data?.upcoming} timeZone={user.timeZone} />
-      )}
+      </div>
     </div>
   );
 }

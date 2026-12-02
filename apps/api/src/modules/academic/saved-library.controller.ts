@@ -16,6 +16,7 @@ import type { Request } from 'express';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { IdentityService } from '../identity/identity.service';
 import { IdentitySecurityService } from '../identity/identity-security.service';
+import { libraryCourseTitles } from '../library/library-course-titles';
 import { AcademicListQuery } from './academic.dto';
 import { AcademicWriteLimiter } from './academic-write-limiter';
 class SaveLibraryDto {
@@ -42,7 +43,9 @@ export class SavedLibraryController {
   async list(@Req() req: Request, @Query() q: AcademicListQuery) {
     const user = await this.identity.authenticate(this.security.token(req));
     const r = await this.db.query(
-      `SELECT b.id,b.titulo AS title,b.descripcion AS description FROM lms.biblioteca_guardados s
+      `SELECT b.id,b.titulo AS title,b.descripcion AS description,b.tipo AS type,
+      ${libraryCourseTitles}
+      FROM lms.biblioteca_guardados s
       JOIN lms.biblioteca_items b ON b.id=s.item_id WHERE s.usuario_id=$1 AND b.publicado AND b.ficha_publica
       AND ($2::uuid IS NULL OR b.id>$2) ORDER BY b.id LIMIT $3`,
       [user.id, q.cursor ?? null, q.limit + 1],

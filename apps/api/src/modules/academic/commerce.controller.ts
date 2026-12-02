@@ -48,6 +48,14 @@ export class CommerceController {
   async plans(@Req() r: Request, @Query() q: CommerceListQuery) {
     return this.service.plans(await this.user(r), q);
   }
+  @Get('published-plans')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Administración general: consultar planes publicados vigentes',
+  })
+  async publishedPlans(@Req() r: Request, @Query() q: CommerceListQuery) {
+    return this.service.publishedPlans(await this.user(r), q);
+  }
   @Post('plans')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({

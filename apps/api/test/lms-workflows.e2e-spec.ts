@@ -413,7 +413,7 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
       }),
     ]);
     expect(after.items[0].feedback).toHaveLength(2);
-    expect((await progress.studentHome(learner)).grades).toEqual([
+    expect((await progress.studentHome(learner, course)).grades).toEqual([
       expect.objectContaining({
         activityId: listed.id,
         title: task.title,
@@ -423,6 +423,11 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
         gradedAt: expect.any(String),
       }),
     ]);
+    expect(await progress.studentHome(learner, randomUUID())).toEqual({
+      courses: [],
+      grades: [],
+      nextLesson: null,
+    });
     await expect(progress.studentHome(teacher)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
@@ -513,6 +518,30 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
     expect((await commerce.plans(student, { limit: 24 })).items).toBeInstanceOf(
       Array,
     );
+    const byCourse = { limit: 24, courseId: course };
+    const publishedPlans = await commerce.publishedPlans(admin, byCourse);
+    expect(publishedPlans.items).toContainEqual(
+      expect.objectContaining({
+        id: plan.id,
+        name: 'Plan de prueba aislado',
+        price: '100.00',
+        currency: 'BOB',
+        days: 30,
+      }),
+    );
+    expect(publishedPlans.items).toEqual(
+      (await commerce.plans(student, byCourse)).items,
+    );
+    expect(publishedPlans).not.toHaveProperty('instructions');
+    for (const unauthorized of [
+      student,
+      { ...admin, roles: ['administrador'] } as SessionUser,
+      { ...admin, permissions: ['academic.read'] },
+    ]) {
+      await expect(
+        commerce.publishedPlans(unauthorized, byCourse),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    }
     const orderId = randomUUID();
     await expect(
       commerce.order(student, {
@@ -529,9 +558,10 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
       expectedCurrency: 'BOB',
     });
     await commerce.order(student, { planId: plan.id, operationId: orderId });
-    await client.query('UPDATE lms.planes_acceso SET precio=135 WHERE id=$1', [
-      plan.id,
-    ]);
+    await client.query(
+      'UPDATE lms.planes_acceso SET precio=135,dias_acceso=60 WHERE id=$1',
+      [plan.id],
+    );
     expect(
       (await commerce.orders(student, { limit: 12, courseId: course })).items,
     ).toContainEqual(
@@ -539,6 +569,7 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
         id: orderId,
         total: '100.00',
         description: 'Plan de prueba aislado',
+        planDetails: [{ name: 'Plan de prueba aislado', days: 30 }],
         courses: [marker],
       }),
     );

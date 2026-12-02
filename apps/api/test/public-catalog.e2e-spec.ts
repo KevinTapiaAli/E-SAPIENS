@@ -126,6 +126,18 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
         ],
       );
     }
+    const draftModuleId = randomUUID();
+    await database.query(
+      `INSERT INTO lms.modulos(id,curso_id,titulo,descripcion,orden,publicado)
+      VALUES($1,$2,'Módulo de borrador','Sin temario público',1,true)`,
+      [draftModuleId, draftId],
+    );
+    await database.query(
+      `INSERT INTO lms.modulo_biblioteca(modulo_id,item_id,cita) VALUES
+      ($1,$5,'Ficha de demostración'),($2,$5,'Ficha de demostración'),
+      ($3,$6,'Ficha de demostración'),($4,$5,'Ficha de demostración')`,
+      [moduleId, emptyModuleId, hiddenModuleId, draftModuleId, ...libraryIds],
+    );
     const authorId = randomUUID();
     await database.query('INSERT INTO lms.autores(id,nombre) VALUES($1,$2)', [
       authorId,
@@ -309,8 +321,15 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
       .expect(200);
     expect(second.body.items).toHaveLength(1);
     expect(second.body.nextCursor).toBeNull();
-    const ids: string[] = [first.body.items[0].id, second.body.items[0].id];
+    const items = [...first.body.items, ...second.body.items];
+    const ids: string[] = items.map(({ id }) => id);
     expect(ids.sort()).toEqual([...libraryIds].sort());
+    expect(items.find(({ id }) => id === libraryIds[0]).courseTitles).toEqual([
+      `${marker}-0`,
+    ]);
+    expect(items.find(({ id }) => id === libraryIds[1]).courseTitles).toEqual(
+      [],
+    );
   });
 
   it('entrega autoría y temas de biblioteca sin entregar archivos privados', async () => {
@@ -318,12 +337,14 @@ describe('Catálogo público contra PostgreSQL (e2e)', () => {
       .get(`/api/v1/library/${libraryIds[0]}`)
       .expect(200);
     expect(response.body.authors).toEqual(['Autor de prueba']);
+    expect(response.body.courseTitles).toEqual([`${marker}-0`]);
     expect(response.body.sections).toEqual([
       { title: 'Tema publicado', pageStart: 1, pageEnd: 8 },
     ]);
     expect(Object.keys(response.body).sort()).toEqual(
       [
         'authors',
+        'courseTitles',
         'description',
         'id',
         'isbn',

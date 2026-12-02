@@ -65,6 +65,7 @@ export default async function PortalSectionPage({
         kind?: string;
         alta?: string;
         accion?: string;
+        asignar?: string;
       }
   >;
 }) {
@@ -137,6 +138,7 @@ export default async function PortalSectionPage({
         q={q}
         cursor={cursor}
         state={filters.state}
+        assignTeacher={filters.asignar}
       />
     );
   const query = new URLSearchParams({ q, ...(cursor ? { cursor } : {}) });

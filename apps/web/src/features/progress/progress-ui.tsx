@@ -32,7 +32,8 @@ export function LearningProgress({
         <ProgressBar value={progress.percent} label="Lecciones" />
       )}
       <p className="text-xs text-muted">
-        {progress.completedLessons} de {progress.totalLessons} completadas
+        {progress.completedLessons} de {progress.totalLessons} lecciones
+        completadas
       </p>
       <p
         className={`text-xs font-medium ${progress.stage === "completado" ? "text-success" : "text-muted"}`}

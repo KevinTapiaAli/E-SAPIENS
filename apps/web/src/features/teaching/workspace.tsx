@@ -205,7 +205,7 @@ export async function TeachingWorkspace({
             )}
             <div className="space-y-5">
               {result.data.items.map((material) => (
-                <article key={material.id} className="ui-card p-6">
+                <article key={material.id} className="ui-card p-4 sm:p-5">
                   <p className="text-xs font-semibold uppercase tracking-wide text-brand">
                     {material.module} ·{" "}
                     {material.kind === "apoyo"
@@ -218,10 +218,16 @@ export async function TeachingWorkspace({
                     {material.title}
                   </h2>
                   {role !== "estudiante" && (
-                    <div className="mt-3">
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
                       <StatusBadge
                         status={material.published ? "publicado" : "borrador"}
                       />
+                      {editor && (
+                        <ResourceAccessLink
+                          courseId={courseId}
+                          resource={{ kind: "material", id: material.id }}
+                        />
+                      )}
                     </div>
                   )}
                   {material.content && (
@@ -240,11 +246,7 @@ export async function TeachingWorkspace({
                     </a>
                   )}
                   {editor && (
-                    <div className="mt-4 space-y-3">
-                      <ResourceAccessLink
-                        courseId={courseId}
-                        resource={{ kind: "material", id: material.id }}
-                      />
+                    <div className="mt-4">
                       <MaterialEditor
                         key={material.revision}
                         courseId={courseId}
@@ -301,7 +303,7 @@ export async function TeachingWorkspace({
           )}
           <ul className="space-y-4">
             {result.data.items.map((task) => (
-              <li key={task.id} className="ui-card p-6">
+              <li key={task.id} className="ui-card p-4 sm:p-5">
                 <p className="text-sm text-brand">{task.module}</p>
                 <h2 className="mt-2 text-xl font-semibold">{task.title}</h2>
                 <p className="mt-3 text-sm text-muted">
@@ -326,14 +328,22 @@ export async function TeachingWorkspace({
                     )}
                   </div>
                 )}
-                <Link
-                  className="button button-primary mt-5"
-                  href={`${base}/${task.id}`}
-                >
-                  {role === "estudiante"
-                    ? "Abrir tarea"
-                    : "Abrir tarea y revisar entregas"}
-                </Link>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link
+                    className="button button-primary"
+                    href={`${base}/${task.id}`}
+                  >
+                    {role === "estudiante"
+                      ? "Abrir tarea"
+                      : "Abrir tarea y revisar entregas"}
+                  </Link>
+                  {editor && (
+                    <ResourceAccessLink
+                      courseId={courseId}
+                      resource={{ kind: "tarea", id: task.id }}
+                    />
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -390,7 +400,7 @@ export async function TaskWorkspace({
         description={t.module}
       />
       <CourseWorkspaceLinks role={role} id={courseId} />
-      <section className="ui-card mb-6 p-6">
+      <section className="ui-card mb-5 p-4 sm:p-5">
         <h2 className="text-lg font-semibold">Indicaciones</h2>
         <p className="mt-3 whitespace-pre-wrap break-words leading-7">
           {t.instructions}
@@ -403,11 +413,14 @@ export async function TaskWorkspace({
             : "Sin entregas fuera de plazo"}
         </p>
         {editor && (
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
             <ResourceAccessLink
               courseId={courseId}
               resource={{ kind: "tarea", id: t.id }}
             />
+            <p className="text-sm text-muted">
+              Para aceptar entregas fuera de plazo, usa Editar tarea.
+            </p>
           </div>
         )}
       </section>
@@ -469,7 +482,7 @@ export async function TaskWorkspace({
           )}
           <div className="space-y-5">
             {submissions.data.items.map((submission) => (
-              <article key={submission.id} className="ui-card p-6">
+              <article key={submission.id} className="ui-card p-4 sm:p-5">
                 <h3 className="font-semibold">
                   {submission.student} · Intento {submission.attempt}
                 </h3>
@@ -511,7 +524,6 @@ export async function TaskWorkspace({
                 </p>
                 {editor && (
                   <GradeForm
-                    key={`${submission.id}-${submission.grade}`}
                     grade={submission.grade}
                     path={`teaching/${courseId}/tasks/${taskId}/submissions/${submission.id}/grade`}
                   />

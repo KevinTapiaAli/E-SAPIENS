@@ -27,7 +27,28 @@ El portal reúne el cambio entre Gestión académica y Aula virtual en un solo l
 
 Pasaron el formato de los archivos modificados, los tipos, el lint, la compilación web y las 59 pruebas web. En Chrome, a 1440, 768 y 360 px, se comprobó el foco, Escape, la navegación por teclado, el plegado persistente y el compositor de Ayuda con el área visible reducida para simular el teclado móvil. Desde el inicio, un estudiante abrió sus notas recientes, un docente llegó a Gestionar acceso a través de la aclaración de Ayuda y un administrador general descargó el CSV de materias publicadas sin docente habilitado. Se verificaron 85 destinos con sesión activa entre los cuatro perfiles, incluidas anclas y rutas por materia.
 
-La Orden 12 abordará el diseño de las pantallas, los formularios y los gráficos de los portales.
+## Orden 12 · Pantallas de trabajo
+
+La fase continúa en `feat/usabilidad-navegacion-ayuda` sobre `b9d4ab049969c64c478e4564c9d4f5320a8d30ac`, el commit local de Orden 11. El PR #24 seguía abierto al comenzar. La Orden 13 decidirá la base de publicación según su estado. [PR #24](https://github.com/KevinTapiaAli/E-SAPIENS/pull/24)
+
+| Pantalla             | Cambios                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Notas y progreso     | Inicio con notas y avance por materia. Vistas Notas, Avance y Cárdex, filtros secundarios y lecciones completadas sobre el total.                                       |
+| Planes y mis compras | Planes, condiciones de pago e historial en secciones diferenciadas. Las compras usan precio y duración de la orden. La oferta reúne precio, estado y acción.            |
+| Panel y aula docente | Entregas y solicitudes enlazan a las colas. El gráfico y la tabla comparten materia y período. El aula destaca su apertura y el acceso individual muestra el plazo.     |
+| Administración       | Pendientes antes de indicadores. Centro de Datos conserva filtros y muestra el total junto a los resultados. Formación y asignación se editan fuera de las tarjetas.    |
+| Pagos y planes       | Separación entre pagos por revisar y planes publicados. El formulario muestra materia, precio, moneda, días y cobertura. Solo accede administración general autorizada. |
+| Biblioteca           | Las fichas públicas y guardadas muestran el tipo y las materias públicas relacionadas, cuando existen. La acción abre la ficha bibliográfica.                           |
+
+La interfaz conserva Montserrat, Inter y los componentes de marca. Los encabezados son más compactos. Ayuda y Calendario quedan en la cabecera para dejar despejada la zona de trabajo. [Notas y progreso](../apps/web/src/features/portal/student-progress.tsx) · [Panel docente](../apps/web/src/features/teaching/teacher-dashboard.tsx) · [Centro de Datos](../apps/web/src/features/analytics/data-center.tsx) · [Biblioteca](<../apps/web/src/app/(public)/biblioteca/page.tsx>)
+
+El gateway reenvía la asignación docente tanto al consultar la tabla como al exportar. La API de notas aplica la materia elegida antes de seleccionar las notas recientes. La lectura financiera exige administrador general con `commerce.manage` para los planes publicados. La biblioteca informa títulos de materias publicadas vinculadas a módulos publicados. [Gateway](../apps/api/src/infrastructure/services/remote-services.ts) · [Progreso](../apps/api/src/modules/academic/progress.controller.ts) · [Planes](../apps/api/src/modules/academic/commerce.controller.ts)
+
+Pasaron Prettier en los archivos modificados, tipos, lint, los builds Docker de web y API, 59 pruebas web y 234 pruebas de API en 23 suites. La cobertura de líneas de API fue **77,31 %**, con umbral de **71 %**. Lint de API informó dos avisos preexistentes en Excel.
+
+En Chrome a 360, 768 y 1440 px se verificaron estados con datos y vacíos, filtros, teclado, foco, el compositor de Ayuda con teclado móvil simulado y pantallas de trabajo sin desbordamiento horizontal. La prueba abrió una nota reciente y el Cárdex, cotejó el gráfico docente con su tabla filtrada, abrió una entrega y habilitó un material para una matrícula. También comprobó la revisión de formación en un diálogo y el guardado y retiro de una ficha.
+
+El CSV devolvió la misma materia publicada sin docente que mostraba la tabla. Administración general publicó un plan ficticio, y la cuenta de dirección recibió `403` al consultar la lectura financiera. La compra conservó 90 BOB y 30 días cuando el plan pasó a 110 BOB y 45 días. El formulario conservó sus valores tras un error simulado. En la demo se retiraron la materia y el material de prueba. La orden ficticia quedó cancelada y el plan desactivado, con su historial en la base local.
 
 ## Correcciones de la Orden 9B
 

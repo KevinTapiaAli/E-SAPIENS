@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
 import type {
+  ResourceKind,
   TeachingCourse,
   TeachingMaterial,
   TeachingTask,
@@ -11,6 +12,39 @@ import {
 } from "@/features/classroom/academic-action";
 import { SaveButton } from "@/features/management/editor-forms";
 import { useFormErrors } from "@/shared/ui/use-form-errors";
+
+export function ResourceGrantForm({
+  path,
+  selection,
+  granted,
+}: {
+  path: string;
+  selection: { kind: ResourceKind; resourceId: string; enrollmentId: string };
+  granted: boolean;
+}) {
+  const action = useAcademicAction(path);
+  if (granted && !action.feedback) return null;
+  return (
+    <form
+      aria-busy={action.pending}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!granted) void action.submit(selection);
+      }}
+    >
+      {!granted && (
+        <button
+          type="submit"
+          className="button button-primary"
+          disabled={action.pending}
+        >
+          {action.pending ? "Guardando…" : "Desbloquear para estudiante"}
+        </button>
+      )}
+      <ActionFeedback feedback={action.feedback} />
+    </form>
+  );
+}
 
 function ModuleField({
   modules,

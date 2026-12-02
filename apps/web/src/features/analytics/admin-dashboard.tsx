@@ -236,13 +236,16 @@ export async function AdminDashboard({
       href: `${base}/datos?view=courses&courseState=publicado&assignment=sin_docente`,
       actionable: true,
     });
-  if (user.permissions.includes("commerce.manage"))
+  if (
+    user.roles.includes("administrador_general") &&
+    user.permissions.includes("commerce.manage")
+  )
     tasks.push({
       label: "Pagos por verificar",
       detail: "Consultar referencias registradas",
       icon: "clipboard",
       value: counts.payments,
-      href: `${base}/pagos`,
+      href: `${base}/pagos#pagos-por-revisar`,
       actionable: true,
     });
   tasks.push({
@@ -268,12 +271,12 @@ export async function AdminDashboard({
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
-      <div className="admin-hero flex flex-wrap items-end justify-between gap-4 rounded-2xl p-5 text-white sm:p-6">
+      <div className="admin-hero flex flex-wrap items-end justify-between gap-3 rounded-2xl px-5 py-4 text-white">
         <div>
           <p className="mb-1 text-sm font-medium text-blue-100">
             {administrativeLabel(user)}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Hola, {user.firstName}
           </h1>
         </div>
@@ -296,40 +299,10 @@ export async function AdminDashboard({
       </div>
       <DashboardRefresh />
       <div className="grid min-w-0 gap-5 xl:grid-cols-[1.25fr_1fr]">
-        <section className={styles.hero} aria-labelledby="admin-summary">
-          <h2 id="admin-summary" className="text-xl font-bold">
-            Resumen
-          </h2>
-          <Link
-            className="mt-3 inline-flex min-h-11 flex-wrap items-baseline gap-x-3 rounded-lg hover:underline"
-            href={registry(period, courseId)}
-          >
-            <strong className="text-5xl leading-tight font-bold tabular-nums">
-              {fmt.format(report.total)}
-            </strong>
-            <span className="font-semibold">
-              Matrículas del período <span aria-hidden="true">→</span>
-            </span>
-          </Link>
-          <p className={`${styles.heroDetail} text-sm`}>{periodText}</p>
-          <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2 border-t border-white/20 pt-4">
-            {metrics.map((item) => (
-              <Link
-                className="min-w-0 rounded-lg px-2 py-1 hover:bg-white/10"
-                key={item.label}
-                href={item.href}
-              >
-                <strong className="block text-xl tabular-nums">
-                  {fmt.format(item.value)}
-                </strong>
-                <span className={`${styles.heroDetail} text-xs`}>
-                  {item.label} <span aria-hidden="true">→</span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
         <DashboardPanel id="admin-pending" title="Pendientes" icon="clipboard">
+          <p className="mt-3 text-xs text-muted">
+            Estado actual · independiente del período de matrículas.
+          </p>
           <ul className="divide-y divide-line">
             {tasks.map((task) => (
               <li key={task.label}>
@@ -366,6 +339,42 @@ export async function AdminDashboard({
             </Link>
           )}
         </DashboardPanel>
+        <section className={styles.hero} aria-labelledby="admin-summary">
+          <h2 id="admin-summary" className="text-xl font-bold">
+            Resumen del período
+          </h2>
+          <Link
+            className="mt-3 inline-flex min-h-11 flex-wrap items-baseline gap-x-3 rounded-lg hover:underline"
+            href={registry(period, courseId)}
+          >
+            <strong className="text-5xl leading-tight font-bold tabular-nums">
+              {fmt.format(report.total)}
+            </strong>
+            <span className="font-semibold">
+              Matrículas del período <span aria-hidden="true">→</span>
+            </span>
+          </Link>
+          <p className={`${styles.heroDetail} text-sm`}>{periodText}</p>
+          <h3 className="mt-5 border-t border-white/20 pt-4 text-sm font-semibold">
+            Totales actuales
+          </h3>
+          <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2">
+            {metrics.map((item) => (
+              <Link
+                className="min-w-0 rounded-lg px-2 py-1 hover:bg-white/10"
+                key={item.label}
+                href={item.href}
+              >
+                <strong className="block text-xl tabular-nums">
+                  {fmt.format(item.value)}
+                </strong>
+                <span className={`${styles.heroDetail} text-xs`}>
+                  {item.label} <span aria-hidden="true">→</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
 
       <form

@@ -19,11 +19,13 @@ export async function TeachersSection({
   q,
   cursor,
   state: requestedState,
+  assignTeacher,
 }: {
   user: SessionUser;
   q: string;
   cursor?: string;
   state?: string;
+  assignTeacher?: string;
 }) {
   const { state } = peopleFilters(requestedState);
   const query = new URLSearchParams({
@@ -36,22 +38,40 @@ export async function TeachersSection({
     `academic/people?${query}`,
     isAcademicPeople,
   );
+  const canAssign = user.permissions.includes("academic.assign");
+  const canReview = user.permissions.includes("identity.manage");
+  const assignedTeacher = canAssign
+    ? result.data?.items.find(
+        (person) =>
+          person.id === assignTeacher &&
+          person.status === "aprobado" &&
+          person.qualificationReviewedAt,
+      )
+    : undefined;
   return (
     <>
       <PortalHeading
-        eyebrow="Administración"
         title="Docentes y asignaciones"
-        description="Da de alta docentes, registra la revisión de su formación y asígnalos a materias de su especialidad."
+        description="Consulta el equipo docente, revisa su formación y organiza las asignaciones."
       />
-      {user.permissions.includes("identity.manage") && (
+      {canReview && (
         <CreateAccount
           generalAdmin={user.roles.includes("administrador_general")}
           teacherOnly
         />
       )}
-      {user.permissions.includes("academic.assign") && (
-        <div id="asignar-docente">
-          <AcademicOperationForm operation="assignments" />
+      {canAssign && (
+        <div id="asignar-docente" className="scroll-mt-24">
+          <AcademicOperationForm
+            key={assignedTeacher?.id}
+            operation="assignments"
+            assignedTeacher={
+              assignedTeacher && {
+                id: assignedTeacher.id,
+                name: `${assignedTeacher.firstName} ${assignedTeacher.lastName}`,
+              }
+            }
+          />
         </div>
       )}
       <PeopleSearch q={q} state={state} kind="docente" teacherOnly />
@@ -68,13 +88,15 @@ export async function TeachersSection({
               description="Los docentes registrados aparecerán aquí con su especialidad y revisión de formación."
             />
           )}
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="grid items-start gap-4 xl:grid-cols-2">
             {result.data.items.map((person) => (
-              <article key={person.id} className="ui-card p-6">
-                <StatusBadge status={person.status} />
-                <h2 className="mt-3 text-xl font-semibold">
-                  {person.firstName} {person.lastName}
-                </h2>
+              <article key={person.id} className="ui-card min-w-0 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-semibold">
+                    {person.firstName} {person.lastName}
+                  </h2>
+                  <StatusBadge status={person.status} />
+                </div>
                 <p className="mt-1 break-words text-sm text-muted">
                   {person.email}
                 </p>
@@ -87,7 +109,7 @@ export async function TeachersSection({
                   </div>
                   <div>
                     <dt className="text-muted">Revisión de formación</dt>
-                    <dd className="mt-1 whitespace-pre-wrap">
+                    <dd className="mt-1 whitespace-pre-wrap break-words">
                       {person.qualificationReview ??
                         "Registra la revisión antes de asignar nuevas materias."}
                     </dd>
@@ -112,19 +134,27 @@ export async function TeachersSection({
                     Consultar currículum ↗
                   </a>
                 )}
-                {user.permissions.includes("identity.manage") &&
-                  person.profileRevision !== null && (
-                    <TeacherProfileReview
-                      key={person.profileRevision}
-                      person={person}
-                    />
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {canReview && person.profileRevision !== null && (
+                    <TeacherProfileReview person={person} />
                   )}
-                <Link
-                  className="text-link mt-3 inline-flex min-h-11 items-center text-sm"
-                  href={`/portal/administrador/usuarios?q=${encodeURIComponent(person.email)}`}
-                >
-                  Gestionar cuenta y estado →
-                </Link>
+                  {canAssign &&
+                    person.status === "aprobado" &&
+                    person.qualificationReviewedAt && (
+                      <Link
+                        className="button button-primary"
+                        href={`/portal/administrador/docentes?${new URLSearchParams({ state, q, ...(cursor ? { cursor } : {}), asignar: person.id })}#asignar-docente`}
+                      >
+                        Asignar materia
+                      </Link>
+                    )}
+                  <Link
+                    className="text-link inline-flex min-h-11 items-center text-sm"
+                    href={`/portal/administrador/usuarios?q=${encodeURIComponent(person.email)}`}
+                  >
+                    Gestionar cuenta y estado →
+                  </Link>
+                </div>
               </article>
             ))}
           </div>

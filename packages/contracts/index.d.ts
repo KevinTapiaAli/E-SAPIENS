@@ -582,6 +582,7 @@ export interface PublicLibraryItem {
   year: number | null;
   isbn: string | null;
   authors: string[];
+  courseTitles?: string[];
 }
 
 export interface PublicLibrarySection {

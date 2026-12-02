@@ -1,22 +1,20 @@
 .trigger {
-  position: fixed;
-  z-index: 35;
-  right: 0;
-  top: 45%;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0.85rem 0.6rem;
+  padding: 0.5rem;
   border: 1px solid var(--line);
-  border-right: 0;
-  border-radius: 0.85rem 0 0 0.85rem;
-  background: var(--brand);
-  color: var(--on-brand);
-  writing-mode: vertical-rl;
-  font-size: 0.75rem;
+  border-radius: 0.65rem;
+  background: var(--surface);
+  color: var(--brand);
+  font-size: 0.875rem;
   font-weight: 600;
-  box-shadow: var(--shadow-card);
+}
+.trigger:hover {
+  background: var(--brand-soft);
 }
 .drawer {
   position: fixed;
@@ -71,19 +69,13 @@
     animation: none;
   }
 }
-@media (max-width: 1023px) {
-  .trigger {
-    position: static;
-    min-width: 44px;
-    justify-content: center;
-    border: 1px solid var(--line);
-    border-radius: 0.65rem;
-    background: var(--surface);
-    color: var(--brand);
-    writing-mode: horizontal-tb;
-    padding: 0.5rem;
-    box-shadow: none;
+@media (min-width: 1024px) {
+  .drawer {
+    inset-block-start: 4rem;
+    height: calc(100dvh - 4rem);
   }
+}
+@media (max-width: 1023px) {
   .trigger span {
     display: none;
   }

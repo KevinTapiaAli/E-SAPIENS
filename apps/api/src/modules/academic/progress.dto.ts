@@ -18,6 +18,13 @@ export class ProgressRoleQuery {
   role: 'administrador' | 'docente';
 }
 
+export class StudentHomeQuery {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  courseId?: string;
+}
+
 export class ProgressQuery extends AcademicListQuery {
   @ApiProperty({ enum: ['administrador', 'docente', 'estudiante'] })
   @IsIn(['administrador', 'docente', 'estudiante'])

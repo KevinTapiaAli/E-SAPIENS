@@ -18,6 +18,11 @@ import { formatAccountDate } from "@/features/auth/format-date";
 import { StatePanel } from "@/shared/ui/state-panel";
 import { isDataCenterResult } from "./data-center-validation";
 import { DataCenterExportButton } from "./data-center-export";
+import {
+  ActiveDataCenterFilters,
+  DataCenterFilters,
+  dataCenterSortOptions,
+} from "./data-center-filters";
 import { DataBars, DataDonut, DataTrend } from "./data-center-charts";
 
 const base = "/portal/administrador/datos";
@@ -37,13 +42,6 @@ const indicators: Record<DataCenterIndicator, string> = {
   traffic: "Tráfico diario",
 };
 const number = new Intl.NumberFormat("es-BO");
-const sortOptions = {
-  name: "Nombre / día",
-  progress: "Avance",
-  students: "Estudiantes",
-  pending: "Pendientes",
-  activity: "Actividad / fecha",
-};
 const pct = (n: number, d: number) =>
   d ? `${number.format(Math.round((1000 * n) / d) / 10)} %` : "Sin datos";
 type Filters = Record<string, string | string[] | undefined>;
@@ -193,12 +191,17 @@ function ResultsTable({
             {indicators[data.indicator]}
           </h2>
           <p className="mt-2 text-sm text-muted">
-            {number.format(data.total)} registros · página {data.page} de{" "}
-            {pages}
+            <strong className="text-ink">
+              {number.format(data.total)}{" "}
+              {data.total === 1 ? "resultado" : "resultados"}
+            </strong>
+            {" · página "}
+            {data.page} de {pages}
             {data.indicator === "students"
               ? " · una fila por matrícula; un estudiante puede aparecer en varias materias"
               : ""}
           </p>
+          <ActiveDataCenterFilters data={data} query={query} />
         </div>
         <DataCenterExportButton
           query={new URLSearchParams(
@@ -340,7 +343,7 @@ function ResultsTable({
         )}
         <span className="text-xs text-muted">
           Hasta {data.pageSize} registros por página · orden:{" "}
-          {sortOptions[sort as keyof typeof sortOptions] ?? sort}{" "}
+          {dataCenterSortOptions(data.indicator)[sort] ?? sort}{" "}
           {query.get("direction") === "desc" ? "descendente" : "ascendente"}
         </span>
       </nav>
@@ -464,33 +467,12 @@ export async function DataCenter({
   const measuredTraffic =
     data?.traffic.trend.some((point) => point.visitors !== null) ?? false;
   const s = data?.summary;
-  const select = (
-    name: string,
-    label: string,
-    options: Record<string, string>,
-    fallback: string,
-  ) => (
-    <label className="form-label">
-      {label}
-      <select
-        name={name}
-        className="form-input"
-        defaultValue={value(name, fallback)}
-      >
-        {Object.entries(options).map(([key, label]) => (
-          <option key={key} value={key}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  const tableFirst = view === "courses" || view === "reports";
   return (
     <>
       <PortalHeading
-        eyebrow="Administración · Datos registrados"
         title="Centro de Datos"
-        description="Consulta el estado de la institución, compara materias y prepara reportes para orientar tus decisiones académicas y administrativas."
+        description="Consulta indicadores, filtra los resultados y descarga el CSV."
       />
       <nav
         aria-label="Vistas del Centro de Datos"
@@ -520,152 +502,13 @@ export async function DataCenter({
           );
         })}
       </nav>
-      <form
-        id="filtros-datos"
-        method="get"
-        className="ui-card mb-6 scroll-mt-24 space-y-5 p-5 sm:p-6"
-      >
-        <input type="hidden" name="view" value={view} />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {select(
-            "days",
-            "Período de actividad",
-            {
-              "7": "Últimos 7 días completos",
-              "30": "Últimos 30 días completos",
-              "90": "Últimos 90 días completos",
-            },
-            "30",
-          )}
-          <label className="form-label">
-            Materia
-            <select
-              name="courseId"
-              className="form-input"
-              defaultValue={value("courseId", "")}
-            >
-              <option value="">Todas las materias</option>
-              {data?.courseOptions.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-              {value("courseId", "") &&
-                !data?.courseOptions.some(
-                  (c) => c.id === value("courseId", ""),
-                ) && (
-                  <option value={value("courseId", "")}>
-                    Materia seleccionada
-                  </option>
-                )}
-            </select>
-          </label>
-          {view !== "traffic" &&
-            select(
-              "state",
-              "Estado de matrícula",
-              {
-                todos: "Todos los estados",
-                activa: "Activa",
-                suspendida: "Suspendida",
-                abandonada: "Abandonada registrada",
-                cancelada: "Cancelada",
-              },
-              "todos",
-            )}
-          {view !== "traffic" &&
-            select(
-              "stage",
-              "Nivel de avance / acceso",
-              {
-                todos: "Todos los niveles",
-                sin_iniciar: "Sin iniciar (0 %)",
-                en_curso: "En curso (lecciones pendientes)",
-                completado: "Lecciones completadas (100 %)",
-                sin_contenido: "Sin lecciones publicadas",
-                sin_actividad: "Sin actividad ≥14 días",
-                sin_cobertura: "Sin cobertura vigente",
-              },
-              "todos",
-            )}
-          {view !== "traffic" &&
-            select(
-              "courseState",
-              "Estado de la materia",
-              {
-                todos: "Todas las materias",
-                publicado: "Publicado",
-                borrador: "Borrador",
-                revision: "En revisión",
-                archivado: "Archivado",
-              },
-              "todos",
-            )}
-          {view === "reports" &&
-            select("indicator", "Tipo de indicador", indicators, "students")}
-          {view !== "traffic" &&
-            select(
-              "assignment",
-              "Asignación docente",
-              {
-                todos: "Todas las materias",
-                sin_docente: "Sin docente habilitado",
-              },
-              "todos",
-            )}
-          {view === "reports" &&
-            select(
-              "requestState",
-              "Estado de solicitud",
-              {
-                todos: "Todos",
-                pendiente: "Pendiente",
-                aprobada: "Aprobada",
-                rechazada: "Rechazada",
-              },
-              "todos",
-            )}
-          {select(
-            "sort",
-            "Ordenar por",
-            sortOptions,
-            view === "traffic" ? "activity" : "name",
-          )}
-          {select(
-            "direction",
-            "Dirección",
-            { asc: "Ascendente", desc: "Descendente" },
-            "asc",
-          )}
-          {select(
-            "pageSize",
-            "Registros por página",
-            { "10": "10", "20": "20", "50": "50", "100": "100" },
-            "20",
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button className="button button-primary">Aplicar filtros</button>
-          <Link
-            className="button button-secondary"
-            href={`${base}?view=${view}`}
-          >
-            Restablecer
-          </Link>
-        </div>
-        <p className="text-xs leading-6 text-muted">
-          El período filtra la actividad, el tráfico y el informe de
-          solicitudes. Las cuentas, matrículas, contenidos y métricas de
-          pendientes muestran su estado actual. Los filtros académicos delimitan
-          las matrículas y sus materias; el tráfico usa período y materia. Los
-          totales de cuentas aprobadas son institucionales.
-        </p>
-        {data?.courseOptionsTruncated && (
-          <p className="text-xs text-warning">
-            Se muestran las primeras 500 materias en el selector.
-          </p>
-        )}
-      </form>
+      <DataCenterFilters
+        base={base}
+        view={view}
+        query={query}
+        data={data}
+        indicators={indicators}
+      />
       {!data ? (
         result.status === 400 ? (
           <StatePanel
@@ -684,11 +527,12 @@ export async function DataCenter({
         <>
           <DashboardRefresh />
           <p className="mb-5 text-xs leading-6 text-muted">
-            Consulta: {formatAccountDate(data.generatedAt, user.timeZone)} ·
-            zona {user.timeZone}. Actividad: desde{" "}
-            {data.period.from.slice(0, 10)} hasta {data.period.to.slice(0, 10)}{" "}
-            (exclusivo), en días UTC completos.
+            Consulta del {formatAccountDate(data.generatedAt, user.timeZone)}.
+            La actividad del período va del {data.period.from.slice(0, 10)} al{" "}
+            {data.period.to.slice(0, 10)} (exclusivo), en días UTC completos.
+            Los estados de cuentas y matrículas y los pendientes son actuales.
           </p>
+          {tableFirst && <ResultsTable data={data} user={user} query={query} />}
           {view === "overview" && s && (
             <>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -858,7 +702,7 @@ export async function DataCenter({
             </>
           )}
           {view === "courses" && (
-            <div className="grid gap-5 xl:grid-cols-2">
+            <div className="mt-5 grid gap-5 xl:grid-cols-2">
               <DataBars
                 title="Estudiantes únicos por materia"
                 unit="personas"
@@ -1015,7 +859,7 @@ export async function DataCenter({
             </>
           )}
           {view === "reports" && (
-            <section className="rounded-2xl border border-line bg-brand-soft p-5">
+            <section className="mt-5 rounded-2xl border border-line bg-brand-soft p-5">
               <h2 className="text-xl font-semibold">
                 Reporte de {indicators[data.indicator].toLowerCase()}
               </h2>
@@ -1028,7 +872,9 @@ export async function DataCenter({
             </section>
           )}
           <Analysis data={data} query={query} />
-          <ResultsTable data={data} user={user} query={query} />
+          {!tableFirst && (
+            <ResultsTable data={data} user={user} query={query} />
+          )}
           <details className="ui-card mt-7 p-5">
             <summary className="text-link min-h-11 cursor-pointer py-2 font-medium">
               Definiciones y límites de los indicadores

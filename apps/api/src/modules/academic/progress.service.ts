@@ -42,13 +42,16 @@ export class ProgressService {
     );
   }
 
-  async studentHome(user: SessionUser): Promise<StudentHome> {
+  async studentHome(
+    user: SessionUser,
+    courseId?: string,
+  ): Promise<StudentHome> {
     this.authorize(user, 'estudiante');
     this.identity.authorize(user, 'estudiante', 'classroom.study');
     const result = await this.db.query<StudentHome>(studentHomeQuery, [
       user.id,
       'estudiante',
-      null,
+      courseId ?? null,
       '',
       'activa',
       null,

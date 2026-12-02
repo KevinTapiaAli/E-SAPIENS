@@ -21,6 +21,7 @@ export type Order = {
   paymentStatus: string | null;
   reviewReason: string | null;
   courses?: string[];
+  planDetails?: { name: string; days: number }[];
 };
 export type Payment = {
   id: string;
@@ -81,9 +82,7 @@ const strings = (v: Record<string, unknown>, keys: string[]) =>
 const courseNames = (value: unknown) =>
   value === undefined ||
   (Array.isArray(value) && value.every((entry) => typeof entry === "string"));
-export const isPlans = (v: unknown): v is Plans =>
-  isRecord(v) &&
-  (v.instructions === null || typeof v.instructions === "string") &&
+export const isPublishedPlans = (v: unknown): v is PublicPage<Plan> =>
   isPublicPage(
     v,
     (p: unknown): p is Plan =>
@@ -92,6 +91,10 @@ export const isPlans = (v: unknown): v is Plans =>
       typeof p.days === "number" &&
       courseNames(p.courses),
   );
+export const isPlans = (v: unknown): v is Plans =>
+  isRecord(v) &&
+  (v.instructions === null || typeof v.instructions === "string") &&
+  isPublishedPlans(v);
 export const isOrders = (v: unknown): v is PublicPage<Order> =>
   isPublicPage(
     v,
@@ -107,6 +110,16 @@ export const isOrders = (v: unknown): v is PublicPage<Order> =>
         "description",
       ]) &&
       courseNames(p.courses) &&
+      (p.planDetails === undefined ||
+        (Array.isArray(p.planDetails) &&
+          p.planDetails.every(
+            (plan: unknown) =>
+              isRecord(plan) &&
+              typeof plan.name === "string" &&
+              typeof plan.days === "number" &&
+              Number.isInteger(plan.days) &&
+              plan.days > 0,
+          ))) &&
       [p.paymentStatus, p.reviewReason].every(
         (x) => x === null || typeof x === "string",
       ),

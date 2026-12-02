@@ -9,6 +9,7 @@ import {
   StatusBadge,
 } from "@/features/portal/portal-ui";
 import { offerPrice } from "@/features/catalog/prices";
+import { StatePanel } from "@/shared/ui/state-panel";
 import { StudentEnrollmentRequest } from "./student-enrollment-request";
 import { isOfferings } from "./server";
 
@@ -39,7 +40,7 @@ export async function StudentOfferings({
         <PortalUnavailable />
       ) : (
         <>
-          {!!categories.length && (
+          {categories.length > 1 && (
             <nav
               className="mb-6 flex flex-wrap gap-2"
               aria-label="Áreas de esta página"
@@ -56,50 +57,70 @@ export async function StudentOfferings({
             </nav>
           )}
           {!result.data.items.length && (
-            <p className="ui-card p-8 text-muted">
-              No encontramos materias para esta búsqueda. Prueba con otra
-              palabra.
-            </p>
+            <StatePanel
+              compact
+              title="No encontramos materias"
+              description={
+                q
+                  ? "Prueba con otro nombre o categoría."
+                  : "Todavía no hay materias en esta página."
+              }
+              action={
+                q || cursor ? (
+                  <Link
+                    className="button button-secondary"
+                    href="/portal/estudiante/oferta"
+                  >
+                    Ver todas las materias
+                  </Link>
+                ) : undefined
+              }
+            />
           )}
           {categories.map((category, i) => (
             <section
               key={category}
               id={`oferta-${i}`}
-              className="mb-8 scroll-mt-24"
+              className="mb-5 scroll-mt-24"
             >
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xl font-semibold">{category}</h2>
-                <Link
-                  className="text-link text-sm"
-                  href={`/portal/estudiante/oferta?${new URLSearchParams({ q: category })}`}
-                >
-                  Buscar en esta área →
-                </Link>
+                {categories.length > 1 && (
+                  <Link
+                    className="text-link inline-flex min-h-11 items-center text-sm"
+                    href={`/portal/estudiante/oferta?${new URLSearchParams({ q: category })}`}
+                  >
+                    Buscar en esta área
+                  </Link>
+                )}
               </div>
               <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
                 {result
                   .data!.items.filter((c) => c.category === category)
                   .map((course) => (
                     <article
-                      className="ui-card min-w-0 space-y-3 p-4 sm:p-5"
+                      className="ui-card flex min-w-0 flex-col gap-3 p-4 sm:p-5"
                       id={`materia-${course.id}`}
                       key={course.id}
                     >
-                      <div>
-                        <h3 className="text-lg font-semibold">
+                      <header>
+                        <h3 className="break-words text-lg font-semibold">
                           {course.title}
                         </h3>
-                        <p className="mt-1 font-semibold tabular-nums text-brand">
+                        <p className="mt-1 break-words font-semibold tabular-nums text-brand">
                           {offerPrice(course.offers)}
                         </p>
-                      </div>
-                      <div>
+                      </header>
+                      <div className="space-y-2">
                         {course.enrollmentStatus ? (
                           <>
-                            <StatusBadge status={course.enrollmentStatus} />
+                            <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                              Matrícula{" "}
+                              <StatusBadge status={course.enrollmentStatus} />
+                            </p>
                             <Link
                               href={`/portal/estudiante/cursos/${course.id}`}
-                              className="button button-secondary mt-3 w-full"
+                              className="button button-primary"
                             >
                               Ver mi materia
                             </Link>
@@ -107,23 +128,25 @@ export async function StudentOfferings({
                         ) : (
                           <StudentEnrollmentRequest course={course} />
                         )}
+                        {(course.offers ?? []).some(
+                          (offer) => Number(offer.price) > 0,
+                        ) && (
+                          <div>
+                            <Link
+                              className="text-link inline-flex min-h-11 items-center text-sm"
+                              href={`/portal/estudiante/pagos?courseId=${course.id}#planes`}
+                            >
+                              Ver planes de esta materia
+                            </Link>
+                          </div>
+                        )}
                       </div>
-                      {(course.offers ?? []).some(
-                        (offer) => Number(offer.price) > 0,
-                      ) && (
-                        <Link
-                          className="text-link inline-flex min-h-11 items-center"
-                          href={`/portal/estudiante/pagos?courseId=${course.id}#planes`}
-                        >
-                          Ver planes de esta materia
-                        </Link>
-                      )}
                       {course.description && (
-                        <details className="text-sm text-muted">
+                        <details className="mt-auto border-t border-line text-sm text-muted">
                           <summary className="min-h-11 cursor-pointer py-3 text-brand">
                             ¿Qué aprenderé?
                           </summary>
-                          <p className="whitespace-pre-wrap leading-6">
+                          <p className="break-words whitespace-pre-wrap leading-6">
                             {course.description}
                           </p>
                         </details>

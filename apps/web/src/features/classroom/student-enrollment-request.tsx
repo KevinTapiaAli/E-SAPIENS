@@ -36,13 +36,21 @@ export function StudentEnrollmentRequest({
 
   return (
     <div className="space-y-2">
-      {status && <StatusBadge status={status} />}
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+        {status ? (
+          <>
+            Solicitud <StatusBadge status={status} />
+          </>
+        ) : (
+          "Sin solicitud de inscripción"
+        )}
+      </p>
       {status === "pendiente" && (
         <p className="text-sm text-ink">{pendingText}</p>
       )}
       {status === "rechazada" && course.requestReason && (
         <div className="space-y-2 text-sm text-muted">
-          <p>
+          <p className="break-words">
             <strong className="text-ink">Motivo</strong> {course.requestReason}
           </p>
           {paymentReason.test(course.requestReason) && (

@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import type { AcademicPerson } from "@esapiens/contracts";
 import {
   ActionFeedback,
@@ -190,6 +190,8 @@ export function CreateAccount({
 
 export function TeacherProfileReview({ person }: { person: AcademicPerson }) {
   const action = useAcademicAction(`management/teachers/${person.id}/review`);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -201,55 +203,86 @@ export function TeacherProfileReview({ person }: { person: AcademicPerson }) {
     });
   }
   return (
-    <details className="mt-4 rounded-xl border border-line p-4">
-      <summary className="cursor-pointer py-2 font-semibold text-brand">
-        Revisar o actualizar formación
-      </summary>
-      <form
-        onSubmit={submit}
-        className="mt-4 space-y-4"
-        aria-busy={action.pending}
+    <>
+      <button
+        type="button"
+        className="button button-secondary"
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          dialog.current?.showModal();
+        }}
       >
-        <fieldset disabled={action.pending} className="space-y-4">
-          <label className="form-label">
-            Especialidad
-            <input
-              name="specialty"
-              required
-              minLength={3}
-              maxLength={200}
-              defaultValue={person.specialty ?? ""}
-              className="form-input"
-            />
-          </label>
-          <label className="form-label">
-            Enlace al currículum (opcional)
-            <input
-              name="curriculumUrl"
-              type="url"
-              pattern="https://.*"
-              maxLength={2000}
-              defaultValue={person.curriculumUrl ?? ""}
-              className="form-input"
-            />
-          </label>
-          <label className="form-label">
-            Revisión de formación o especialidad
-            <textarea
-              name="qualificationReview"
-              required
-              minLength={10}
-              maxLength={1000}
-              rows={3}
-              defaultValue={person.qualificationReview ?? ""}
-              className="form-input"
-            />
-          </label>
-          <SaveButton pending={action.pending} label="Registrar revisión" />
-        </fieldset>
-        <ActionFeedback feedback={action.feedback} />
-      </form>
-    </details>
+        Revisar formación
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby={titleId}
+        className="ui-card fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto p-4 text-ink backdrop:bg-slate-950/55 sm:p-6"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-lg font-semibold">
+              Revisar formación
+            </h2>
+            <p className="break-words text-sm text-muted">
+              {person.firstName} {person.lastName}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="button button-secondary shrink-0"
+            onClick={() => dialog.current?.close()}
+          >
+            Cerrar
+          </button>
+        </div>
+        <form
+          onSubmit={submit}
+          className="mt-4 space-y-4"
+          aria-busy={action.pending}
+        >
+          <fieldset disabled={action.pending} className="space-y-4">
+            <label className="form-label">
+              Especialidad
+              <input
+                name="specialty"
+                required
+                minLength={3}
+                maxLength={200}
+                defaultValue={person.specialty ?? ""}
+                className="form-input"
+              />
+            </label>
+            <label className="form-label">
+              Enlace al currículum (opcional)
+              <input
+                name="curriculumUrl"
+                type="url"
+                pattern="https://.*"
+                maxLength={2000}
+                defaultValue={person.curriculumUrl ?? ""}
+                className="form-input"
+              />
+            </label>
+            <label className="form-label">
+              Revisión de formación o especialidad
+              <textarea
+                name="qualificationReview"
+                required
+                minLength={10}
+                maxLength={1000}
+                rows={3}
+                defaultValue={person.qualificationReview ?? ""}
+                className="form-input"
+              />
+            </label>
+            <SaveButton pending={action.pending} label="Registrar revisión" />
+          </fieldset>
+          <ActionFeedback feedback={action.feedback} />
+        </form>
+      </dialog>
+    </>
   );
 }
 

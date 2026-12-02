@@ -7,11 +7,11 @@ import type {
 } from "@esapiens/contracts";
 import { readPrivateApi } from "@/features/auth/server";
 import { formatAccountDate } from "@/features/auth/format-date";
-import { AcademicAction } from "@/features/classroom/academic-action";
 import { isResourceId } from "@/features/classroom/server";
 import { PortalHeading, PortalUnavailable } from "@/features/portal/portal-ui";
 import { portalRequestTime } from "@/features/portal/server";
 import { isRecord } from "@/shared/api/public-api";
+import { ResourceGrantForm } from "./forms";
 
 const isKind = (value: unknown): value is ResourceKind =>
   value === "material" || value === "tarea";
@@ -143,7 +143,7 @@ export async function ResourceAccessPage({
         className="ui-card grid gap-3 p-4 sm:grid-cols-2"
         aria-label="Seleccionar recurso y matrícula"
       >
-        <label className="form-label">
+        <label className="form-label min-w-0">
           Buscar recurso
           <input
             type="search"
@@ -153,7 +153,7 @@ export async function ResourceAccessPage({
             defaultValue={resourceQ}
           />
         </label>
-        <label className="form-label">
+        <label className="form-label min-w-0">
           Buscar estudiante
           <input
             type="search"
@@ -163,11 +163,11 @@ export async function ResourceAccessPage({
             defaultValue={q}
           />
         </label>
-        <label className="form-label">
+        <label className="form-label min-w-0">
           Recurso
           <select
             name="resource"
-            className="form-input"
+            className="form-input w-full min-w-0"
             defaultValue={
               selection ? `${selection.kind}:${selection.resourceId}` : ""
             }
@@ -183,11 +183,11 @@ export async function ResourceAccessPage({
             ))}
           </select>
         </label>
-        <label className="form-label">
+        <label className="form-label min-w-0">
           Estudiante
           <select
             name="enrollmentId"
-            className="form-input"
+            className="form-input w-full min-w-0"
             defaultValue={enrollmentId ?? ""}
           >
             <option value="">Elige una matrícula</option>
@@ -198,7 +198,7 @@ export async function ResourceAccessPage({
             ))}
           </select>
         </label>
-        <button className="button button-secondary justify-self-start">
+        <button className="button button-primary justify-self-start">
           Consultar acceso
         </button>
       </form>
@@ -214,15 +214,24 @@ export async function ResourceAccessPage({
           <p className="font-semibold text-ink" role="status">
             {access}
           </p>
-          {selected.dueAt && (
-            <p className="text-sm text-muted">
-              Fecha límite {formatAccountDate(selected.dueAt, user.timeZone)}.{" "}
-              {closed
-                ? "Plazo de entrega cerrado."
-                : selected.allowLate
-                  ? "La tarea admite entregas tardías."
-                  : "Se conserva el plazo de entrega."}
-            </p>
+          {selected.dueAt && selection.kind === "tarea" && (
+            <div className="rounded-lg bg-surface-soft p-3 text-sm">
+              <h3 className="font-semibold">Plazo de entrega</h3>
+              <p className="mt-1 text-muted">
+                Fecha límite {formatAccountDate(selected.dueAt, user.timeZone)}.{" "}
+                {closed
+                  ? "Plazo cerrado."
+                  : selected.allowLate
+                    ? "La tarea admite entregas tardías."
+                    : "La entrega está abierta hasta esa fecha."}
+              </p>
+              <Link
+                href={`/portal/docente/cursos/${courseId}/tareas/${selection.resourceId}`}
+                className="text-link mt-1 inline-flex min-h-11 items-center"
+              >
+                Ir a la tarea para editar el plazo
+              </Link>
+            </div>
           )}
           {!selected.moduleAvailable && (
             <p className="text-sm text-muted">
@@ -230,16 +239,14 @@ export async function ResourceAccessPage({
               módulo.
             </p>
           )}
-          {selected.moduleAvailable &&
-            !selected.published &&
-            !selected.individual && (
-              <AcademicAction
-                key={`${selection.resourceId}:${enrollmentId}`}
-                path={path}
-                payload={{ ...selection, enrollmentId }}
-                label="Desbloquear para estudiante"
-              />
-            )}
+          {selected.moduleAvailable && !selected.published && (
+            <ResourceGrantForm
+              key={`${selection.resourceId}:${enrollmentId}`}
+              path={path}
+              selection={{ ...selection, enrollmentId }}
+              granted={selected.individual}
+            />
+          )}
         </section>
       )}
       {!selected && selection && enrollmentId && (

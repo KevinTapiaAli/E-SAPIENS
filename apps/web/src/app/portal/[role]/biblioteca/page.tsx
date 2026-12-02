@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { PublicPage } from "@esapiens/contracts";
+import type { PublicLibraryItem, PublicPage } from "@esapiens/contracts";
 import { portalSession } from "@/features/portal/server";
 import { isWorkspaceRole } from "@/features/portal/navigation";
 import { readPrivateApi } from "@/features/auth/server";
@@ -8,7 +8,15 @@ import { isRecord, isPublicPage } from "@/shared/api/public-api";
 import { PortalHeading, PortalUnavailable } from "@/features/portal/portal-ui";
 import { isResourceId } from "@/features/classroom/server";
 import { AcademicAction } from "@/features/classroom/academic-action";
-type Saved = { id: string; title: string; description: string };
+import { isLibraryCourseTitles, isLibraryType } from "@/features/library/api";
+import { LibraryResourceCard } from "@/features/library/library-resource-card";
+import { StatePanel } from "@/shared/ui/state-panel";
+
+type Saved = Pick<
+  PublicLibraryItem,
+  "id" | "title" | "description" | "courseTitles"
+> &
+  Partial<Pick<PublicLibraryItem, "type">>;
 const isSaved = (v: unknown): v is PublicPage<Saved> =>
   isPublicPage(
     v,
@@ -16,7 +24,9 @@ const isSaved = (v: unknown): v is PublicPage<Saved> =>
       isRecord(i) &&
       typeof i.id === "string" &&
       typeof i.title === "string" &&
-      typeof i.description === "string",
+      typeof i.description === "string" &&
+      (i.type === undefined || isLibraryType(i.type)) &&
+      isLibraryCourseTitles(i.courseTitles),
   );
 export default async function Page({
   params,
@@ -38,33 +48,31 @@ export default async function Page({
     <>
       <PortalHeading
         title="Mi biblioteca"
-        description="Guarda referencias para encontrarlas fácilmente. Los archivos conservan sus condiciones de acceso."
+        description="Consulta las fichas bibliográficas que guardaste."
       />
-      <Link className="button button-primary mb-6" href="/biblioteca">
+      <Link className="button button-primary mb-4" href="/biblioteca">
         Explorar biblioteca
       </Link>
       {!r.data.items.length && (
-        <p>
-          Todavía no guardaste referencias. Abre una ficha de la biblioteca y
-          selecciona Guardar referencia.
-        </p>
+        <StatePanel
+          title="Todavía no guardaste referencias"
+          description="Abre una ficha de la biblioteca y selecciona Guardar referencia."
+          compact
+        />
       )}
       <section
         className="grid gap-4 sm:grid-cols-2"
         aria-label="Referencias guardadas"
       >
         {r.data.items.map((i) => (
-          <article className="ui-card p-5" key={i.id}>
-            <h2 className="text-xl font-semibold">
-              <Link href={`/biblioteca/${i.id}`}>{i.title}</Link>
-            </h2>
-            <p className="mt-3 line-clamp-3">{i.description}</p>
+          <LibraryResourceCard key={i.id} resource={i}>
             <AcademicAction
               path={`saved-library/${i.id}`}
               label="Retirar de mi lista"
               payload={{ saved: false }}
+              variant="secondary"
             />
-          </article>
+          </LibraryResourceCard>
         ))}
       </section>
       {r.data.nextCursor && (

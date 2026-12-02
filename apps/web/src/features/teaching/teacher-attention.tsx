@@ -18,16 +18,11 @@ export async function TeacherAttention({ timeZone }: { timeZone: string }) {
   );
   return (
     <section className="mb-8 space-y-4" aria-label="Prioridades docentes">
-      <div>
-        <p className="eyebrow">Tu jornada docente</p>
-        <h2 className="mt-2 text-2xl font-semibold">
-          Empieza por lo que necesita atención
-        </h2>
-      </div>
+      <h2 className="text-xl font-semibold">Prioridades docentes</h2>
       <div className="grid gap-4 md:grid-cols-3">
         <article className="ui-card border-t-4 border-t-warning p-5">
           <Icon name="clipboard" className="h-6 w-6 text-warning" />
-          <h3 className="mt-3 font-semibold">Entregas por calificar</h3>
+          <h3 className="mt-3 font-semibold">Entregas por revisar</h3>
           <p className="mt-2 text-3xl font-bold tabular-nums">{total}</p>
           <p className="mt-2 text-xs text-muted">
             Última entrega de cada estudiante y tarea publicada, todavía sin
@@ -39,7 +34,7 @@ export async function TeacherAttention({ timeZone }: { timeZone: string }) {
                 <li key={c.courseId}>
                   <Link
                     className="text-link inline-flex min-h-11 items-center text-sm"
-                    href={`/portal/docente/cursos/${c.courseId}/tareas`}
+                    href={`/portal/docente?courseId=${c.courseId}&state=pendiente#seguimiento-entregas`}
                   >
                     {c.course}: {c.count} →
                   </Link>
@@ -51,6 +46,25 @@ export async function TeacherAttention({ timeZone }: { timeZone: string }) {
               Sin entregas pendientes de nota.
             </p>
           )}
+          <Link
+            href="/portal/docente?state=pendiente#seguimiento-entregas"
+            className="text-link mt-2 inline-flex min-h-11 items-center text-sm"
+          >
+            Revisar entregas →
+          </Link>
+        </article>
+        <article className="ui-card p-5">
+          <Icon name="users" className="h-6 w-6 text-brand" />
+          <h3 className="mt-3 font-semibold">Solicitudes pendientes</h3>
+          <p className="mt-2 text-3xl font-bold tabular-nums">
+            {attention.pendingRequests}
+          </p>
+          <Link
+            href="/portal/docente/inscripciones?state=pendiente"
+            className="text-link mt-3 inline-flex min-h-11 items-center text-sm"
+          >
+            Revisar solicitudes →
+          </Link>
         </article>
         <article className="ui-card p-5">
           <Icon name="calendar" className="h-6 w-6 text-brand" />
@@ -77,25 +91,6 @@ export async function TeacherAttention({ timeZone }: { timeZone: string }) {
               No tienes clases futuras programadas.
             </p>
           )}
-        </article>
-        <article className="ui-card p-5">
-          <Icon name="users" className="h-6 w-6 text-brand" />
-          <h3 className="mt-3 font-semibold">Inscripciones por revisar</h3>
-          <p className="mt-2 text-3xl font-bold tabular-nums">
-            {attention.pendingRequests}
-          </p>
-          <Link
-            href="/portal/docente/inscripciones"
-            className="text-link mt-3 inline-flex min-h-11 items-center text-sm"
-          >
-            Revisar solicitudes →
-          </Link>
-          <Link
-            href="/portal/docente/seguimiento"
-            className="text-link mt-2 inline-flex min-h-11 items-center text-sm"
-          >
-            Mis estudiantes y calificaciones →
-          </Link>
         </article>
       </div>
     </section>

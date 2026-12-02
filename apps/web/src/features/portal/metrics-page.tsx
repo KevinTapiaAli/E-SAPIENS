@@ -1,14 +1,12 @@
-﻿import type { AcademicReport } from "@esapiens/contracts";
-import { notFound } from "next/navigation";
+﻿import { notFound } from "next/navigation";
 import { readPrivateApi } from "@/features/auth/server";
 import { portalSession } from "./server";
 import { isWorkspaceRole, portalSectionLabels } from "./navigation";
 import { PortalHeading, PortalUnavailable } from "./portal-ui";
 import { CourseChoice } from "./course-choice";
 import { ReportCharts } from "./report-charts";
-import { AcademicRecord } from "./academic-record";
-import { isRecord } from "@/shared/api/public-api";
-import { isProgressPage } from "@/features/progress/server";
+import { isReport } from "@/features/progress/server";
+import { StudentProgressPage } from "./student-progress";
 import type { ProgressFilters } from "@/features/progress/progress-section";
 import { isResourceId } from "@/features/classroom/server";
 
@@ -18,29 +16,6 @@ const topics = {
   asistencia: "Asistencia confirmada",
   acceso: "Cobertura de acceso",
 };
-function isReport(v: unknown): v is AcademicReport {
-  if (!isRecord(v)) return false;
-  const count = (n: unknown) =>
-    typeof n === "number" && Number.isInteger(n) && n >= 0;
-  const point = (p: unknown) =>
-    isRecord(p) &&
-    typeof p.label === "string" &&
-    (p.value === null ||
-      (typeof p.value === "number" &&
-        Number.isFinite(p.value) &&
-        p.value >= 0));
-  return (
-    [v.total, v.students, v.inactive, v.missing].every(count) &&
-    (v.average === null ||
-      (typeof v.average === "number" && Number.isFinite(v.average))) &&
-    Array.isArray(v.bars) &&
-    v.bars.every(point) &&
-    Array.isArray(v.distribution) &&
-    v.distribution.every((p) => point(p) && isRecord(p) && count(p.value)) &&
-    Array.isArray(v.timeline) &&
-    v.timeline.every((p) => point(p) && isRecord(p) && count(p.value))
-  );
-}
 export default async function MetricsPage({
   params,
   filters = {},
@@ -52,7 +27,11 @@ export default async function MetricsPage({
 }) {
   const { role } = await params;
   if (!isWorkspaceRole(role)) notFound();
-  await portalSession();
+  const user = await portalSession();
+  if (role === "estudiante")
+    return (
+      <StudentProgressPage filters={filters} section={section} user={user} />
+    );
   const topic = Object.hasOwn(topics, filters.topic ?? "")
     ? (filters.topic as keyof typeof topics)
     : undefined;
@@ -66,34 +45,17 @@ export default async function MetricsPage({
     ...(topic ? { topic } : {}),
     ...(courseId ? { courseId } : {}),
   });
-  const recordQuery = new URLSearchParams(query);
-  recordQuery.delete("topic");
-  if (isResourceId(filters.cursor ?? ""))
-    recordQuery.set("cursor", filters.cursor!);
-  const [result, record] = await Promise.all([
-    topic
-      ? readPrivateApi(`academic/progress/report?${query}`, isReport)
-      : null,
-    topic && role === "estudiante"
-      ? readPrivateApi(`academic/progress?${recordQuery}`, isProgressPage)
-      : null,
-  ]);
-  const linkQuery = new URLSearchParams(query);
-  linkQuery.delete("role");
-  if (recordQuery.has("cursor"))
-    linkQuery.set("cursor", recordQuery.get("cursor")!);
+  const result = topic
+    ? await readPrivateApi(`academic/progress/report?${query}`, isReport)
+    : null;
   return (
     <>
       <PortalHeading
         eyebrow="Consultas a tu medida"
         title={
-          role === "estudiante"
-            ? section === "progreso"
-              ? portalSectionLabels.progress
-              : portalSectionLabels.record
-            : role === "docente"
-              ? portalSectionLabels.indicators
-              : portalSectionLabels.academicAnalysis
+          role === "docente"
+            ? portalSectionLabels.indicators
+            : portalSectionLabels.academicAnalysis
         }
         description="Elige qué quieres conocer. Consulta el detalle y decide tu siguiente paso con información registrada en E-SAPIENS."
       />
@@ -139,10 +101,7 @@ export default async function MetricsPage({
           <h2 className="text-xl font-semibold">Tú eliges la información</h2>
           <p className="mt-3 text-muted">
             Verás una comparación por materia, la distribución de resultados y
-            la actividad mensual.{" "}
-            {role === "estudiante"
-              ? "También encontrarás tu cárdex de aprendizaje."
-              : "Puedes limitar la consulta a una materia."}
+            la actividad mensual. Puedes limitar la consulta a una materia.
           </p>
         </section>
       ) : !result?.data ? (
@@ -183,17 +142,6 @@ export default async function MetricsPage({
           </section>
         </>
       )}
-      {role === "estudiante" &&
-        topic &&
-        (record?.data ? (
-          <AcademicRecord
-            page={record.data}
-            base={`/portal/estudiante/${section}`}
-            query={linkQuery}
-          />
-        ) : (
-          <PortalUnavailable />
-        ))}
     </>
   );
 }

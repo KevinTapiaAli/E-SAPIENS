@@ -515,7 +515,7 @@ summary::marker {
   outline-offset: 3px;
 }
 .portal-heading {
-  padding: 1rem 1.25rem;
+  padding: 0.75rem 1rem;
   border-left: 4px solid var(--brand);
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
   background: var(--brand-soft);
