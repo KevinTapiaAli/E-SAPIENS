@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { readPrivateApi } from "@/features/auth/server";
+import { portalSectionLabels } from "@/features/portal/navigation";
 import {
   PortalHeading,
   PortalSearch,
@@ -28,7 +29,7 @@ export async function StudentOfferings({
   return (
     <>
       <PortalHeading
-        title="Oferta e inscripciones"
+        title={portalSectionLabels.offerings}
         description="Consulta precios, solicita una inscripción y revisa la respuesta del docente."
       />
       <div id="solicitudes" className="scroll-mt-24">

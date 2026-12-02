@@ -2,7 +2,7 @@
 import { notFound } from "next/navigation";
 import { readPrivateApi } from "@/features/auth/server";
 import { portalSession } from "./server";
-import { isWorkspaceRole } from "./navigation";
+import { isWorkspaceRole, portalSectionLabels } from "./navigation";
 import { PortalHeading, PortalUnavailable } from "./portal-ui";
 import { CourseChoice } from "./course-choice";
 import { ReportCharts } from "./report-charts";
@@ -88,10 +88,12 @@ export default async function MetricsPage({
         eyebrow="Consultas a tu medida"
         title={
           role === "estudiante"
-            ? "Mi progreso y cárdex"
+            ? section === "progreso"
+              ? portalSectionLabels.progress
+              : portalSectionLabels.record
             : role === "docente"
-              ? "Indicadores de mis materias"
-              : "Indicadores de la institución"
+              ? portalSectionLabels.indicators
+              : portalSectionLabels.academicAnalysis
         }
         description="Elige qué quieres conocer. Consulta el detalle y decide tu siguiente paso con información registrada en E-SAPIENS."
       />

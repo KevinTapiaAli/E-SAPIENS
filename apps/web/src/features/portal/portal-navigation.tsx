@@ -1,31 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { WorkspaceRole } from "@esapiens/contracts";
 import { Icon } from "@/shared/ui/icon";
 import { BrandLogo } from "@/shared/ui/brand-logo";
 import { LogoutButton } from "@/features/auth/logout-button";
-import { currentPortalSpace, portalSpaces } from "./spaces";
+import { currentPortalSpace } from "./spaces";
 import { usePortalPreference } from "./use-portal-preference";
 import {
   isPortalItemActive,
   portalSectionGroup,
   roleLabels,
-  sectionDescriptions,
   type PortalNavItem,
 } from "./navigation";
-
-const searchable = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("es");
 
 export function PortalNavigation({
   role,
   roles,
-  roleLabel,
   items,
   pathname,
   onNavigate,
@@ -34,36 +26,22 @@ export function PortalNavigation({
 }: {
   role: WorkspaceRole;
   roles: WorkspaceRole[];
-  roleLabel?: string;
   items: PortalNavItem[];
   pathname: string;
   onNavigate: () => void;
   mobile?: boolean;
   compact?: boolean;
 }) {
-  const [query, setQuery] = useState("");
   const space = currentPortalSpace(pathname, role);
-  const homeAction = "Inicio del portal";
-  const visible = items.filter((item) =>
-    searchable(`${item.label} ${sectionDescriptions[item.section]}`).includes(
-      searchable(query.trim()),
-    ),
-  );
+  const home = items.find((item) => item.section === "resumen");
+  const sections = items.filter((item) => item.section !== "resumen");
   const groups = [
-    ...new Set(visible.map((item) => portalSectionGroup(role, item.section))),
+    ...new Set(sections.map((item) => portalSectionGroup(role, item.section))),
   ];
   return (
     <div className={`flex min-h-full flex-col ${compact ? "p-3" : "p-5"}`}>
       <div className="flex items-center justify-between gap-2">
-        <Link
-          href={`/portal/${role}`}
-          onClick={onNavigate}
-          prefetch={false}
-          className="flex min-h-11 items-center gap-3 font-bold"
-          aria-label="Inicio del portal E-SAPIENS"
-        >
-          <BrandLogo variant={compact ? "icon" : "minimal"} decorative />
-        </Link>
+        <BrandLogo variant={compact ? "icon" : "minimal"} decorative />
         {mobile && (
           <button
             type="button"
@@ -75,80 +53,34 @@ export function PortalNavigation({
           </button>
         )}
       </div>
-      <p
-        className={
-          compact
-            ? "sr-only"
-            : "mb-4 mt-6 rounded-lg bg-brand-soft px-3 py-2 text-sm font-semibold text-brand"
-        }
-      >
-        {roleLabel ?? (space ? portalSpaces[space].title : roleLabels[role])}
-      </p>
-      {!compact && (
-        <label className="form-label text-sm">
-          Buscar sección
-          <input
-            type="search"
-            className="form-input"
-            placeholder={
-              space === "gestion"
-                ? "Materias, pagos…"
-                : space === "aula"
-                  ? "Cursos, progreso…"
-                  : "Elige tu espacio"
-            }
-            value={query}
-            maxLength={80}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-      )}
-      {!compact && query && (
-        <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-          <p role="status">{visible.length} secciones</p>
-          <button
-            type="button"
-            className="text-link min-h-11"
-            onClick={() => setQuery("")}
-          >
-            Limpiar
-          </button>
-        </div>
-      )}
       <nav
         aria-label={
           mobile ? "Navegación móvil del portal" : "Navegación del portal"
         }
         className={compact ? "mt-5 space-y-2" : "mt-5 space-y-3"}
       >
-        {(compact
-          ? [
-              ...new Set(
-                items.map((item) => portalSectionGroup(role, item.section)),
-              ),
-            ]
-          : groups
-        ).map((group) => (
+        {home && (
+          <NavigationLink
+            item={home}
+            pathname={pathname}
+            onNavigate={onNavigate}
+            compact={compact}
+          />
+        )}
+        {groups.map((group) => (
           <NavigationGroup
             key={group}
             group={group}
             role={role}
             space={space ?? "selector"}
-            items={(compact ? items : visible).filter(
+            items={sections.filter(
               (item) => portalSectionGroup(role, item.section) === group,
             )}
             pathname={pathname}
             onNavigate={onNavigate}
             compact={compact}
-            searching={!compact && !!query.trim()}
           />
         ))}
-        {!compact && !visible.length && (
-          <p className="rounded-xl bg-surface-soft p-4 text-sm text-muted">
-            No hay una sección con ese nombre. Prueba con «cursos» o limpia la
-            búsqueda.
-          </p>
-        )}
       </nav>
       {roles.length > 1 && (
         <div className="mt-6 border-t border-line pt-4">
@@ -180,16 +112,6 @@ export function PortalNavigation({
       )}
       <div className="mt-6 space-y-4 border-t border-line pt-5">
         <Link
-          href={`/portal/${role}`}
-          prefetch={false}
-          onClick={onNavigate}
-          className="text-link inline-flex min-h-11 items-center gap-2 text-sm"
-          title={compact ? homeAction : undefined}
-        >
-          <Icon name="dashboard" />
-          <span className={compact ? "sr-only" : undefined}>{homeAction}</span>
-        </Link>
-        <Link
           href="/"
           prefetch={false}
           className="text-link inline-flex min-h-11 items-center gap-2 text-sm"
@@ -214,7 +136,6 @@ function NavigationGroup({
   pathname,
   onNavigate,
   compact,
-  searching,
 }: {
   group: string;
   role: WorkspaceRole;
@@ -223,13 +144,12 @@ function NavigationGroup({
   pathname: string;
   onNavigate: () => void;
   compact: boolean;
-  searching: boolean;
 }) {
   const id = useId();
   const [closed, setClosed] = usePortalPreference(
     `esapiens:nav:${role}:${space}:${group}`,
   );
-  const open = searching || !closed;
+  const open = !closed;
   const active = items.some((item) => isPortalItemActive(pathname, item));
   return (
     <div
@@ -245,8 +165,7 @@ function NavigationGroup({
           aria-expanded={open}
           aria-controls={id}
           className={`mb-1 flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs font-semibold ${active ? "text-brand" : "text-muted"}`}
-          onClick={() => setClosed(searching ? false : !closed)}
-          disabled={searching}
+          onClick={() => setClosed(!closed)}
         >
           <span>
             {group}
@@ -262,24 +181,44 @@ function NavigationGroup({
       )}
       <div id={id} hidden={!compact && !open}>
         {items.map((item) => (
-          <Link
+          <NavigationLink
             key={item.section}
-            href={item.href}
-            prefetch={false}
-            onClick={onNavigate}
-            title={compact ? item.label : undefined}
-            aria-current={
-              isPortalItemActive(pathname, item) ? "page" : undefined
-            }
-            className={`mb-1 flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium leading-5 transition-colors ${compact ? "justify-center" : ""} ${isPortalItemActive(pathname, item) ? "bg-brand-soft font-semibold text-brand ring-1 ring-inset ring-brand/30" : "text-muted hover:bg-surface-soft hover:text-ink"}`}
-          >
-            <Icon name={item.icon} className="h-5 w-5" />
-            <span className={compact ? "sr-only" : undefined}>
-              {item.label}
-            </span>
-          </Link>
+            item={item}
+            pathname={pathname}
+            onNavigate={onNavigate}
+            compact={compact}
+          />
         ))}
       </div>
     </div>
+  );
+}
+
+function NavigationLink({
+  item,
+  pathname,
+  onNavigate,
+  compact,
+}: {
+  item: PortalNavItem;
+  pathname: string;
+  onNavigate: () => void;
+  compact: boolean;
+}) {
+  const active = isPortalItemActive(pathname, item);
+  return (
+    <Link
+      href={item.href}
+      prefetch={false}
+      onClick={onNavigate}
+      title={compact ? item.label : undefined}
+      aria-current={
+        active ? (pathname === item.href ? "page" : "location") : undefined
+      }
+      className={`mb-1 flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium leading-5 transition-colors ${compact ? "justify-center" : ""} ${active ? "bg-brand-soft font-semibold text-brand ring-1 ring-inset ring-brand/30" : "text-muted hover:bg-surface-soft hover:text-ink"}`}
+    >
+      <Icon name={item.icon} className="h-5 w-5 shrink-0" />
+      <span className={compact ? "sr-only" : undefined}>{item.label}</span>
+    </Link>
   );
 }

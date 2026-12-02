@@ -60,7 +60,12 @@ export default async function PortalSectionPage({
   params: Promise<{ role: string; section: string }>;
   searchParams: Promise<
     ProgressFilters &
-      EnrollmentFilters & { days?: string; kind?: string; alta?: string }
+      EnrollmentFilters & {
+        days?: string;
+        kind?: string;
+        alta?: string;
+        accion?: string;
+      }
   >;
 }) {
   const { role, section } = await params;
@@ -262,12 +267,13 @@ export default async function PortalSectionPage({
           />
         )}
         <PeopleSearch q={q} {...people} />
-        {people.kind !== "docente" && (
-          <ExcelDownload kind="estudiantes" q={q} state={people.state} />
-        )}
-        {people.kind === "docente" && (
-          <ExcelDownload kind="docentes" q={q} state={people.state} />
-        )}
+        <div id="exportar-usuarios" className="scroll-mt-24">
+          <ExcelDownload
+            kind={people.kind === "docente" ? "docentes" : "estudiantes"}
+            q={q}
+            state={people.state}
+          />
+        </div>
         {!result.data ? (
           <PortalUnavailable />
         ) : (
@@ -370,24 +376,18 @@ export default async function PortalSectionPage({
     `academic/courses?${query}&role=${role}`,
     isAcademicCourses,
   );
+  const teacherAccess =
+    role === "docente" &&
+    filters.accion === "acceso" &&
+    user.permissions.includes("teaching.manage");
   return (
     <>
       <PortalHeading
-        title={
-          section === "progreso"
-            ? "Mi progreso"
-            : role === "administrador"
-              ? "Cursos y docentes"
-              : "Mis cursos"
-        }
+        title={item.label}
         description={
-          section === "progreso"
-            ? "Avance registrado en las lecciones publicadas de tus cursos inscritos."
-            : role === "administrador"
-              ? "Consulta la oferta académica, las matrículas activas y los docentes asignados."
-              : role === "docente"
-                ? "Cursos asignados a tu perfil y estudiantes con matrícula activa."
-                : "Tus inscripciones y el progreso registrado en cada curso."
+          role === "administrador"
+            ? "Consulta la oferta académica, las matrículas activas y los docentes asignados."
+            : "Abre tus materias asignadas y sus actividades."
         }
       />
       {role === "administrador" &&
@@ -401,17 +401,29 @@ export default async function PortalSectionPage({
             </Link>
           </div>
         )}
-      <PortalSearch q={q} placeholder="Título del curso o categoría" />
+      <PortalSearch q={q} placeholder="Título de la materia o categoría">
+        {teacherAccess && <input type="hidden" name="accion" value="acceso" />}
+      </PortalSearch>
       {!result.data ? (
         <PortalUnavailable />
       ) : (
         <>
-          <CourseCards courses={result.data.items} role={role} />
+          <div
+            id={role === "docente" ? "materias-asignadas" : undefined}
+            className="scroll-mt-24"
+          >
+            <CourseCards
+              courses={result.data.items}
+              role={role}
+              teacherAccess={teacherAccess}
+            />
+          </div>
           <PortalPagination
             base={base}
             cursor={cursor}
             next={result.data.nextCursor}
             q={q}
+            filters={teacherAccess ? { accion: "acceso" } : undefined}
           />
         </>
       )}

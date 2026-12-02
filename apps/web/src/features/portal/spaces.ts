@@ -1,16 +1,21 @@
 import type { SessionUser, WorkspaceRole } from "@esapiens/contracts";
-import { portalNavigation, type PortalNavItem } from "./navigation";
+import {
+  portalLandingSections,
+  portalNavigation,
+  type PortalNavItem,
+} from "./navigation";
 
 export type PortalSpace = "gestion" | "aula";
 export const portalSpaces = {
   gestion: {
     title: "Gestión académica",
-    description: "Materias, inscripciones, historial y pagos en un solo lugar.",
+    description:
+      "Consulta el registro de materias y los trámites de tu perfil.",
     icon: "clipboard",
   },
   aula: {
     title: "Aula virtual",
-    description: "Contenidos, tareas, evaluaciones y avance del aprendizaje.",
+    description: "Abre las materias para acceder a sus actividades y avances.",
     icon: "book",
   },
 } as const;
@@ -44,44 +49,10 @@ export function spaceNavigation(
   user: SessionUser,
   space: PortalSpace | null,
 ): PortalNavItem[] {
-  const base = `/portal/${role}`;
-  if (!space)
-    return [
-      {
-        section: "resumen",
-        label: "Mi inicio",
-        icon: "dashboard",
-        href: base,
-      },
-      ...portalNavigation(role, user).filter(
-        (item) => item.section === "direccion",
-      ),
-      ...(["gestion", "aula"] as const).map((section) => ({
-        section,
-        label: portalSpaces[section].title,
-        icon: portalSpaces[section].icon,
-        href: `${base}/${section}`,
-      })),
-      {
-        section: "cuenta",
-        label: "Mi cuenta",
-        icon: "user",
-        href: `${base}/cuenta`,
-      },
-    ];
-  const items = portalNavigation(role, user).filter(
-    (item) =>
-      item.section === "cuenta" ||
-      (item.section !== "resumen" &&
-        currentPortalSpace(item.href, role) === space),
-  );
-  return [
-    {
-      section: "resumen",
-      label: `Inicio · ${portalSpaces[space].title}`,
-      icon: "dashboard",
-      href: `${base}/${space}`,
-    },
-    ...items,
-  ];
+  return portalNavigation(role, user).filter((item) => {
+    if (item.section === "cuenta") return false;
+    if (item.section === "resumen") return true;
+    if (!space) return portalLandingSections[role].includes(item.section);
+    return currentPortalSpace(item.href, role) === space;
+  });
 }

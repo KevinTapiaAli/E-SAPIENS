@@ -19,6 +19,16 @@ La marca utiliza las variantes horizontal, minimalista, símbolo, monocromática
 
 Evidencia visual con cuentas ficticias de la semilla. [Estudiante antes](presentacion-final/capturas/estudiante-antes.webp) · [Estudiante después](presentacion-final/capturas/estudiante-despues.webp) · [Seguimiento docente móvil](presentacion-final/capturas/docente-seguimiento-movil.webp) · [Swagger UI](presentacion-final/capturas/candidata-swagger.webp)
 
+## Orden 11 · Navegación y Ayuda
+
+La rama `feat/usabilidad-navegacion-ayuda` parte de `934abab0a384657b7d2b797a7a943be464024a1d`, el último commit publicado de la Orden 10 al iniciar esta fase. El PR #24 seguía abierto. El futuro PR de Orden 11 depende de esa entrega y su base se confirmará al publicarlo. [PR #24 de la Orden 10](https://github.com/KevinTapiaAli/E-SAPIENS/pull/24)
+
+El portal reúne el cambio entre Gestión académica y Aula virtual en un solo lugar. El menú y la ubicación actual usan los nombres de los destinos. «Buscar sección» encuentra acciones de ambos espacios, con resultados por perfil y permiso, y admite tildes, sinónimos y erratas. Ayuda reutiliza esas acciones, propone tres preguntas según la pantalla, aclara consultas ambiguas y conserva la conversación en la pestaña. [Navegación](../apps/web/src/features/portal/portal-shell.tsx) · [Acciones](../apps/web/src/features/portal/portal-actions.ts) · [Ayuda](../apps/web/src/features/portal/help-assistant-data.ts)
+
+Pasaron el formato de los archivos modificados, los tipos, el lint, la compilación web y las 59 pruebas web. En Chrome, a 1440, 768 y 360 px, se comprobó el foco, Escape, la navegación por teclado, el plegado persistente y el compositor de Ayuda con el área visible reducida para simular el teclado móvil. Desde el inicio, un estudiante abrió sus notas recientes, un docente llegó a Gestionar acceso a través de la aclaración de Ayuda y un administrador general descargó el CSV de materias publicadas sin docente habilitado. Se verificaron 85 destinos con sesión activa entre los cuatro perfiles, incluidas anclas y rutas por materia.
+
+La Orden 12 abordará el diseño de las pantallas, los formularios y los gráficos de los portales.
+
 ## Correcciones de la Orden 9B
 
 | Flujo                 | Resultado                                                                                                                                                                                                                                                                                                                                                         |

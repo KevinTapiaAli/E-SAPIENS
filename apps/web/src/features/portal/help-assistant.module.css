@@ -1,13 +1,11 @@
 .trigger {
-  position: fixed;
-  right: 1rem;
-  bottom: calc(9rem + env(safe-area-inset-bottom));
-  z-index: 35;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0.6rem 1rem;
+  padding: 0.4rem 0.7rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -25,17 +23,20 @@
 }
 .panel {
   position: fixed;
-  inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)) auto;
+  inset: auto 1rem
+    calc(1rem + env(safe-area-inset-bottom) + var(--help-viewport-bottom, 0px))
+    auto;
   margin: 0;
   width: min(26rem, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
   height: min(
     42rem,
-    calc(100dvh - 2rem - env(safe-area-inset-bottom) - env(safe-area-inset-top))
+    calc(
+      var(--help-viewport-height, 100dvh) - 2rem - env(safe-area-inset-bottom) -
+        env(safe-area-inset-top)
+    )
   );
-  max-height: calc(
-    100dvh - 2rem - env(safe-area-inset-bottom) - env(safe-area-inset-top)
-  );
+  max-height: none;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 1.25rem;
@@ -112,9 +113,24 @@
 }
 .composer input {
   margin-top: 0;
+  font-size: 1rem;
 }
 @media (min-width: 1024px) {
   .trigger {
+    position: fixed;
+    right: 1rem;
     bottom: 1.25rem;
+    z-index: 35;
+    padding: 0.6rem 1rem;
+  }
+}
+@media (max-width: 639px) {
+  .triggerLabel {
+    display: none;
+  }
+  .header,
+  .messages,
+  .composer {
+    padding: 0.65rem 0.8rem;
   }
 }

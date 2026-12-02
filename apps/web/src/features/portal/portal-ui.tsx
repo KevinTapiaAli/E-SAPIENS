@@ -61,9 +61,11 @@ export function StatusBadge({ status }: { status: string }) {
 export function CourseCards({
   courses,
   role,
+  teacherAccess = false,
 }: {
   courses: AcademicCourse[];
   role: WorkspaceRole;
+  teacherAccess?: boolean;
 }) {
   if (!courses.length)
     return (
@@ -203,10 +205,13 @@ export function CourseCards({
           {role === "docente" && (
             <div className="px-5 pb-5">
               <Link
-                href={`/portal/docente/cursos/${course.id}`}
+                href={`/portal/docente/cursos/${course.id}${teacherAccess ? "/acceso" : ""}`}
                 className="button button-primary w-full"
               >
-                Gestionar materiales y tareas <Icon name="arrow" />
+                {teacherAccess
+                  ? "Gestionar acceso"
+                  : "Gestionar materiales y tareas"}{" "}
+                <Icon name="arrow" />
               </Link>
             </div>
           )}

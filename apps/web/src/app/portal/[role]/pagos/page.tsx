@@ -5,7 +5,10 @@ import {
   isAcademicCourses,
   portalRequestTime,
 } from "@/features/portal/server";
-import { portalNavigation } from "@/features/portal/navigation";
+import {
+  portalNavigation,
+  portalSectionLabels,
+} from "@/features/portal/navigation";
 import { readPrivateApi } from "@/features/auth/server";
 import {
   PortalHeading,
@@ -98,7 +101,10 @@ export default async function Page({
             </Link>
           )}
         </section>
-        <section className="ui-card mt-8 p-5">
+        <section
+          id="gestionar-planes"
+          className="ui-card mt-8 scroll-mt-24 p-5"
+        >
           <h2 className="mb-4 text-xl font-semibold">
             Publicar un plan de acceso
           </h2>
@@ -260,7 +266,7 @@ export default async function Page({
                 o.paymentStatus !== "confirmado" && <PaymentForm id={o.id} />}
               {o.status === "pagada" && (
                 <Link href="/portal/estudiante/cursos" className="text-link">
-                  Ir a mis cursos
+                  {portalSectionLabels.myCourses}
                 </Link>
               )}
             </article>

@@ -11,6 +11,7 @@ import { ProgressBar } from "@/shared/ui/progress-bar";
 import { StatePanel } from "@/shared/ui/state-panel";
 import dashboardStyles from "@/shared/ui/dashboard.module.css";
 import { dateInZone, validAgenda } from "./agenda-data";
+import { portalSectionLabels } from "./navigation";
 import styles from "./student-dashboard.module.css";
 
 const base = "/portal/estudiante";
@@ -180,8 +181,8 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
                   href={`${base}/${home.data && !courses?.length ? "oferta" : "cursos"}`}
                 >
                   {home.data && !courses?.length
-                    ? "Explorar materias"
-                    : "Ver mis aulas"}{" "}
+                    ? portalSectionLabels.offerings
+                    : portalSectionLabels.myCourses}{" "}
                   <Icon name="arrow" />
                 </ActionLink>
               </div>
@@ -299,7 +300,7 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
                 description={
                   courses
                     ? "Consulta la oferta o el estado de tus inscripciones."
-                    : "Puedes volver a intentarlo desde Mis aulas."
+                    : `Puedes volver a intentarlo desde ${portalSectionLabels.myCourses}.`
                 }
               />
             </div>
@@ -308,13 +309,14 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
             href={`${base}/cursos`}
             className="text-link mt-3 inline-flex min-h-11 items-center gap-2 text-sm"
           >
-            Mis aulas <Icon name="arrow" className="h-4 w-4" />
+            {portalSectionLabels.myCourses}{" "}
+            <Icon name="arrow" className="h-4 w-4" />
           </Link>
         </DashboardPanel>
 
         <DashboardPanel
           id="student-grades"
-          title="Calificaciones recientes"
+          title="Notas recientes"
           icon="chart"
         >
           {grades?.length ? (
@@ -377,7 +379,7 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
                 description={
                   grades
                     ? "Cuando se califique una tarea o evaluación disponible, verás el resultado aquí."
-                    : "Vuelve a intentarlo desde Mi progreso."
+                    : `Vuelve a intentarlo desde ${portalSectionLabels.progress}.`
                 }
               />
             </div>
@@ -386,7 +388,8 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
             href={`${base}/progreso?topic=avance`}
             className="text-link mt-3 inline-flex min-h-11 items-center gap-2 text-sm"
           >
-            Mi progreso <Icon name="arrow" className="h-4 w-4" />
+            {portalSectionLabels.progress}{" "}
+            <Icon name="arrow" className="h-4 w-4" />
           </Link>
         </DashboardPanel>
       </div>

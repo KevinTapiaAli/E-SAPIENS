@@ -520,7 +520,11 @@ export async function DataCenter({
           );
         })}
       </nav>
-      <form method="get" className="ui-card mb-6 space-y-5 p-5 sm:p-6">
+      <form
+        id="filtros-datos"
+        method="get"
+        className="ui-card mb-6 scroll-mt-24 space-y-5 p-5 sm:p-6"
+      >
         <input type="hidden" name="view" value={view} />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {select(

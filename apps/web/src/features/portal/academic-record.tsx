@@ -15,7 +15,7 @@ export function AcademicRecord({
   const first = new URLSearchParams(query);
   first.delete("cursor");
   return (
-    <section className="mt-7">
+    <section id="cardex" className="mt-7 scroll-mt-24">
       <h2 className="text-xl font-semibold">Mi cárdex de aprendizaje</h2>
       <p className="my-3 text-sm text-muted">
         Promedio de los últimos intentos calificados, sin ponderación. No

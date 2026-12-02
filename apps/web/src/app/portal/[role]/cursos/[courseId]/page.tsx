@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { portalSession } from "@/features/portal/server";
+import { portalSectionLabels } from "@/features/portal/navigation";
 import { readPrivateApi } from "@/features/auth/server";
 import { formatAccessTime } from "@/features/classroom/format-time";
 import {
@@ -56,7 +57,7 @@ export default async function ClassroomCoursePage({
         href="/portal/estudiante/cursos"
         className="text-link mb-6 inline-flex min-h-11 items-center"
       >
-        ← Mis cursos
+        ← {portalSectionLabels.myCourses}
       </Link>
       <PortalHeading
         eyebrow="Mi aula"

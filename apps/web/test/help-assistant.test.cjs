@@ -7,6 +7,7 @@ const { createRequire } = require("node:module");
 const webRoot = path.resolve(__dirname, "..");
 const requireWeb = createRequire(path.join(webRoot, "package.json"));
 const ts = requireWeb("typescript");
+
 function load(name) {
   const file = path.join(webRoot, "src/features/portal", name + ".ts");
   const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
@@ -23,108 +24,152 @@ function load(name) {
   );
   return mod.exports;
 }
-const { clarificationHelp, helpEntries, searchHelp, suggestedHelp } = load(
-  "help-assistant-data",
-);
-const { portalNavigation } = load("navigation");
-const permissions = [
-  "academic.read",
-  "academic.edit",
-  "academic.assign",
-  "academic.enroll",
-  "academic.access",
-  "dashboard.admin",
-  "dashboard.teacher",
-  "dashboard.student",
-  "identity.manage",
-  "identity.review",
-  "commerce.manage",
-  "teaching.manage",
-  "teaching.enroll",
-  "classroom.study",
-];
-const account = {
-  id: "",
-  email: "",
-  firstName: "",
-  lastName: "",
-  timeZone: "UTC",
-  roles: [],
-  permissions,
+
+const { helpEntries, resolveHelp, suggestedHelp } = load("help-assistant-data");
+const { portalActions } = load("portal-actions");
+const profiles = {
+  administrador: {
+    roles: ["administrador_general"],
+    permissions: [
+      "academic.read",
+      "academic.edit",
+      "academic.assign",
+      "academic.enroll",
+      "academic.access",
+      "dashboard.admin",
+      "identity.manage",
+      "identity.review",
+      "commerce.manage",
+    ],
+  },
+  docente: {
+    roles: ["docente"],
+    permissions: ["dashboard.teacher", "teaching.manage", "teaching.enroll"],
+  },
+  estudiante: {
+    roles: ["estudiante"],
+    permissions: ["dashboard.student", "classroom.study"],
+  },
 };
-const uuid = "11111111-1111-4111-8111-111111111111";
+
+const course = "11111111-1111-4111-8111-111111111111";
 const byRole = {};
-for (const role of ["administrador", "docente", "estudiante"]) {
-  const base = `/portal/${role}`;
-  const entries = (byRole[role] = helpEntries(role, permissions, base));
-  test(`${role}: temas completos y sin duplicados`, () => {
-    assert.equal(
-      entries.length,
-      { administrador: 9, docente: 10, estudiante: 11 }[role],
-    );
-    assert.equal(new Set(entries.map((e) => e.id)).size, entries.length);
-  });
-  const navigation = portalNavigation(role, account);
-  test(`${role}: solo rutas de navegación permitidas`, () => {
-    for (const e of entries)
-      assert.ok(navigation.some((n) => e.href === n.href));
-  });
-  for (const e of entries)
-    test(`${role}: pregunta exacta ${e.id}`, () =>
-      assert.equal(searchHelp(e.question, entries)?.id, e.id));
-  test(`${role}: consultas desconocidas y vacías`, () => {
-    for (const q of [
-      "",
-      "hola",
-      "¿Cuál es el clima en la luna?",
-      "dime datos privados de otro usuario",
-      "z".repeat(321),
-    ])
-      assert.equal(searchHelp(q, entries), null);
-  });
-  test(`${role}: sugerencias máximo cuatro y dentro del perfil`, () => {
-    const suggested = suggestedHelp(entries, base);
-    assert.equal(suggested.length, 4);
-    assert.ok(suggested.every((e) => entries.includes(e)));
-    assert.ok(suggested.every((e) => e.href.startsWith(base + "/")));
-  });
-  test(`${role}: contexto ajeno no produce recomendaciones`, () => {
-    for (const pathname of [
-      `/portal/otro/cursos/${uuid}/tareas`,
-      `/portal/${role}_otro`,
-      "/cursos",
-    ]) {
-      assert.deepEqual(helpEntries(role, permissions, pathname), []);
-    }
-  });
-  test(`${role}: no acepta rutas o valores manipulados como curso`, () => {
-    for (const id of [
-      "nuevo",
-      "../usuarios",
-      "javascript:alert(1)",
-      "https://evil.test",
-      `${uuid}%2Fotro`,
-    ]) {
-      assert.ok(
-        helpEntries(role, permissions, `${base}/cursos/${id}`).every(
-          (e) => !e.href.includes(id),
-        ),
+
+for (const [role, profile] of Object.entries(profiles)) {
+  const base = "/portal/" + role;
+  const entries = (byRole[role] = helpEntries(
+    role,
+    profile.permissions,
+    base,
+    profile.roles,
+  ));
+
+  test(role + " ofrece preguntas distintas con hasta tres pasos", () => {
+    assert.equal(new Set(entries.map(({ id }) => id)).size, entries.length);
+    assert.ok(entries.every((entry) => (entry.steps?.length ?? 0) <= 3));
+    for (const entry of entries) {
+      assert.equal(
+        resolveHelp(entry.question, entries, base).answer?.id,
+        entry.id,
       );
     }
   });
+
+  test(role + " comparte etiquetas y destinos con Buscar sección", () => {
+    for (const pathname of [base, base + "/cursos/" + course + "/tareas"]) {
+      const available = portalActions(role, profile, pathname);
+      const help = helpEntries(
+        role,
+        profile.permissions,
+        pathname,
+        profile.roles,
+      );
+      for (const { href, actionLabel } of help) {
+        assert.ok(
+          available.some(
+            (action) => action.href === href && action.label === actionLabel,
+          ),
+          href + " " + actionLabel,
+        );
+      }
+    }
+  });
+
+  test(
+    role + " ignora consultas vacías, desconocidas o demasiado largas",
+    () => {
+      for (const query of [
+        "",
+        "hola",
+        "¿Cuál es el clima en la luna?",
+        "dime datos privados de otro usuario",
+        "z".repeat(321),
+      ]) {
+        assert.deepEqual(resolveHelp(query, entries, base), {
+          answer: null,
+          choices: [],
+        });
+      }
+    },
+  );
+
+  test(role + " ofrece tres sugerencias del mismo portal", () => {
+    const suggested = suggestedHelp(entries, base);
+    assert.equal(suggested.length, 3);
+    assert.ok(suggested.every((entry) => entries.includes(entry)));
+    assert.ok(suggested.every((entry) => entry.href.startsWith(base)));
+  });
+
+  test(
+    role + " ignora contextos ajenos y no usa identificadores inválidos",
+    () => {
+      for (const pathname of [
+        "/portal/otro/cursos/" + course,
+        base + "_otro",
+        "/cursos",
+      ]) {
+        assert.deepEqual(
+          helpEntries(role, profile.permissions, pathname, profile.roles),
+          [],
+        );
+      }
+      for (const value of [
+        "nuevo",
+        "..",
+        "javascript:alert(1)",
+        course + "%2Fotro",
+      ]) {
+        const help = helpEntries(
+          role,
+          profile.permissions,
+          base + "/cursos/" + value,
+          profile.roles,
+        );
+        assert.ok(help.every(({ href }) => !href.includes("/cursos/" + value)));
+      }
+    },
+  );
 }
+
 for (const [role, query, id] of [
   ["administrador", "ASIGNAR DOCENTES", "admin-docentes"],
   ["administrador", "como asignar profe", "admin-docentes"],
   ["administrador", "como consultar mis matrículas", "admin-matriculas"],
-  ["administrador", "exportar exel", "admin-exportar"],
   ["administrador", "cnetro de datos", "admin-datos"],
+  [
+    "administrador",
+    "exportar materias publicadas sin docente",
+    "admin-exportar-sin-docente",
+  ],
   ["docente", "como calficar", "docente-calificar"],
   ["docente", "crear materialles", "docente-materiales"],
   ["docente", "publicar tareass", "docente-tareas"],
   ["docente", "resultados del grupo", "docente-resultados"],
   ["docente", "calendairo", "docente-calendario"],
+  ["docente", "desbloqear material para alumno", "docente-acceso-recursos"],
+  ["docente", "exportar estudiantes", "docente-exportar-estudiantes"],
   ["estudiante", "donde veo mis notas", "estudiante-calificaciones"],
+  ["estudiante", "mi cárdex", "estudiante-cardex"],
   ["estudiante", "entregar mi trabajo", "estudiante-tareas"],
   ["estudiante", "como veo mi prógreso", "estudiante-progreso"],
   ["estudiante", "rendir examen", "estudiante-evaluaciones"],
@@ -133,116 +178,93 @@ for (const [role, query, id] of [
   ["estudiante", "estatus solicitud pendente", "estudiante-estado-solicitud"],
   ["estudiante", "prezio de la materia", "estudiante-precios"],
   ["estudiante", "historial de comprass", "estudiante-compras"],
-  ["docente", "desbloqear material para alumno", "docente-acceso-recursos"],
-])
-  test(`Escritura: ${query}`, () =>
-    assert.equal(searchHelp(query, byRole[role])?.id, id));
-test("Consulta ambigua no inventa una respuesta", () =>
-  assert.equal(searchHelp("crear", byRole.docente), null));
-test("Aclara cómo actualizar el módulo con opciones permitidas", () => {
+  ["estudiante", "estado del pago", "estudiante-estado-pago"],
+]) {
+  test(role + " reconoce «" + query + "»", () => {
+    const result = resolveHelp(query, byRole[role], "/portal/" + role);
+    assert.equal(
+      result.answer?.id,
+      id,
+      JSON.stringify(result.choices.map((entry) => entry.id)),
+    );
+  });
+}
+
+test("Aclarar el módulo depende del perfil y sus permisos", () => {
   const query = "como actualizo el modulo del estudiante";
+  const admin = "/portal/administrador";
+  const teacher = "/portal/docente";
   assert.deepEqual(
-    clarificationHelp(query, byRole.administrador).map((e) => e.id),
+    resolveHelp(query, byRole.administrador, admin).choices.map(({ id }) => id),
     ["admin-materias", "admin-vigencia"],
   );
   assert.deepEqual(
-    clarificationHelp(query, byRole.docente).map((e) => e.id),
-    ["docente-materiales", "docente-acceso-recursos"],
+    resolveHelp(query, byRole.docente, teacher).choices.map(({ id }) => id),
+    ["docente-editar-modulo", "docente-acceso-recursos"],
   );
-  assert.deepEqual(
-    clarificationHelp(query, helpEntries("docente", [], "/portal/docente")),
-    [],
-  );
-  assert.deepEqual(
-    clarificationHelp("consulta desconocida", byRole.docente),
-    [],
-  );
-});
-test("Sin permisos administrativos no hay ayuda administrativa", () =>
-  assert.deepEqual(
-    helpEntries("administrador", [], "/portal/administrador"),
-    [],
-  ));
-test("Permisos de edición y asignación limitados", () => {
-  const entries = helpEntries(
+  const editor = helpEntries(
     "administrador",
-    ["academic.read"],
-    "/portal/administrador",
+    ["academic.read", "academic.edit"],
+    admin,
   );
+  assert.equal(resolveHelp(query, editor, admin).answer?.id, "admin-materias");
+  assert.equal(
+    resolveHelp(query, helpEntries("docente", [], teacher), teacher).answer,
+    null,
+  );
+});
+
+test("Consultar una exportación ambigua ofrece destinos distintos", () => {
+  const pathname = "/portal/administrador/datos";
+  const result = resolveHelp("descargar exel", byRole.administrador, pathname);
+  assert.equal(result.answer, null);
+  assert.ok(result.choices.some(({ id }) => id === "admin-exportar"));
+  assert.ok(result.choices.some(({ id }) => id === "admin-exportar-materias"));
+  assert.equal(
+    new Set(result.choices.map(({ href }) => href)).size,
+    result.choices.length,
+  );
+});
+
+test("La autoridad general es necesaria para ver temas de pagos y planes", () => {
+  const pathname = "/portal/administrador/pagos";
+  const director = helpEntries(
+    "administrador",
+    profiles.administrador.permissions,
+    pathname,
+  );
+  assert.ok(byRole.administrador.some(({ id }) => id === "admin-planes"));
+  assert.ok(director.every(({ href }) => !href.includes("/pagos")));
   assert.deepEqual(
-    entries.map((e) => e.id),
-    ["admin-matriculas", "admin-exportar"],
+    helpEntries("estudiante", [], "/portal/estudiante").map(({ id }) => id),
+    [
+      "estudiante-inscripcion",
+      "estudiante-estado-solicitud",
+      "estudiante-reenviar",
+    ],
   );
+  assert.deepEqual(helpEntries("docente", [], "/portal/docente"), []);
 });
-test("Sin permisos no se sugieren actividades ni compras", () => {
-  for (const role of ["docente", "estudiante"]) {
-    const entries = helpEntries(role, [], `/portal/${role}/cursos/${uuid}`);
-    assert.deepEqual(entries, []);
-  }
-});
-test("Aula sin dashboard.student no ofrece progreso ni cárdex", () => {
-  const entries = helpEntries(
-    "estudiante",
-    ["classroom.study"],
-    "/portal/estudiante",
-  );
-  assert.equal(entries.length, 9);
-  assert.ok(
-    entries.every(
-      (entry) =>
-        !["estudiante-progreso", "estudiante-calificaciones"].includes(
-          entry.id,
-        ),
-    ),
-  );
-});
-test("dashboard.student permite informes sin conceder acceso al Aula", () => {
-  const entries = helpEntries(
-    "estudiante",
-    ["dashboard.student"],
-    "/portal/estudiante",
-  );
-  assert.deepEqual(
-    entries.map((entry) => entry.id),
-    ["estudiante-calificaciones", "estudiante-progreso"],
-  );
-});
-test("Permisos de Aula e indicadores ofrecen todos los temas del estudiante", () => {
-  const entries = helpEntries(
-    "estudiante",
-    ["classroom.study", "dashboard.student"],
-    "/portal/estudiante",
-  );
-  assert.equal(entries.length, 11);
-  assert.ok(entries.some((entry) => entry.id === "estudiante-calificaciones"));
-  assert.ok(entries.some((entry) => entry.id === "estudiante-progreso"));
-});
-for (const role of ["docente", "estudiante"])
-  test(`${role}: UUID del pathname no se considera pertenencia autorizada`, () => {
-    const entries = helpEntries(
-      role,
-      permissions,
-      `/portal/${role}/cursos/${uuid}/tareas`,
-    );
-    const tasks = entries.find((e) => e.id === `${role}-tareas`);
-    assert.equal(tasks.href, `/portal/${role}/cursos`);
-    const evaluations = entries.find((e) => e.id === `${role}-evaluaciones`);
-    assert.equal(evaluations.href, `/portal/${role}/cursos`);
-  });
+
 for (const [role, route, first] of [
   ["administrador", "matriculas", "admin-matriculas"],
-  ["administrador", "inscripciones", "admin-matriculas"],
   ["administrador", "datos", "admin-datos"],
-  ["administrador", "pagos", "admin-pagos"],
-  ["docente", `cursos/${uuid}/materiales`, "docente-materiales"],
-  ["docente", `cursos/${uuid}/evaluaciones`, "docente-evaluaciones"],
-  ["docente", `cursos/${uuid}/tareas/${uuid}`, "docente-entregas"],
-  ["estudiante", `cursos/${uuid}/evaluaciones`, "estudiante-evaluaciones"],
+  ["administrador", "pagos", "admin-planes"],
+  ["docente", "cursos/" + course + "/materiales", "docente-materiales"],
+  ["docente", "cursos/" + course + "/evaluaciones", "docente-evaluaciones"],
+  ["docente", "cursos/" + course + "/tareas/" + course, "docente-entregas"],
+  [
+    "estudiante",
+    "cursos/" + course + "/evaluaciones",
+    "estudiante-evaluaciones",
+  ],
   ["estudiante", "oferta", "estudiante-inscripcion"],
-])
-  test(`Contexto: ${role}/${route}`, () => {
-    assert.equal(
-      suggestedHelp(byRole[role], `/portal/${role}/${route}`)[0]?.id,
-      first,
+]) {
+  test(role + " prioriza ayuda contextual en " + route, () => {
+    const suggested = suggestedHelp(
+      byRole[role],
+      "/portal/" + role + "/" + route,
     );
+    assert.equal(suggested[0]?.id, first);
   });
+}

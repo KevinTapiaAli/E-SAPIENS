@@ -55,7 +55,9 @@ export async function TeachersSection({
         </div>
       )}
       <PeopleSearch q={q} state={state} kind="docente" teacherOnly />
-      <ExcelDownload kind="docentes" q={q} state={state} />
+      <div id="exportar-docentes" className="scroll-mt-24">
+        <ExcelDownload kind="docentes" q={q} state={state} />
+      </div>
       {!result.data ? (
         <PortalUnavailable />
       ) : (

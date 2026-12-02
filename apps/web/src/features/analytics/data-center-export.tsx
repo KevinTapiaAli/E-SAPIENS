@@ -46,7 +46,7 @@ export function DataCenterExportButton({ query }: { query: string }) {
     }
   }
   return (
-    <div>
+    <div id="exportar-csv" className="scroll-mt-24">
       <button
         type="button"
         className="button button-primary"

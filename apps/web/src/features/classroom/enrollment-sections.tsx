@@ -2,6 +2,7 @@
 import type { SessionUser, WorkspaceRole } from "@esapiens/contracts";
 import { readPrivateApi } from "@/features/auth/server";
 import { formatAccountDate } from "@/features/auth/format-date";
+import { portalSectionLabels } from "@/features/portal/navigation";
 import {
   PortalHeading,
   PortalSearch,
@@ -51,7 +52,7 @@ export async function EnrollmentSection({
   return (
     <>
       <PortalHeading
-        title="Solicitudes de inscripción"
+        title={portalSectionLabels.enrollmentRequests}
         description={
           role === "docente"
             ? "Aprueba o rechaza las solicitudes de las materias que tienes asignadas. Administración habilita después los módulos y su vigencia."

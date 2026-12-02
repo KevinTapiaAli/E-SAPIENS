@@ -66,7 +66,10 @@ export function AgendaDrawer({
     <div
       ref={root}
       onPointerEnter={(e) => {
-        if (e.pointerType === "mouse") {
+        if (
+          e.pointerType === "mouse" &&
+          window.matchMedia("(min-width: 1024px)").matches
+        ) {
           keyboard.current = false;
           show();
         }
@@ -95,6 +98,7 @@ export function AgendaDrawer({
         type="button"
         className={styles.trigger}
         aria-label="Abrir calendario"
+        title="Calendario"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}

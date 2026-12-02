@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { portalSession } from "@/features/portal/server";
 import { isWorkspaceRole } from "@/features/portal/navigation";
 import { PortalHeading } from "@/features/portal/portal-ui";
-import { SpaceChoices } from "@/features/portal/space-home";
 import { AdminDashboard } from "@/features/analytics/admin-dashboard";
 import {
   TeacherDashboard,
@@ -42,11 +41,9 @@ export default async function PortalHome({
   return (
     <div className="mx-auto max-w-5xl py-6 sm:py-12">
       <PortalHeading
-        eyebrow="Tu espacio E-Sapiens"
         title={`Hola, ${user.firstName}`}
-        description="¿Qué necesitas hacer hoy? Elige un espacio. Puedes cambiar de uno a otro sin cerrar sesión."
+        description="Abre Gestión académica para trámites y registros o Aula virtual para contenidos y actividades."
       />
-      <SpaceChoices role={role} />
     </div>
   );
 }

@@ -73,10 +73,16 @@
 }
 @media (max-width: 1023px) {
   .trigger {
-    top: auto;
-    bottom: calc(5rem + env(safe-area-inset-bottom));
+    position: static;
+    min-width: 44px;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    background: var(--surface);
+    color: var(--brand);
     writing-mode: horizontal-tb;
-    padding: 0.75rem;
+    padding: 0.5rem;
+    box-shadow: none;
   }
   .trigger span {
     display: none;
