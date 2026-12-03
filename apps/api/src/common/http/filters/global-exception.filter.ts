@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { makeProblem, sendProblem } from '../problem-details';
+import { RateLimitedException } from '../rate-limited.exception';
 import { normalizeRequestId } from '../request-context';
 
 const parserProblems: Readonly<
@@ -49,6 +50,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         : undefined;
 
     if (exception instanceof HttpException) {
+      if (exception instanceof RateLimitedException)
+        response.setHeader('Retry-After', String(exception.retryAfterSeconds));
       sendProblem(
         response,
         makeProblem(exception.getStatus(), requestId, exception.getResponse()),

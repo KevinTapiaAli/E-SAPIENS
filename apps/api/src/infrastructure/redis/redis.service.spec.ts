@@ -47,4 +47,28 @@ describe('Redis cold start', () => {
     client.status = 'ready';
     await expect(service.consume('recovered', 5)).resolves.toBe(1);
   });
+
+  it('returns the count and the seconds left in the same atomic window', async () => {
+    client.status = 'ready';
+    client.eval.mockResolvedValueOnce([4, 37]);
+    await expect(service.consumeWindow('login', 900)).resolves.toEqual({
+      count: 4,
+      retryAfter: 37,
+    });
+    expect(client.eval).toHaveBeenCalledWith(
+      expect.stringContaining("redis.call('TTL',KEYS[1])"),
+      1,
+      'login',
+      900,
+    );
+  });
+
+  it('falls back to the full window when Redis reports no expiry', async () => {
+    client.status = 'ready';
+    client.eval.mockResolvedValueOnce([11, -1]);
+    await expect(service.consumeWindow('login', 900)).resolves.toEqual({
+      count: 11,
+      retryAfter: 900,
+    });
+  });
 });

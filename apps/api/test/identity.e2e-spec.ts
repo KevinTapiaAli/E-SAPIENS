@@ -466,6 +466,9 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
       await post('login').send({ email, password }).expect(401);
     const limited = await post('login').send({ email, password }).expect(429);
     expect(limited.body.code).toBe('AUTH_RATE_LIMITED');
+    const retryAfter = Number(limited.headers['retry-after']);
+    expect(retryAfter).toBeGreaterThanOrEqual(1);
+    expect(retryAfter).toBeLessThanOrEqual(900);
   });
 
   const academicGet = (path: string, cookie = adminCookie) =>

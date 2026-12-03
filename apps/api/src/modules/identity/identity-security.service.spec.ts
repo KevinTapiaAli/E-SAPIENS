@@ -129,11 +129,86 @@ describe('Política de seguridad de identidad', () => {
       path: '/',
     });
   });
+  describe('límite de intentos', () => {
+    const limiter = (
+      account: { count: number; retryAfter: number },
+      address: { count: number; retryAfter: number },
+    ) => {
+      const consumeWindow = jest
+        .fn()
+        .mockResolvedValueOnce(account)
+        .mockResolvedValueOnce(address);
+      const security = new IdentitySecurityService(
+        config('http://localhost:3000'),
+        { consumeWindow } as unknown as RedisService,
+      );
+      return { security, consumeWindow };
+    };
+    const attempt = (
+      security: IdentitySecurityService,
+      purpose: 'login' | 'register' = 'login',
+    ) =>
+      security.limit(
+        { ip: '203.0.113.7' } as Request,
+        purpose,
+        'ana@example.test',
+      );
+
+    it('permite el décimo intento por cuenta y cuenta por cuenta e IP durante 900 s', async () => {
+      const { security, consumeWindow } = limiter(
+        { count: 10, retryAfter: 600 },
+        { count: 100, retryAfter: 600 },
+      );
+      await expect(attempt(security)).resolves.toBeUndefined();
+      expect(consumeWindow).toHaveBeenCalledWith(
+        expect.stringMatching(/^identity:login:account:[a-f0-9]{64}$/),
+        900,
+      );
+      expect(consumeWindow).toHaveBeenCalledWith(
+        expect.stringMatching(/^identity:login:address:[a-f0-9]{64}$/),
+        900,
+      );
+    });
+
+    it('responde 429 con los segundos restantes de la cuenta bloqueada', async () => {
+      const { security } = limiter(
+        { count: 11, retryAfter: 512 },
+        { count: 11, retryAfter: 899 },
+      );
+      await expect(attempt(security)).rejects.toMatchObject({
+        status: 429,
+        retryAfterSeconds: 512,
+        response: { code: 'AUTH_RATE_LIMITED' },
+      });
+    });
+
+    it('usa la espera mayor cuando cuenta e IP superan el límite', async () => {
+      const { security } = limiter(
+        { count: 12, retryAfter: 120 },
+        { count: 101, retryAfter: 870 },
+      );
+      await expect(attempt(security)).rejects.toMatchObject({
+        retryAfterSeconds: 870,
+      });
+    });
+
+    it('aplica límites más estrictos al registro', async () => {
+      const { security } = limiter(
+        { count: 4, retryAfter: 300 },
+        { count: 1, retryAfter: 900 },
+      );
+      await expect(attempt(security, 'register')).rejects.toMatchObject({
+        status: 429,
+        retryAfterSeconds: 300,
+      });
+    });
+  });
+
   it('no permite login cuando Redis no puede aplicar los límites', async () => {
     const security = new IdentitySecurityService(
       config('http://localhost:3000'),
       {
-        consume: () => Promise.reject(new Error('offline')),
+        consumeWindow: () => Promise.reject(new Error('offline')),
       } as unknown as RedisService,
     );
     await expect(
