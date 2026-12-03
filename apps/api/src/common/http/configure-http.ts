@@ -6,6 +6,7 @@ import {
 import type { ProblemFieldError } from '@esapiens/contracts';
 import type { ValidationError } from 'class-validator';
 import helmet from 'helmet';
+import { json } from 'express';
 import { correlateRequest } from './request-context';
 
 function fieldErrors(
@@ -28,6 +29,10 @@ function fieldErrors(
 export function configureHttp(app: INestApplication): void {
   app.use(correlateRequest);
   app.use(helmet());
+  // Only receipt routes accept larger JSON; keep default limits elsewhere.
+  app.use('/api/v1/payments/orders', json({ limit: '1500kb' }));
+  // Register the default parser explicitly: Nest detects the scoped parser by name.
+  app.use(json());
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({

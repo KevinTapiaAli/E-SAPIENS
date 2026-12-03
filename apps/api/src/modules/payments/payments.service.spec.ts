@@ -127,6 +127,19 @@ describe('PaymentsService', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
+  it('rejects a file whose signature does not match its declared format', async () => {
+    await expect(
+      service.submitReceipt(studentUser, 'order', {
+        reference: 'test',
+        method: 'transferencia',
+        receiptFilename: 'fake.pdf',
+        receiptMimeType: 'application/pdf',
+        receiptBase64: Buffer.from('<html>not a PDF</html>').toString('base64'),
+      }),
+    ).rejects.toThrow('El archivo no coincide');
+    expect(mockDb.transaction).not.toHaveBeenCalled();
+  });
+
   it('debe rechazar referencias bancarias duplicadas con ConflictException (409)', async () => {
     mockClient.query.mockRejectedValueOnce({ code: '23505' });
 
@@ -136,7 +149,7 @@ describe('PaymentsService', () => {
         method: 'transferencia',
         receiptFilename: 'voucher.pdf',
         receiptMimeType: 'application/pdf',
-        receiptBase64: Buffer.from('contenido').toString('base64'),
+        receiptBase64: Buffer.from('%PDF-1.4 test').toString('base64'),
       }),
     ).rejects.toThrow(ConflictException);
   });

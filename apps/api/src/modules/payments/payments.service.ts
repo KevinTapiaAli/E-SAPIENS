@@ -126,9 +126,21 @@ export class PaymentsService {
     this.ensurePaymentsEnabled();
 
     const buffer = Buffer.from(dto.receiptBase64, 'base64');
-    if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
+    if (buffer.length === 0 || buffer.length > 1024 * 1024) {
       throw new BadRequestException(
-        'El comprobante es inválido o excede el límite permitido (5 MB).',
+        'El comprobante es inválido o excede el límite permitido (1 MB).',
+      );
+    }
+
+    const signatures = {
+      'application/pdf': Buffer.from('%PDF-'),
+      'image/png': Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      'image/jpeg': Buffer.from([255, 216, 255]),
+    };
+    const signature = signatures[dto.receiptMimeType];
+    if (!signature || !buffer.subarray(0, signature.length).equals(signature)) {
+      throw new BadRequestException(
+        'El archivo no coincide con el formato declarado.',
       );
     }
 

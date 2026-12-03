@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBase64,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -59,6 +60,8 @@ export class SubmitTransferReceiptDto {
   })
   @IsString()
   @IsNotEmpty()
+  @IsBase64()
+  @MaxLength(1398104)
   receiptBase64!: string;
 }
 

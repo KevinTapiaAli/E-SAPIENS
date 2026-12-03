@@ -1,3 +1,5 @@
+> Estado actualizado: las ordenes de este informe quedaron integradas en main mediante [PR #26](https://github.com/KevinTapiaAli/E-SAPIENS/pull/26). Las referencias a PR abiertas describen el momento historico de cada fase. Consulta [estado vigente](../ESTADO_ACTUAL_PROYECTO.md).
+
 # Entrega final de E-SAPIENS
 
 ## Producto y versión de referencia

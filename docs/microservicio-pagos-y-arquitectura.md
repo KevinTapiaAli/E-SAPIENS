@@ -21,6 +21,8 @@ La identidad se valida con la cookie HttpOnly de sesion JWT y su registro vigent
 
 Las operaciones reutilizan `lms.ordenes`, `lms.orden_detalles`, `lms.pagos` y sus restricciones. Se ejecutan con un cliente transaccional, bloqueo de filas e idempotencia. La migracion `0011_payments_transfers.sql` incorpora los campos de comprobantes sin reemplazar los datos existentes.
 
+Los comprobantes admiten PDF, PNG o JPEG de hasta **1 MB**, con validacion de Base64 y firma de formato. Solo las rutas de ordenes permiten JSON ampliado (1500 KB); el resto mantiene su limite habitual.
+
 ## Verificacion
 
 Aplicar `pnpm db:migrate`, configurar las claves internas y `SESSION_JWT_SECRET`, y ejecutar `pnpm --filter esapiens-api test --runInBand`. Swagger agrega este servicio en `/api/docs-json` y `/api/docs`. Las pruebas de despliegue deben comprobar sesion, permisos, rutas y bloqueo de pagos sin instrucciones.
