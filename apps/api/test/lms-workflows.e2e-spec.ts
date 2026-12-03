@@ -10,6 +10,7 @@ import type { SessionUser } from '@esapiens/contracts';
 import { DatabaseService } from '../src/infrastructure/database/database.service';
 import { IdentityService } from '../src/modules/identity/identity.service';
 import { TeachingService } from '../src/modules/academic/teaching.service';
+import { PaymentsService } from '../src/modules/payments/payments.service';
 import { CommerceService } from '../src/modules/academic/commerce.service';
 import { EvaluationService } from '../src/modules/academic/evaluation.service';
 import { CourseManagementService } from '../src/modules/academic/course-management.service';
@@ -22,6 +23,7 @@ import { testSessionJwt } from './session-fixture';
 describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () => {
   let client: Client;
   let commerce: CommerceService;
+  let payments: PaymentsService;
   let evaluation: EvaluationService;
   let teaching: TeachingService;
   let management: CourseManagementService;
@@ -105,6 +107,11 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
         PAYMENT_INSTRUCTIONS: 'Solo prueba aislada; no realizar pagos.',
       }),
     );
+    payments = new PaymentsService(
+      db,
+      identity,
+      new ConfigService({ PAYMENT_INSTRUCTIONS: 'Isolated test only' }),
+    );
     evaluation = new EvaluationService(db, identity, teaching);
     for (const [index, user] of [
       admin,
@@ -154,6 +161,130 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
     if (client) {
       await client.query('ROLLBACK').catch(() => undefined);
       await client.end();
+    }
+  });
+
+  it('payments: receipt, rejection/retry, confirmation, access and authorization against PostgreSQL', async () => {
+    await client.query('SAVEPOINT payment_flow');
+    try {
+      const plan = await commerce.createPlan(admin, {
+        courseId: course,
+        name: 'Isolated receipt test',
+        price: '100.00',
+        currency: 'BOB',
+        days: 30,
+      });
+      const orderId = randomUUID();
+      await payments.createOrder(student, {
+        planId: plan.id,
+        operationId: orderId,
+      });
+      await payments.createOrder(student, {
+        planId: plan.id,
+        operationId: orderId,
+      });
+      const bytes = Buffer.concat([
+        Buffer.from('%PDF-1.4\n'),
+        Buffer.alloc(120000, 32),
+      ]);
+      const receipt = {
+        reference: marker + '-receipt',
+        method: 'transferencia' as const,
+        receiptFilename: 'test.pdf',
+        receiptMimeType: 'application/pdf' as const,
+        receiptBase64: bytes.toString('base64'),
+      };
+      await expect(
+        payments.submitReceipt(outsider, orderId, receipt),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      const first = await payments.submitReceipt(student, orderId, receipt);
+      expect(
+        (await payments.submitReceipt(student, orderId, receipt)).paymentId,
+      ).toBe(first.paymentId);
+      expect(
+        (await payments.downloadReceipt(student, first.paymentId)).data,
+      ).toEqual(bytes);
+      expect(
+        (await payments.downloadReceipt(admin, first.paymentId)).data,
+      ).toEqual(bytes);
+      const director = { ...admin, roles: ['administrador'] } as SessionUser;
+      for (const user of [outsider, teacher, director]) {
+        await expect(
+          payments.downloadReceipt(user, first.paymentId),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(
+          payments.reviewTransfer(user, first.paymentId, {
+            decision: 'confirmar',
+          }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      }
+      await expect(
+        payments.reviewTransfer({ ...admin, id: student.id }, first.paymentId, {
+          decision: 'confirmar',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      const otherOrder = randomUUID();
+      await payments.createOrder(outsider, {
+        planId: plan.id,
+        operationId: otherOrder,
+      });
+      await expect(
+        payments.submitReceipt(outsider, otherOrder, receipt),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(
+        (
+          await client.query(
+            'SELECT count(*)::int AS n FROM lms.pagos WHERE orden_id=$1',
+            [otherOrder],
+          )
+        ).rows[0].n,
+      ).toBe(0);
+      await payments.reviewTransfer(admin, first.paymentId, {
+        decision: 'rechazar',
+        reason: 'Test rejection',
+      });
+      const retry = await payments.submitReceipt(student, orderId, {
+        ...receipt,
+        reference: marker + '-retry',
+      });
+      expect(
+        (
+          await client.query(
+            'SELECT lms.puede_acceder_modulo($1,$2) AS allowed',
+            [student.id, moduleId],
+          )
+        ).rows[0].allowed,
+      ).toBe(false);
+      await payments.reviewTransfer(admin, retry.paymentId, {
+        decision: 'confirmar',
+      });
+      await payments.reviewTransfer(admin, retry.paymentId, {
+        decision: 'confirmar',
+      });
+      expect(
+        (
+          await client.query(
+            'SELECT lms.puede_acceder_modulo($1,$2) AS allowed',
+            [student.id, moduleId],
+          )
+        ).rows[0].allowed,
+      ).toBe(true);
+      expect(await payments.listByUser(student)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ orderId, paymentStatus: 'confirmado' }),
+        ]),
+      );
+      expect(await payments.listPendingReviews(admin)).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: retry.paymentId }),
+        ]),
+      );
+      await expect(
+        payments.submitReceipt(student, orderId, receipt),
+      ).rejects.toBeInstanceOf(ConflictException);
+    } finally {
+      await client.query('ROLLBACK TO SAVEPOINT payment_flow');
+      await client.query('RELEASE SAVEPOINT payment_flow');
     }
   });
 
