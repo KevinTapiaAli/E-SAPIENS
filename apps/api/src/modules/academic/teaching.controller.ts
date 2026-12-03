@@ -10,14 +10,16 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { IdentityService } from '../identity/identity.service';
 import { IdentitySecurityService } from '../identity/identity-security.service';
 import { TeachingService } from './teaching.service';
+import { GrantResourceAccessDto, ResourceAccessQuery } from './resource-access';
 import {
   MaterialDto,
   GradeSubmissionDto,
+  SubmissionQuery,
   SubmitTaskDto,
   TaskDto,
   TaskFeedbackDto,
@@ -45,6 +47,38 @@ export class TeachingController {
     @Query() q: TeachingQuery,
   ) {
     return this.teaching.course(await this.user(req), courseId, q.role);
+  }
+  @Get('resource-access')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Docente asignado: consultar recursos y el acceso de una matrícula',
+  })
+  async resourceAccess(
+    @Req() req: Request,
+    @Param('courseId', ParseUUIDPipe) courseId: string,
+    @Query() query: ResourceAccessQuery,
+  ) {
+    return this.teaching.resourceAccess(await this.user(req), courseId, query);
+  }
+
+  @Post('resource-access')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Compartir un recurso con una matrícula que tiene acceso vigente al módulo',
+  })
+  async grantResourceAccess(
+    @Req() req: Request,
+    @Param('courseId', ParseUUIDPipe) courseId: string,
+    @Body() body: GrantResourceAccessDto,
+  ) {
+    return this.teaching.grantResourceAccess(
+      await this.user(req, true),
+      courseId,
+      body,
+    );
   }
   @Get('materials')
   @Header('Cache-Control', 'no-store')
@@ -142,7 +176,7 @@ export class TeachingController {
     @Req() req: Request,
     @Param('courseId', ParseUUIDPipe) courseId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() q: TeachingQuery,
+    @Query() q: SubmissionQuery,
   ) {
     return this.teaching.submissions(await this.user(req), courseId, id, q);
   }

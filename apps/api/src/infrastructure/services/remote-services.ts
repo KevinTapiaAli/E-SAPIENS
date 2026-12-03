@@ -82,6 +82,7 @@ export class RemoteDataCenterService {
       'courseId',
       'state',
       'courseState',
+      'assignment',
       'requestState',
       'stage',
       'indicator',

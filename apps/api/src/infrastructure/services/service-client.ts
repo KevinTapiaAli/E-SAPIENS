@@ -4,12 +4,18 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { readUpstreamProblem } from '../../common/http/problem-details';
+import {
+  currentRequestId,
+  normalizeRequestId,
+} from '../../common/http/request-context';
 
 export const servicePorts = {
   content: 4001,
   analytics: 4002,
   identity: 4003,
   academic: 4004,
+  payments: 4005,
 } as const;
 export type ServiceName = keyof typeof servicePorts;
 
@@ -31,25 +37,18 @@ export class ServiceClient {
       headers,
     );
     if (response.status === 204) return undefined as T;
+    if (!response.ok) {
+      const id =
+        currentRequestId() ??
+        normalizeRequestId(response.headers.get('x-request-id'));
+      throw new HttpException(
+        await readUpstreamProblem(response, id),
+        response.status,
+      );
+    }
     try {
-      const result = (await response.json()) as {
-        error?: { code?: string; message?: string };
-      };
-      if (!response.ok) {
-        if ([400, 401, 403, 404, 409, 422, 429].includes(response.status)) {
-          throw new HttpException(
-            {
-              code: result.error?.code ?? 'SERVICE_REQUEST_REJECTED',
-              message: result.error?.message ?? 'Solicitud rechazada.',
-            },
-            response.status,
-          );
-        }
-        throw new Error('Service unavailable');
-      }
-      return result as T;
-    } catch (error) {
-      if (error instanceof HttpException) throw error;
+      return (await response.json()) as T;
+    } catch {
       throw this.unavailable(service);
     }
   }
@@ -89,8 +88,14 @@ export class ServiceClient {
         url.hash
       )
         throw new Error('Invalid service URL');
+      const composeDestination =
+        this.config.get<string>('APP_ENV') === 'compose-demo' &&
+        this.config.get<string>('NODE_ENV') === 'development' &&
+        url.hostname === service &&
+        url.port === String(servicePorts[service]);
       if (
         url.protocol === 'http:' &&
+        !composeDestination &&
         !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
       ) {
         throw new Error('Remote services require HTTPS');
@@ -105,6 +110,8 @@ export class ServiceClient {
         method,
         headers: {
           ...headers,
+          'x-request-id':
+            currentRequestId() ?? normalizeRequestId(headers['x-request-id']),
           'content-type': 'application/json',
           'x-internal-service-token': token,
         },

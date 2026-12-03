@@ -6,6 +6,7 @@ Este README concentra la instalación, arquitectura, operación, demostración y
 
 ## Contenido
 
+- [Entrega final de Tecnologías Web II](docs/ENTREGA_FINAL.md)
 - [Entrega local de las cuatro fases](#entrega-local-de-las-cuatro-fases)
 - [Dos espacios de trabajo](#dos-espacios-de-trabajo)
 - [Evolución LMS: pagos, evaluaciones e identidad](#evolución-lms-pagos-evaluaciones-e-identidad)
@@ -123,7 +124,7 @@ Las líneas son referencias de esta revisión y pueden moverse con futuras edici
 | Pregunta                             | Respuesta                                                                                                                                                                                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ¿Swagger es otro microservicio?      | No. Es la interfaz de documentación OpenAPI de cada API. Describe rutas, cuerpos, respuestas y mecanismos de autenticación.                                                                                                                                         |
-| ¿Usan JWT?                           | No. Usamos sesiones opacas y revocables, con cookie `HttpOnly`; las contraseñas se protegen mediante Argon2id.                                                                                                                                                      |
+| ¿Usan JWT?                           | Sí. El login emite un JWT de ocho horas en una cookie `HttpOnly`. La sesión es revocable y los permisos siguen vigentes en PostgreSQL.                                                                                                                              |
 | ¿Ocultar un botón impide el acceso?  | No. La API comprueba la sesión y permisos en cada operación, aunque se invoque desde Swagger.                                                                                                                                                                       |
 | ¿Cada servicio tiene su base?        | No en esta etapa. Los procesos son independientes, pero comparten PostgreSQL y sus migraciones.                                                                                                                                                                     |
 | ¿Estar matriculado da acceso a todo? | No. También se comprueban autorizaciones de módulos, vigencia, estado y progresión cuando corresponda.                                                                                                                                                              |
@@ -162,20 +163,20 @@ Los tres portales comparten navegación con búsqueda, accesos móviles, ayuda c
 
 Las versiones exactas de dependencias están fijadas en `pnpm-lock.yaml`; no es necesario instalar NestJS ni Next.js globalmente.
 
-| Tecnología                                 | Uso y motivo                                                                                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js 24                                 | Entorno común de ejecución; `.node-version` fija la referencia 24.21.0 para desarrollo y CI.                                                      |
-| TypeScript                                 | Contratos explícitos y comprobación estática entre capas.                                                                                         |
-| Next.js 16 + React 19                      | Renderizado en servidor del catálogo y composición de interfaces privadas; componentes cliente únicamente para interacciones.                     |
-| Tailwind CSS 4 + CSS Modules               | Estilos compartidos, temas y componentes aislados sin una biblioteca adicional de interfaz. Las fuentes del sistema evitan descargas al compilar. |
-| NestJS 12                                  | API modular con inyección de dependencias, DTO, validación y autorización centralizada.                                                           |
-| PostgreSQL 18 + `pg`                       | Integridad relacional, transacciones, funciones de acceso y consultas SQL parametrizadas. Se conserva el modelo SQL sin añadir un ORM.            |
-| Redis 7.4                                  | Límites compartidos de autenticación y medición entre instancias. El acceso se bloquea si no puede aplicarse su protección.                       |
-| pnpm 10.34.5 + Turborepo                   | Dependencias de workspace, lockfile único y coordinación de tareas de web/API.                                                                    |
-| Docker Compose                             | PostgreSQL y Redis reproducibles para desarrollo, con volumen persistente y comprobaciones de disponibilidad.                                     |
-| OpenAPI / Swagger                          | Documentación interactiva generada desde la API.                                                                                                  |
-| Argon2id, Helmet y Pino                    | Hash de contraseñas, cabeceras de protección y registros estructurados con ocultación de secretos.                                                |
-| Jest, Supertest, ESLint, Oxlint y Prettier | Infraestructura de calidad y estilo del repositorio. GitHub Actions ejecuta el flujo de integración.                                              |
+| Tecnología                                 | Uso y motivo                                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node.js 24                                 | Entorno común de ejecución; `.node-version` fija la referencia 24.21.0 para desarrollo y CI.                                                           |
+| TypeScript                                 | Contratos explícitos y comprobación estática entre capas.                                                                                              |
+| Next.js 16 + React 19                      | Renderizado en servidor del catálogo y composición de interfaces privadas; componentes cliente únicamente para interacciones.                          |
+| Tailwind CSS 4 + CSS Modules               | Estilos compartidos, temas y componentes aislados sin una biblioteca adicional de interfaz. Las fuentes del sistema evitan descargas al compilar.      |
+| NestJS 12                                  | API modular con inyección de dependencias, DTO, validación y autorización centralizada.                                                                |
+| PostgreSQL 18 + `pg` + TypeORM             | Integridad y migraciones SQL, transacciones con `pg` y lecturas ORM de catálogo. [Alcance del ORM](docs/ENTREGA_FINAL.md#api-persistencia-y-operación) |
+| Redis 7.4                                  | Límites compartidos de autenticación y medición entre instancias. El acceso se bloquea si no puede aplicarse su protección.                            |
+| pnpm 10.34.5 + Turborepo                   | Dependencias de workspace, lockfile único y coordinación de tareas de web/API.                                                                         |
+| Docker Compose                             | PostgreSQL y Redis reproducibles para desarrollo, con volumen persistente y comprobaciones de disponibilidad.                                          |
+| OpenAPI / Swagger                          | Documentación interactiva generada desde la API.                                                                                                       |
+| Argon2id, Helmet y Pino                    | Hash de contraseñas, cabeceras de protección y registros estructurados con ocultación de secretos.                                                     |
+| Jest, Supertest, ESLint, Oxlint y Prettier | Infraestructura de calidad y estilo del repositorio. GitHub Actions ejecuta el flujo de integración.                                                   |
 
 Se utiliza una **arquitectura de servicios HTTP con gateway y base compartida**. Identidad, gestión académica, contenido público y analítica se ejecutan en cuatro procesos NestJS independientes. Next.js conserva las rutas existentes. El gateway delega identidad y académico, preservando cookies, cuerpos, estados HTTP y origen; cada servicio aplica sus validaciones. Todavía se comparten esquema SQL, proveedores de autorización y compilación. No es una arquitectura con propiedad exclusiva de datos por servicio.
 
@@ -447,7 +448,7 @@ E-SAPIENS incluye documentación interactiva de su API REST, generada por NestJS
 
 ### Consultar operaciones con sesión
 
-La API principal usa una **sesión real por cookie `HttpOnly`**, válida durante ocho horas y revocable al cerrar sesión. No usa Bearer; **Authorize no es un formulario de login** y no debe recibir una contraseña ni una cookie copiada manualmente. Los candados describen los requisitos; la respuesta de `identity/me` confirma si existe una sesión válida.
+La API principal usa un **JWT de sesión revocable en cookie `HttpOnly`**, con ocho horas de vigencia. Ejecutar el login para autorizar Swagger. Los candados describen los requisitos y la respuesta de `identity/me` confirma la sesión. [Contrato JWT y política de origen](docs/ENTREGA_FINAL.md#seguridad-pruebas-y-ci)
 
 Para la demostración local:
 
@@ -501,16 +502,17 @@ Usar ventanas privadas o cerrar la sesión antes de cambiar de usuario. No se el
 
 ## Configuración
 
-| Variable         | Valor local de referencia             | Uso                                                                     |
-| ---------------- | ------------------------------------- | ----------------------------------------------------------------------- |
-| `APP_ENV`        | `local`                               | Restringe las herramientas de preparación y demo.                       |
-| `NODE_ENV`       | `development`                         | Modo de ejecución local.                                                |
-| `APP_URL`        | `http://localhost:3000`               | Origen permitido y configuración de cookies.                            |
-| `API_URL`        | `http://localhost:4000`               | Dirección de NestJS utilizada por Next.js en el servidor.               |
-| `API_PORT`       | `4000`                                | Puerto exclusivo de la API principal. Si se omite, usa `PORT` o `4000`. |
-| `SWAGGER_ORIGIN` | `http://localhost:4000`               | Autoriza el cliente Swagger local; opcional e ignorado en producción.   |
-| `DATABASE_URL`   | Plantilla `.env.example`, puerto 5433 | Conexión privada con PostgreSQL.                                        |
-| `REDIS_URL`      | `redis://localhost:6379`              | Servicio de límites de acceso.                                          |
+| Variable             | Valor local de referencia             | Uso                                                                      |
+| -------------------- | ------------------------------------- | ------------------------------------------------------------------------ |
+| `APP_ENV`            | `local`                               | Restringe las herramientas de preparación y demo.                        |
+| `NODE_ENV`           | `development`                         | Modo de ejecución local.                                                 |
+| `APP_URL`            | `http://localhost:3000`               | Origen permitido y configuración de cookies.                             |
+| `API_URL`            | `http://localhost:4000`               | Dirección de NestJS utilizada por Next.js en el servidor.                |
+| `API_PORT`           | `4000`                                | Puerto exclusivo de la API principal. Si se omite, usa `PORT` o `4000`.  |
+| `SWAGGER_ORIGIN`     | `http://localhost:4000`               | Autoriza el cliente Swagger local; opcional e ignorado en producción.    |
+| `SESSION_JWT_SECRET` | Generada por `pnpm.cmd dev`           | Clave de firma compartida por identidad y académico en el mismo entorno. |
+| `DATABASE_URL`       | Plantilla `.env.example`, puerto 5433 | Conexión privada con PostgreSQL.                                         |
+| `REDIS_URL`          | `redis://localhost:6379`              | Servicio de límites de acceso.                                           |
 
 Las plantillas incluyen las credenciales **exclusivamente locales** de Docker. Los archivos `.env`, cookies, contraseñas y copias de la base no se versionan. `apps/web/.env.local`, si contiene `API_URL`, debe coincidir con el backend local. Mantener los puertos predeterminados durante la revisión; cambiar puertos exige alinear URLs, procesos y Compose. Abrir la web con el origen configurado, sin alternar `localhost` y `127.0.0.1`.
 
@@ -570,9 +572,10 @@ Esta guía describe **un despliegue nuevo**, no ejecutado por esta revisión. Ut
    ACADEMIC_SERVICE_PORT=4004
    SERVICE_BIND_HOST=127.0.0.1
    INTERNAL_SERVICE_TOKEN=<SECRETO_ALEATORIO_DE_AL_MENOS_32_CARACTERES>
+   SESSION_JWT_SECRET=<32_BYTES_ALEATORIOS_EN_HEXADECIMAL>
    ```
 
-   Generar la clave interna con un gestor de secretos o `openssl rand -hex 32` y guardarla de forma privada. Omitir `SWAGGER_ORIGIN` y `PORT`: en producción Swagger utilizará el mismo origen de `APP_URL`, y `API_PORT` evita cambiar el puerto de Next.js.
+   Generar claves distintas para la comunicación interna y para JWT con un gestor de secretos o `openssl rand -hex 32` para cada una. En producción Swagger usa el origen de `APP_URL`. `API_PORT` configura solo el puerto de NestJS.
 
 4. **Preparar la base.** Crear el usuario SQL `esapiens` con contraseña y una base vacía `esapiens` de su propiedad. Desde la raíz del proyecto, importar el esquema inicial **una sola vez** con `psql -h 127.0.0.1 -U esapiens -d esapiens -v ON_ERROR_STOP=1 -f database/migrations/0001_initial_schema.sql`; la herramienta solicita la contraseña. Luego ejecutar `pnpm db:migrate`. En una base existente, hacer una copia de seguridad y aplicar únicamente las migraciones pendientes. `db:init`, `setup:demo` y las semillas están restringidos a entornos locales/de prueba: no desactivar esa protección para publicar.
 
@@ -727,7 +730,7 @@ Un `push` actualiza el código y la documentación en GitHub. Para recibirlo en 
 - La API usa consultas parametrizadas, transacciones y validación de DTO. Los cambios sensibles conservan responsable y motivo cuando corresponde.
 - La autorización combina rol, permiso, estado de la cuenta y relación con el recurso: asignación docente, matrícula, vigencia y módulos autorizados. Ocultar enlaces no concede ni revoca acceso.
 - Las contraseñas nuevas usan Argon2id; los hashes bcrypt existentes se actualizan al iniciar sesión correctamente. No se guardan contraseñas en texto plano.
-- Las sesiones son opacas, revocables, de ocho horas. La base almacena el hash del token; las cookies son `HttpOnly`, `SameSite=Lax` y `Secure` con HTTPS.
+- Las sesiones JWT tienen ocho horas de vigencia y se pueden revocar. PostgreSQL guarda el digest y cada solicitud vuelve a comprobar cuenta, roles y permisos. Las cookies son `HttpOnly`, `SameSite=Lax` y `Secure` con HTTPS.
 - Se comprueban el origen de las operaciones, el tamaño y formato del cuerpo, y los límites de autenticación en Redis. Si Redis falla, no se omite esa protección.
 - Los registros ocultan cookies y credenciales. La referencia `X-Request-Id` ayuda a investigar incidentes de acceso sin compartir una contraseña.
 - No publicar vulnerabilidades, claves, contraseñas ni datos personales en issues públicas. Comunicar incidentes privadamente al responsable del repositorio.
@@ -781,17 +784,17 @@ La orden pertenece a un usuario; sus detalles guardan precio y duración, y sus 
 
 El esquema incluye `validar_pago_confirmado()` y `activar_compra()`: comprueban importe, moneda, vigencia y responsable; la confirmación registra la inscripción y los accesos dentro de la misma transacción. El módulo `commerce` conecta estas reglas con las pantallas de planes, órdenes, referencias y revisión administrativa. **Registrar una referencia no confirma el ingreso bancario**: el administrador debe cotejarlo fuera del sistema. No existe todavía una pasarela automática, verificación bancaria por API ni webhooks. Las autorizaciones académicas de cortesía siguen siendo un flujo separado y no simulan pagos.
 
-| Qué mostrar en el código              | Referencia                                                                                                                                                       |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Usuarios y roles                      | [0001_initial_schema.sql](database/migrations/0001_initial_schema.sql#L46), líneas 46 y 62.                                                                      |
-| Docente-materia                       | Mismo archivo, línea 158: `curso_docentes`.                                                                                                                      |
-| Materias, módulos y lecciones         | Mismo archivo, líneas 192 y 202: `modulos` y `lecciones`, con FK a la materia.                                                                                   |
-| Estudiante-materia y acceso           | Mismo archivo, líneas 456 y 466: `inscripciones` y `accesos_modulo`.                                                                                             |
-| Entregas y calificación               | Mismo archivo, línea 599: `entregas_tarea`; ampliaciones docentes en `0006_teaching_workspace.sql`.                                                              |
-| Órdenes y pagos                       | Mismo archivo, líneas 370 y 420: `ordenes` y `pagos`.                                                                                                            |
-| Reglas SQL de pago/compra             | Mismo archivo, líneas 993 y 1008: validación y activación.                                                                                                       |
-| Solicitudes y autorizaciones actuales | [0004_enrollment_classroom.sql](database/migrations/0004_enrollment_classroom.sql#L12), líneas 12 y 27.                                                          |
-| Conexión y transacciones desde NestJS | [database.service.ts](apps/api/src/infrastructure/database/database.service.ts#L6), línea 6. Pool `pg`, consultas parametrizadas y transacciones; no se usa ORM. |
+| Qué mostrar en el código              | Referencia                                                                                                                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Usuarios y roles                      | [0001_initial_schema.sql](database/migrations/0001_initial_schema.sql#L46), líneas 46 y 62.                                                                                                                                     |
+| Docente-materia                       | Mismo archivo, línea 158: `curso_docentes`.                                                                                                                                                                                     |
+| Materias, módulos y lecciones         | Mismo archivo, líneas 192 y 202: `modulos` y `lecciones`, con FK a la materia.                                                                                                                                                  |
+| Estudiante-materia y acceso           | Mismo archivo, líneas 456 y 466: `inscripciones` y `accesos_modulo`.                                                                                                                                                            |
+| Entregas y calificación               | Mismo archivo, línea 599: `entregas_tarea`; ampliaciones docentes en `0006_teaching_workspace.sql`.                                                                                                                             |
+| Órdenes y pagos                       | Mismo archivo, líneas 370 y 420: `ordenes` y `pagos`.                                                                                                                                                                           |
+| Reglas SQL de pago/compra             | Mismo archivo, líneas 993 y 1008: validación y activación.                                                                                                                                                                      |
+| Solicitudes y autorizaciones actuales | [0004_enrollment_classroom.sql](database/migrations/0004_enrollment_classroom.sql#L12), líneas 12 y 27.                                                                                                                         |
+| Conexión y transacciones desde NestJS | El pool `pg` gestiona las transacciones. TypeORM lee el catálogo público. [Conexiones](apps/api/src/infrastructure/database/database.service.ts#L6) · [Entidades de catálogo](apps/api/src/modules/catalog/catalog.entities.ts) |
 
 **Cómo mostrarlo sin modificar datos:** abrir estos archivos SQL y el diagrama del README. Si utilizas pgAdmin en tu propia demostración, conectar con tu PostgreSQL local, expandir el esquema `lms` y mostrar las claves de `inscripciones`, `curso_docentes` y `accesos_modulo`. No es necesario ejecutar pagos, editar tablas o mostrar credenciales. El esquema inicial y todas las migraciones posteriores, no solo el primer archivo, determinan el modelo vigente.
 
@@ -989,7 +992,7 @@ El contenido publicado se conserva sin edición en esta primera versión para pr
 
 Estas funciones pertenecen a la API principal: **no se agregaron microservicios por cada pantalla**. Contenido y analítica conservan sus procesos independientes, token interno y base compartida.
 
-En Swagger aparecen **Marketplace y pagos manuales**, **Evaluaciones** y **Biblioteca personal**. Primero iniciar sesión con `POST /api/v1/identity/login` y comprobar `GET /api/v1/identity/me`; el navegador conserva la cookie HttpOnly. Los cuerpos DTO incluyen campos obligatorios y ejemplos. Un UUID de ejemplo debe reemplazarse por un recurso real de la instalación. No pegar la cookie en **Authorize** ni usar un JWT: la autenticación sigue siendo por sesión y cada operación vuelve a comprobar permisos y propiedad.
+En Swagger aparecen **Marketplace y pagos manuales**, **Evaluaciones** y **Biblioteca personal**. Primero iniciar sesión con `POST /api/v1/identity/login` y comprobar `GET /api/v1/identity/me`. El navegador conserva el JWT en la cookie HttpOnly. Los cuerpos DTO incluyen campos obligatorios y ejemplos. Seleccionar el UUID de un recurso de la instalación. Cada operación vuelve a comprobar permisos y propiedad.
 
 ### Capacidad y condiciones de producción
 

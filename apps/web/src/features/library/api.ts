@@ -6,13 +6,32 @@ import type {
 } from "@esapiens/contracts";
 import { isPublicPage, isRecord, readPublicApi } from "@/shared/api/public-api";
 
+export function isLibraryType(
+  value: unknown,
+): value is PublicLibraryItem["type"] {
+  return (
+    typeof value === "string" &&
+    ["libro", "articulo", "guia", "video"].includes(value)
+  );
+}
+
+export function isLibraryCourseTitles(
+  value: unknown,
+): value is string[] | undefined {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.every((title) => typeof title === "string"))
+  );
+}
+
 function isLibraryItem(value: unknown): value is PublicLibraryItem {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.title === "string" &&
     typeof value.description === "string" &&
-    ["libro", "articulo", "guia", "video"].includes(String(value.type)) &&
+    isLibraryType(value.type) &&
+    isLibraryCourseTitles(value.courseTitles) &&
     (value.publisher === null || typeof value.publisher === "string") &&
     (value.isbn === null || typeof value.isbn === "string") &&
     (value.year === null || typeof value.year === "number") &&

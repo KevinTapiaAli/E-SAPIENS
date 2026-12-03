@@ -61,7 +61,7 @@ export class IdentityController {
   @ApiResponse({ status: 401, description: 'Credenciales incorrectas' })
   @ApiOkResponse({
     description:
-      'Sesión creada. Set-Cookie establece la cookie HttpOnly; el navegador la enviará automáticamente.',
+      'Sesión creada. Set-Cookie transporta el JWT en una cookie HttpOnly. El navegador la enviará automáticamente.',
     schema: sessionUserSchema,
   })
   @ApiResponse({

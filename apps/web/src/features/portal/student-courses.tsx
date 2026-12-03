@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { readPrivateApi } from "@/features/auth/server";
 import { isAcademicCourses } from "./server";
+import { portalSectionLabels } from "./navigation";
 import {
   CourseCards,
   PortalHeading,
@@ -32,7 +33,7 @@ export async function StudentCourses({
     <>
       <PortalHeading
         eyebrow="Aula virtual"
-        title="Mis aulas"
+        title={portalSectionLabels.myCourses}
         description="Tus materias, agrupadas por categoría y ordenadas por nombre. Entra al aula, encuentra materiales o consulta tus tareas."
       />
       <PortalSearch q={q} placeholder="Buscar una materia o categoría" />
@@ -52,7 +53,7 @@ export async function StudentCourses({
             className="button button-primary mt-5"
             href="/portal/estudiante/oferta"
           >
-            Explorar materias
+            {portalSectionLabels.offerings}
           </Link>
         </section>
       ) : (

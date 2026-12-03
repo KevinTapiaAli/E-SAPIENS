@@ -117,34 +117,9 @@
   justify-content: center;
   flex-direction: column;
   align-self: stretch;
-  padding: 1.5rem;
+  padding: 0.75rem;
   border-radius: 1rem;
-  background: var(--brand-soft);
   text-align: center;
-}
-
-.symbol {
-  display: grid;
-  width: 6.5rem;
-  height: 6.5rem;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--brand);
-}
-
-.wordmark {
-  margin-top: 1rem;
-  color: var(--brand);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
-.caption {
-  margin-top: 0.25rem;
-  color: var(--muted);
-  font-size: 0.75rem;
 }
 
 .footer {
@@ -198,7 +173,7 @@
 
 @media (min-width: 48rem) {
   .slide {
-    grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.35fr);
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.36fr);
   }
 
   .illustration {

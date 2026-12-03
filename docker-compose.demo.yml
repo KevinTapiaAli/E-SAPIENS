@@ -1,0 +1,209 @@
+name: esapiens-docker-demo
+
+x-db-environment: &db-environment
+  APP_ENV: compose-demo
+  NODE_ENV: development
+  COMPOSE_PROJECT_NAME: esapiens-docker-demo
+  DATABASE_URL: postgresql://esapiens:${ESAPIENS_DOCKER_DB_PASSWORD:?Define la clave de PostgreSQL para la demo}@postgres:5432/esapiens_docker_demo
+
+x-api-environment: &api-environment
+  APP_ENV: compose-demo
+  NODE_ENV: development
+  APP_URL: http://127.0.0.1:13000
+  SWAGGER_ORIGIN: http://127.0.0.1:14100
+  INTERNAL_SERVICE_TOKEN: ${ESAPIENS_DOCKER_INTERNAL_TOKEN:?Define la clave interna para la demo}
+  SERVICE_BIND_HOST: 0.0.0.0
+  REDIS_URL: redis://redis:6379
+
+x-domain-environment: &domain-environment
+  <<: [*api-environment, *db-environment]
+  DATABASE_POOL_MAX: "5"
+
+x-session-environment: &session-environment
+  <<: *domain-environment
+  SESSION_JWT_SECRET: ${ESAPIENS_DOCKER_JWT_SECRET:?Define la clave JWT para la demo}
+
+x-api: &api
+  image: esapiens-docker-demo-api
+  build:
+    context: .
+    target: api
+  networks: [demo]
+
+x-domain: &domain
+  <<: *api
+  depends_on:
+    db-prepare:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test:
+      - CMD
+      - node
+      - -e
+      - >-
+        fetch('http://127.0.0.1:' + process.env.PORT + '/api/v1/health/ready',
+        { headers: { 'x-internal-service-token': process.env.INTERNAL_SERVICE_TOKEN },
+        signal: AbortSignal.timeout(4000) }).then(r => { if (!r.ok) process.exitCode = 1; })
+    interval: 5s
+    timeout: 5s
+    start_period: 10s
+    retries: 10
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: esapiens_docker_demo
+      POSTGRES_USER: esapiens
+      POSTGRES_PASSWORD: ${ESAPIENS_DOCKER_DB_PASSWORD:?Define la clave de PostgreSQL para la demo}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [demo]
+    healthcheck:
+      test:
+        ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U esapiens -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    networks: [demo]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  db-prepare:
+    image: esapiens-docker-demo-tools
+    build:
+      context: .
+      target: db-tools
+    environment: *db-environment
+    networks: [demo]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  demo-seed:
+    profiles: [demo]
+    image: esapiens-docker-demo-tools
+    build:
+      context: .
+      target: db-tools
+    command: ["node", "scripts/demo-local.mjs"]
+    environment:
+      <<: *db-environment
+      APP_URL: http://127.0.0.1:13000
+    networks: [demo]
+    volumes:
+      - credentials:/demo
+    depends_on:
+      db-prepare:
+        condition: service_completed_successfully
+
+  content:
+    <<: *domain
+    command: ["node", "dist/content-main.js"]
+    environment:
+      <<: *domain-environment
+      PORT: "4001"
+      CATALOG_DB_POOL_MAX: ${CATALOG_DB_POOL_MAX:-1}
+
+  analytics:
+    <<: *domain
+    command: ["node", "dist/analytics-main.js"]
+    environment:
+      <<: *domain-environment
+      PORT: "4002"
+
+  identity:
+    <<: *domain
+    command: ["node", "dist/identity-main.js"]
+    environment:
+      <<: *session-environment
+      PORT: "4003"
+
+  academic:
+    <<: *domain
+    command: ["node", "dist/academic-main.js"]
+    environment:
+      <<: *session-environment
+      PORT: "4004"
+
+  gateway:
+    <<: *api
+    environment:
+      <<: *api-environment
+      API_PORT: "4100"
+      CONTENT_SERVICE_URL: http://content:4001
+      ANALYTICS_SERVICE_URL: http://analytics:4002
+      IDENTITY_SERVICE_URL: http://identity:4003
+      ACADEMIC_SERVICE_URL: http://academic:4004
+    ports:
+      - "127.0.0.1:14100:4100"
+    depends_on:
+      redis:
+        condition: service_healthy
+      content:
+        condition: service_healthy
+      analytics:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+      academic:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:4100/api/v1/health/ready', { signal: AbortSignal.timeout(4000) })
+          .then(r => { if (!r.ok) process.exitCode = 1; })
+      interval: 5s
+      timeout: 5s
+      start_period: 10s
+      retries: 10
+
+  web:
+    image: esapiens-docker-demo-web
+    build:
+      context: .
+      target: web
+    environment:
+      API_URL: http://gateway:4100
+      APP_URL: http://127.0.0.1:13000
+    ports:
+      - "127.0.0.1:13000:3000"
+    networks: [demo]
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/login', { signal: AbortSignal.timeout(4000) })
+          .then(r => { if (!r.ok) process.exitCode = 1; })
+      interval: 5s
+      timeout: 5s
+      start_period: 10s
+      retries: 10
+
+networks:
+  demo:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
+  credentials:

@@ -4,14 +4,17 @@ import type {
   AcademicReport,
   PublicPage,
   SessionUser,
+  StudentHome,
   StudentProgress,
   StudentProgressDetail,
 } from '@esapiens/contracts';
 import { DatabaseService } from '../../infrastructure/database/database.service';
+import { taskPublishedForSubmission } from './resource-access';
 import { IdentityService } from '../identity/identity.service';
 import { ProgressQuery, ReportQuery } from './progress.dto';
 
-import { progressCte } from './progress.queries';
+import { progressCte, progressStageCondition } from './progress.queries';
+import { studentHomeQuery } from './student-home.query';
 
 const progressColumns = `id,student,"courseId",course,"enrollmentStatus","accountStatus","enrolledAt",
  "totalLessons","completedLessons","lastActivityAt","hasCoverage",percent,stage,inactive,
@@ -39,6 +42,23 @@ export class ProgressService {
     );
   }
 
+  async studentHome(
+    user: SessionUser,
+    courseId?: string,
+  ): Promise<StudentHome> {
+    this.authorize(user, 'estudiante');
+    this.identity.authorize(user, 'estudiante', 'classroom.study');
+    const result = await this.db.query<StudentHome>(studentHomeQuery, [
+      user.id,
+      'estudiante',
+      courseId ?? null,
+      '',
+      'activa',
+      null,
+    ]);
+    return result.rows[0];
+  }
+
   async list(
     user: SessionUser,
     query: ProgressQuery,
@@ -47,7 +67,7 @@ export class ProgressService {
     const result = await this.db.query<StudentProgress>(
       `${progressCte}
       SELECT ${progressColumns} FROM progress
-      WHERE ($7::text='todos' OR stage=$7 OR ($7='sin_actividad' AND inactive) OR ($7='sin_cobertura' AND NOT "hasCoverage"))
+      WHERE ${progressStageCondition}
         AND ($8::uuid IS NULL OR (CASE WHEN $2='estudiante' THEN lower(course) ELSE lower(student) END,id)>
           (SELECT CASE WHEN $2='estudiante' THEN lower(course) ELSE lower(student) END,id FROM progress WHERE id=$8))
       ORDER BY CASE WHEN $2='estudiante' THEN lower(course) ELSE lower(student) END,id LIMIT $9`,
@@ -81,7 +101,7 @@ export class ProgressService {
     }[query.topic];
     const activity = {
       avance: `SELECT p.completado_en AS at FROM lms.progreso_lecciones p JOIN scoped s ON s.id=p.inscripcion_id JOIN lms.lecciones l ON l.id=p.leccion_id JOIN lms.modulos m ON m.id=l.modulo_id WHERE p.completado_en IS NOT NULL AND l.publicada AND m.publicado`,
-      tareas: `SELECT e.calificado_en AS at FROM lms.entregas_tarea e JOIN scoped s ON s.id=e.inscripcion_id JOIN lms.tareas t ON t.id=e.tarea_id WHERE e.nota IS NOT NULL AND t.publicada`,
+      tareas: `SELECT e.calificado_en AS at FROM lms.entregas_tarea e JOIN scoped s ON s.id=e.inscripcion_id JOIN lms.tareas t ON t.id=e.tarea_id WHERE e.nota IS NOT NULL AND ${taskPublishedForSubmission}`,
       asistencia: `SELECT sc.inicia_en AS at FROM lms.asistencias a JOIN lms.sesiones_clase sc ON sc.id=a.sesion_id JOIN scoped s ON s.curso_id=sc.curso_id AND s.estudiante_id=a.usuario_id WHERE sc.estado='finalizada' AND sc.inicia_en>=s.inscrito_en AND (a.verificado_por IS NOT NULL OR a.fuente::text IN ('meet','zoom'))`,
       acceso: `SELECT inscrito_en AS at FROM scoped`,
     }[query.topic];

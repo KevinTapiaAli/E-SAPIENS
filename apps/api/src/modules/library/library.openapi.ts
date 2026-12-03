@@ -28,6 +28,12 @@ const librarySchema: SchemaObject = {
       items: { type: 'string' },
       example: ['Autor de ejemplo'],
     },
+    courseTitles: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'Materias publicadas que incluyen la ficha en un módulo publicado',
+    },
   },
 };
 export const libraryPageSchema: SchemaObject = {

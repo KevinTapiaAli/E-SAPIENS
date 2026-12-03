@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import {
+  isComposeDemoTarget,
+  verifyComposeDemoDatabase,
+} from "./compose-demo-target.mjs";
 
 const root = new URL("../", import.meta.url);
 const env = fileURLToPath(new URL(".env", root));
@@ -9,6 +13,12 @@ if (existsSync(env)) process.loadEnvFile(env);
 const require = createRequire(new URL("apps/api/package.json", root));
 const { Client } = require("pg");
 if (!process.env.DATABASE_URL) throw new Error("Falta DATABASE_URL.");
+const composeDemo = process.env.APP_ENV === "compose-demo";
+if (composeDemo && !isComposeDemoTarget(new URL(process.env.DATABASE_URL))) {
+  throw new Error(
+    "Las migraciones Docker requieren el destino aislado esapiens_docker_demo.",
+  );
+}
 const client = new Client({
   connectionString: process.env.DATABASE_URL,
   connectionTimeoutMillis: 3000,
@@ -16,6 +26,7 @@ const client = new Client({
 });
 try {
   await client.connect();
+  if (composeDemo) await verifyComposeDemoDatabase(client);
   await client.query("BEGIN");
   await client.query("SELECT pg_advisory_xact_lock(712410)");
   const schema = await client.query(

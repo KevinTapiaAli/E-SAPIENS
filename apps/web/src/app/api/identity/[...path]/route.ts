@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { identityConfig, sessionCookie } from "@/features/auth/server";
-import { privateHeaders, readProxyBody } from "@/shared/api/proxy-request";
+import {
+  forwardProxyError,
+  problemResponse,
+  proxyHeaders,
+  readProxyBody,
+} from "@/shared/api/proxy-request";
 import { visitorToken } from "@/shared/api/visitor-cookie";
 
 export async function POST(
@@ -15,12 +20,8 @@ export async function POST(
       path,
     )
   ) {
-    return NextResponse.json(
-      { error: { message: "Ruta no disponible." } },
-      { status: 404, headers: privateHeaders },
-    );
+    return problemResponse(404, "Ruta no disponible.");
   }
-  const noStore = privateHeaders;
   const requestId = randomUUID();
   let configured = false;
   try {
@@ -30,6 +31,7 @@ export async function POST(
       request,
       origin,
       path === "avatar" ? 65536 : 8192,
+      requestId,
     );
     if (result.error) return result.error;
     const upstream = await fetch(`${api}/api/v1/identity/${path}`, {
@@ -46,14 +48,15 @@ export async function POST(
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
-    const response = new NextResponse(await upstream.text(), {
-      status: upstream.status,
-      headers: {
-        ...noStore,
-        "Content-Type": "application/json",
-        "X-Request-Id": requestId,
-      },
-    });
+    const response = upstream.ok
+      ? new NextResponse(upstream.body, {
+          status: upstream.status,
+          headers: proxyHeaders(upstream),
+        })
+      : forwardProxyError(
+          upstream,
+          "No se pudo completar la solicitud de identidad.",
+        );
     for (const cookie of upstream.headers.getSetCookie())
       response.headers.append("Set-Cookie", cookie);
     return response;
@@ -67,15 +70,10 @@ export async function POST(
     console.error(
       JSON.stringify({ service: "identity-proxy", code, requestId }),
     );
-    return NextResponse.json(
-      {
-        error: {
-          code,
-          message:
-            "No pudimos conectar con E-SAPIENS. Intenta nuevamente en unos momentos.",
-        },
-      },
-      { status: 503, headers: { ...noStore, "X-Request-Id": requestId } },
+    return problemResponse(
+      503,
+      "No pudimos conectar con E-SAPIENS. Intenta nuevamente en unos momentos.",
+      { code, requestId },
     );
   }
 }
@@ -85,7 +83,7 @@ export async function GET(
   context: { params: Promise<{ path: string[] }> },
 ) {
   if ((await context.params).path.join("/") !== "avatar")
-    return new NextResponse(null, { status: 404, headers: privateHeaders });
+    return problemResponse(404, "Ruta no disponible.");
   try {
     const { api } = identityConfig();
     const upstream = await fetch(`${api}/api/v1/identity/avatar`, {
@@ -95,10 +93,10 @@ export async function GET(
       signal: AbortSignal.timeout(8000),
     });
     if (!upstream.ok)
-      return new NextResponse(null, {
-        status: upstream.status,
-        headers: privateHeaders,
-      });
+      return forwardProxyError(
+        upstream,
+        "La foto de perfil no está disponible.",
+      );
     return new NextResponse(await upstream.arrayBuffer(), {
       headers: {
         "Content-Type": "image/jpeg",
@@ -108,6 +106,6 @@ export async function GET(
       },
     });
   } catch {
-    return new NextResponse(null, { status: 503, headers: privateHeaders });
+    return problemResponse(503, "La foto de perfil no está disponible.");
   }
 }

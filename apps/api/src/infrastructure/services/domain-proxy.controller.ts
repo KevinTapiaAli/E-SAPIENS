@@ -8,6 +8,11 @@ import {
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import {
+  readUpstreamProblem,
+  sendProblem,
+} from '../../common/http/problem-details';
+import { normalizeRequestId } from '../../common/http/request-context';
 import { ServiceClient, type ServiceName } from './service-client';
 
 @ApiExcludeController()
@@ -15,11 +20,20 @@ import { ServiceClient, type ServiceName } from './service-client';
 export class DomainProxyController {
   constructor(private readonly client: ServiceClient) {}
 
-  @All(['identity', 'identity/*path', 'academic', 'academic/*path'])
+  @All([
+    'identity',
+    'identity/*path',
+    'academic',
+    'academic/*path',
+    'payments',
+    'payments/*path',
+  ])
   async forward(@Req() req: Request, @Res() res: Response) {
     // Resolve against a fixed origin, reject normalization into another domain.
     const url = new URL(req.originalUrl, 'http://gateway');
-    const match = /^\/api\/v1\/(identity|academic)(?:\/|$)/.exec(url.pathname);
+    const match = /^\/api\/v1\/(identity|academic|payments)(?:\/|$)/.exec(
+      url.pathname,
+    );
     if (
       url.origin !== 'http://gateway' ||
       !match ||
@@ -48,14 +62,6 @@ export class DomainProxyController {
       ['GET', 'HEAD'].includes(req.method) ? undefined : req.body,
       headers,
     );
-    let bytes: Buffer;
-    try {
-      bytes = Buffer.from(await upstream.arrayBuffer());
-    } catch {
-      throw new ServiceUnavailableException(
-        'El servicio no pudo completar la respuesta.',
-      );
-    }
     for (const name of [
       'content-type',
       'content-disposition',
@@ -69,6 +75,19 @@ export class DomainProxyController {
     res.setHeader('Cache-Control', 'private, no-store');
     const cookies = upstream.headers.getSetCookie();
     if (cookies.length) res.setHeader('Set-Cookie', cookies);
+    if (!upstream.ok) {
+      const id = normalizeRequestId(res.getHeader('X-Request-Id'));
+      sendProblem(res, await readUpstreamProblem(upstream, id));
+      return;
+    }
+    let bytes: Buffer;
+    try {
+      bytes = Buffer.from(await upstream.arrayBuffer());
+    } catch {
+      throw new ServiceUnavailableException(
+        'El servicio no pudo completar la respuesta.',
+      );
+    }
     res.status(upstream.status).send(bytes);
   }
 }

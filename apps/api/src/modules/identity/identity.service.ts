@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
   ForbiddenException,
@@ -16,6 +16,7 @@ import { DatabaseService } from '../../infrastructure/database/database.service'
 import { LoginDto, RegisterDto, ReviewAccountDto } from './identity.dto';
 import { dummyPasswordHash, hashPassword, verifyPassword } from './password';
 import { tokenDigest } from './identity-security.service';
+import { SessionJwtService } from './session-jwt.service';
 
 const identityColumns = `u.id, u.email::text, u.nombres AS "firstName", u.apellidos AS "lastName",u.zona_horaria AS "timeZone",
  ARRAY(SELECT r.codigo FROM lms.usuario_roles ur JOIN lms.roles r ON r.id=ur.rol_id WHERE ur.usuario_id=u.id ORDER BY r.codigo) AS roles,
@@ -24,7 +25,10 @@ const identityColumns = `u.id, u.email::text, u.nombres AS "firstName", u.apelli
 @Injectable()
 export class IdentityService {
   private readonly dummy = dummyPasswordHash();
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly jwt: SessionJwtService,
+  ) {}
 
   async login(
     dto: LoginDto,
@@ -56,7 +60,7 @@ export class IdentityService {
     const upgradedHash = candidate.password_hash.startsWith('$argon2id$')
       ? null
       : await hashPassword(dto.password);
-    const token = randomBytes(32).toString('hex');
+    const { token, sessionId, expiresAt } = await this.jwt.issue(candidate.id);
     await this.database.transaction(async (client) => {
       // Lock and recheck after the expensive password verification.
       const locked = await client.query<{
@@ -84,8 +88,8 @@ export class IdentityService {
         [candidate.id, upgradedHash],
       );
       await client.query(
-        "INSERT INTO lms.sesiones(usuario_id,token_hash,vence_en) VALUES($1,$2,clock_timestamp()+interval '8 hours')",
-        [candidate.id, tokenDigest(token)],
+        'INSERT INTO lms.sesiones(id,usuario_id,token_hash,vence_en) VALUES($1,$2,$3,$4)',
+        [sessionId, candidate.id, tokenDigest(token), expiresAt],
       );
     });
     return { token, user: await this.authenticate(token) };
@@ -93,11 +97,12 @@ export class IdentityService {
 
   async authenticate(token?: string): Promise<SessionUser> {
     if (!token) throw new UnauthorizedException();
+    const { sessionId, userId } = await this.jwt.verify(token);
     const result = await this.database.query<SessionUser>(
       `SELECT ${identityColumns}
       FROM lms.sesiones s JOIN lms.usuarios u ON u.id=s.usuario_id
-      WHERE s.token_hash=$1 AND s.revocada_en IS NULL AND s.vence_en>now() AND u.estado='aprobado'`,
-      [tokenDigest(token)],
+      WHERE s.id=$1 AND s.usuario_id=$2 AND s.token_hash=$3 AND s.revocada_en IS NULL AND s.vence_en>now() AND u.estado='aprobado'`,
+      [sessionId, userId, tokenDigest(token)],
     );
     if (!result.rows[0]) throw new UnauthorizedException();
     return result.rows[0];

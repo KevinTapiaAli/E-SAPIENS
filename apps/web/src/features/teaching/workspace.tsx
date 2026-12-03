@@ -13,6 +13,7 @@ import {
 } from "@/features/portal/portal-ui";
 import { StatePanel } from "@/shared/ui/state-panel";
 import { formatAccountDate } from "@/features/auth/format-date";
+import { ResourceAccessLink } from "./resource-access";
 import {
   isMaterials,
   isTasks,
@@ -96,6 +97,9 @@ export async function TeacherCourse({ id }: { id: string }) {
         description="Selecciona lo que necesitas gestionar en esta materia."
       />
       <CourseWorkspaceLinks role="docente" id={id} />
+      <div className="mb-4">
+        <ResourceAccessLink courseId={id} />
+      </div>
       <ExcelDownload
         kind="estudiantes"
         role="docente"
@@ -126,6 +130,7 @@ export async function TeachingWorkspace({
   user,
   cursor,
   q = "",
+  newMaterial = false,
 }: {
   role: WorkspaceRole;
   courseId: string;
@@ -133,6 +138,7 @@ export async function TeachingWorkspace({
   user: SessionUser;
   cursor?: string;
   q?: string;
+  newMaterial?: boolean;
 }) {
   const root = `academic/teaching/${courseId}`;
   const query = new URLSearchParams({ role, q, ...(cursor ? { cursor } : {}) });
@@ -175,8 +181,12 @@ export async function TeachingWorkspace({
           placeholder="Buscar material por título, módulo o contenido"
         />
         {editor && (
-          <div className="mb-6">
-            <MaterialEditor courseId={courseId} modules={course.data.modules} />
+          <div id="publicar-material" className="mb-6">
+            <MaterialEditor
+              courseId={courseId}
+              modules={course.data.modules}
+              defaultOpen={newMaterial}
+            />
           </div>
         )}
         {!result.data ? (
@@ -195,7 +205,7 @@ export async function TeachingWorkspace({
             )}
             <div className="space-y-5">
               {result.data.items.map((material) => (
-                <article key={material.id} className="ui-card p-6">
+                <article key={material.id} className="ui-card p-4 sm:p-5">
                   <p className="text-xs font-semibold uppercase tracking-wide text-brand">
                     {material.module} ·{" "}
                     {material.kind === "apoyo"
@@ -208,10 +218,16 @@ export async function TeachingWorkspace({
                     {material.title}
                   </h2>
                   {role !== "estudiante" && (
-                    <div className="mt-3">
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
                       <StatusBadge
                         status={material.published ? "publicado" : "borrador"}
                       />
+                      {editor && (
+                        <ResourceAccessLink
+                          courseId={courseId}
+                          resource={{ kind: "material", id: material.id }}
+                        />
+                      )}
                     </div>
                   )}
                   {material.content && (
@@ -230,7 +246,7 @@ export async function TeachingWorkspace({
                     </a>
                   )}
                   {editor && (
-                    <div className="mt-5">
+                    <div className="mt-4">
                       <MaterialEditor
                         key={material.revision}
                         courseId={courseId}
@@ -287,7 +303,7 @@ export async function TeachingWorkspace({
           )}
           <ul className="space-y-4">
             {result.data.items.map((task) => (
-              <li key={task.id} className="ui-card p-6">
+              <li key={task.id} className="ui-card p-4 sm:p-5">
                 <p className="text-sm text-brand">{task.module}</p>
                 <h2 className="mt-2 text-xl font-semibold">{task.title}</h2>
                 <p className="mt-3 text-sm text-muted">
@@ -312,14 +328,22 @@ export async function TeachingWorkspace({
                     )}
                   </div>
                 )}
-                <Link
-                  className="button button-primary mt-5"
-                  href={`${base}/${task.id}`}
-                >
-                  {role === "estudiante"
-                    ? "Abrir tarea y entregar"
-                    : "Abrir tarea y revisar entregas"}
-                </Link>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link
+                    className="button button-primary"
+                    href={`${base}/${task.id}`}
+                  >
+                    {role === "estudiante"
+                      ? "Abrir tarea"
+                      : "Abrir tarea y revisar entregas"}
+                  </Link>
+                  {editor && (
+                    <ResourceAccessLink
+                      courseId={courseId}
+                      resource={{ kind: "tarea", id: task.id }}
+                    />
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -339,15 +363,20 @@ export async function TaskWorkspace({
   taskId,
   user,
   cursor,
+  submissionId,
 }: {
   role: WorkspaceRole;
   courseId: string;
   taskId: string;
   user: SessionUser;
   cursor?: string;
+  submissionId?: string;
 }) {
   const root = `academic/teaching/${courseId}`;
-  const query = new URLSearchParams({ role, ...(cursor ? { cursor } : {}) });
+  const query = new URLSearchParams({
+    role,
+    ...(submissionId ? { submissionId } : cursor ? { cursor } : {}),
+  });
   const [course, task, submissions] = await Promise.all([
     readPrivateApi(`${root}?role=${role}`, isTeachingCourse),
     readPrivateApi(`${root}/tasks/${taskId}?role=${role}`, isTeachingTask),
@@ -371,7 +400,7 @@ export async function TaskWorkspace({
         description={t.module}
       />
       <CourseWorkspaceLinks role={role} id={courseId} />
-      <section className="ui-card mb-6 p-6">
+      <section className="ui-card mb-5 p-4 sm:p-5">
         <h2 className="text-lg font-semibold">Indicaciones</h2>
         <p className="mt-3 whitespace-pre-wrap break-words leading-7">
           {t.instructions}
@@ -383,6 +412,17 @@ export async function TaskWorkspace({
             ? "Se aceptan entregas tardías"
             : "Sin entregas fuera de plazo"}
         </p>
+        {editor && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <ResourceAccessLink
+              courseId={courseId}
+              resource={{ kind: "tarea", id: t.id }}
+            />
+            <p className="text-sm text-muted">
+              Para aceptar entregas fuera de plazo, usa Editar tarea.
+            </p>
+          </div>
+        )}
       </section>
       {editor && (
         <div className="mb-6">
@@ -407,24 +447,42 @@ export async function TaskWorkspace({
             Puedes consultar los envíos que realizaste.
           </p>
         ))}
-      <h2 className="mb-4 text-xl font-semibold">
+      <h2 id="entregas" className="mb-4 text-xl font-semibold">
         {role === "estudiante"
           ? "Mis entregas y comentarios"
-          : "Entregas de estudiantes"}
+          : submissionId
+            ? "Entrega seleccionada"
+            : "Entregas de estudiantes"}
       </h2>
+      {submissionId && (
+        <Link
+          href={`${base}#entregas`}
+          className="text-link mb-4 inline-flex min-h-11 items-center text-sm"
+        >
+          Ver todas las entregas de la tarea
+        </Link>
+      )}
       {!submissions.data ? (
         <PortalUnavailable />
       ) : (
         <>
           {!submissions.data.items.length && (
             <StatePanel
-              title="Sin entregas en esta página"
-              description="Los trabajos enviados aparecerán aquí junto a sus comentarios."
+              title={
+                submissionId
+                  ? "Entrega no disponible"
+                  : "Sin entregas en esta página"
+              }
+              description={
+                submissionId
+                  ? "Consulta las entregas de esta tarea para revisar su estado actual."
+                  : "Los trabajos enviados aparecerán aquí junto a sus comentarios."
+              }
             />
           )}
           <div className="space-y-5">
             {submissions.data.items.map((submission) => (
-              <article key={submission.id} className="ui-card p-6">
+              <article key={submission.id} className="ui-card p-4 sm:p-5">
                 <h3 className="font-semibold">
                   {submission.student} · Intento {submission.attempt}
                 </h3>
@@ -466,7 +524,6 @@ export async function TaskWorkspace({
                 </p>
                 {editor && (
                   <GradeForm
-                    key={`${submission.id}-${submission.grade}`}
                     grade={submission.grade}
                     path={`teaching/${courseId}/tasks/${taskId}/submissions/${submission.id}/grade`}
                   />
@@ -495,11 +552,13 @@ export async function TaskWorkspace({
               </article>
             ))}
           </div>
-          <PortalPagination
-            base={base}
-            cursor={cursor}
-            next={submissions.data.nextCursor}
-          />
+          {!submissionId && (
+            <PortalPagination
+              base={base}
+              cursor={cursor}
+              next={submissions.data.nextCursor}
+            />
+          )}
         </>
       )}
     </>

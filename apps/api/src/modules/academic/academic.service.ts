@@ -13,11 +13,16 @@ import type {
   WorkspaceRole,
 } from '@esapiens/contracts';
 import { DatabaseService } from '../../infrastructure/database/database.service';
+import {
+  EnrollmentReportQuery,
+  enrollmentOrder,
+  enrollmentParams,
+  enrollmentRows,
+} from './enrollment-report';
 import { IdentityService } from '../identity/identity.service';
 import { ProgressService } from './progress.service';
 import {
   AcademicCoursesQuery,
-  AcademicListQuery,
   AcademicOperationDto,
   AcademicPeopleQuery,
   AcademicRole,
@@ -232,17 +237,22 @@ export class AcademicService {
 
   async enrollments(
     user: SessionUser,
-    query: AcademicListQuery,
-  ): Promise<PublicPage<AcademicEnrollment>> {
+    query: EnrollmentReportQuery,
+  ): Promise<PublicPage<AcademicEnrollment> & { total: number }> {
     this.identity.authorize(user, 'administrador', 'academic.read');
-    const result = await this.database.query<AcademicEnrollment>(
-      `SELECT i.id,u.nombres||' '||u.apellidos AS student,c.titulo AS course,i.estado AS status,i.inscrito_en AS "enrolledAt",i.motivo AS reason
-      FROM lms.inscripciones i JOIN lms.usuarios u ON u.id=i.estudiante_id JOIN lms.cursos c ON c.id=i.curso_id
-      WHERE ($1::text='' OR strpos(lower(u.nombres||' '||u.apellidos||' '||c.titulo),lower($1))>0)
-      AND ($2::uuid IS NULL OR i.id>$2) ORDER BY i.id LIMIT $3`,
-      [query.q ?? '', query.cursor ?? null, query.limit + 1],
+    const { order, cursor } = enrollmentOrder(query);
+    const result = await this.database.query<{
+      items: AcademicEnrollment[];
+      total: number;
+    }>(
+      `WITH filtered AS (${enrollmentRows}), page AS (
+        SELECT * FROM filtered WHERE ($6::uuid IS NULL OR ${cursor}) ORDER BY ${order} LIMIT $7
+      ) SELECT (SELECT count(*)::int FROM filtered) AS total,
+        coalesce((SELECT jsonb_agg(p ORDER BY ${order}) FROM page p),'[]') AS items`,
+      [...enrollmentParams(query), query.cursor ?? null, query.limit + 1],
     );
-    return this.page(result.rows, query.limit);
+    const { items, total } = result.rows[0];
+    return { ...this.page(items, query.limit), total };
   }
 
   async registerOperation(

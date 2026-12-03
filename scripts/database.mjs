@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import {
+  isComposeDemoTarget,
+  verifyComposeDemoDatabase,
+} from "./compose-demo-target.mjs";
 
 const root = new URL("../", import.meta.url);
 const envPath = fileURLToPath(new URL(".env", root));
@@ -18,7 +22,13 @@ if (!process.env.DATABASE_URL)
   throw new Error("Falta DATABASE_URL. Revisa .env.example.");
 
 const url = new URL(process.env.DATABASE_URL);
-if (command !== "check") {
+const composeDemo = isComposeDemoTarget(url);
+if (process.env.APP_ENV === "compose-demo" && !composeDemo) {
+  throw new Error(
+    "La preparación Docker requiere el destino aislado esapiens_docker_demo.",
+  );
+}
+if (command !== "check" && !composeDemo) {
   if (
     process.env.NODE_ENV === "production" ||
     !["local", "test"].includes(process.env.APP_ENV)
@@ -46,6 +56,7 @@ const client = new Client({
 });
 try {
   await client.connect();
+  if (composeDemo) await verifyComposeDemoDatabase(client);
   if (command === "init" || command === "prepare") {
     await client.query("SELECT pg_advisory_lock(712410)");
     const existing = await client.query(

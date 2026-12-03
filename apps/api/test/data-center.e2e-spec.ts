@@ -9,9 +9,12 @@ import type { SessionUser } from '@esapiens/contracts';
 import { configureHttp } from '../src/common/http/configure-http';
 import { GlobalExceptionFilter } from '../src/common/http/filters/global-exception.filter';
 import { DataCenterController } from '../src/modules/analytics/data-center.controller';
+import { DataCenterQuery } from '../src/modules/analytics/data-center.dto';
 import { DataCenterService } from '../src/modules/analytics/data-center.service';
 import { IdentityService } from '../src/modules/identity/identity.service';
 import { IdentitySecurityService } from '../src/modules/identity/identity-security.service';
+import { RemoteDataCenterService } from '../src/infrastructure/services/remote-services';
+import type { ServiceClient } from '../src/infrastructure/services/service-client';
 
 const base = '/api/v1/analytics/data-center';
 const courseId = '4fd08c8c-5538-4fb2-a91a-70983ba4ab92';
@@ -38,6 +41,36 @@ const users: Record<string, SessionUser> = {
   missingDashboard: user('administrador', ['academic.read']),
   none: user('administrador', []),
 };
+
+it('reenvía el filtro de materias sin docente en tabla y CSV a analítica', async () => {
+  const remoteRequest = jest.fn().mockResolvedValue({});
+  const remote = new RemoteDataCenterService({
+    request: remoteRequest,
+  } as unknown as ServiceClient);
+  const filters = Object.assign(new DataCenterQuery(), {
+    indicator: 'courses',
+    courseState: 'publicado',
+    assignment: 'sin_docente',
+  });
+  await remote.query(filters);
+  await remote.export(filters);
+  expect(remoteRequest).toHaveBeenNthCalledWith(
+    1,
+    'analytics',
+    expect.stringMatching(/^analytics\/data-center\?/),
+  );
+  expect(remoteRequest).toHaveBeenNthCalledWith(
+    2,
+    'analytics',
+    expect.stringMatching(/^analytics\/data-center\/export\?/),
+  );
+  for (const [, route] of remoteRequest.mock.calls) {
+    const params = new URLSearchParams(String(route).split('?')[1]);
+    expect(params.get('indicator')).toBe('courses');
+    expect(params.get('courseState')).toBe('publicado');
+    expect(params.get('assignment')).toBe('sin_docente');
+  }
+});
 
 describe('Centro de Datos: boundary HTTP and real identity authorization', () => {
   let app: INestApplication;
@@ -104,13 +137,22 @@ describe('Centro de Datos: boundary HTTP and real identity authorization', () =>
     'missingDashboard',
     'none',
   ])('denies %s for reads and CSV', async (actor) => {
-    await get(base, actor).expect(403);
+    await get(base, actor)
+      .expect('Content-Type', /application\/problem\+json/)
+      .expect(403);
     await get(`${base}/export.csv`, actor).expect(403);
     expect(data.query).not.toHaveBeenCalled();
     expect(data.export).not.toHaveBeenCalled();
   });
   it('requires a session', async () => {
-    await request(app.getHttpServer()).get(base).expect(401);
+    const result = await request(app.getHttpServer())
+      .get(base)
+      .expect('Content-Type', /application\/problem\+json/)
+      .expect(401);
+    expect(result.body).toMatchObject({
+      status: 401,
+      requestId: result.headers['x-request-id'],
+    });
     expect(data.query).not.toHaveBeenCalled();
   });
   it('passes intersecting filters and numeric pagination to both operations', async () => {
@@ -193,7 +235,14 @@ describe('Centro de Datos: boundary HTTP and real identity authorization', () =>
       );
       (csv ? data.export : data.query).mockRejectedValueOnce(failure);
       const result = await get(csv ? `${base}/export.csv` : base).expect(503);
-      expect(result.body.error.code).toBe('ANALYTICS_SERVICE_UNAVAILABLE');
+      expect(result.headers['content-type']).toMatch(
+        /application\/problem\+json/,
+      );
+      expect(result.body).toMatchObject({
+        status: 503,
+        code: 'ANALYTICS_SERVICE_UNAVAILABLE',
+        requestId: result.headers['x-request-id'],
+      });
       expect(JSON.stringify(result.body)).not.toMatch(
         /SECRET|password_hash|SELECT|stack/,
       );

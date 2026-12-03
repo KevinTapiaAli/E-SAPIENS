@@ -18,6 +18,7 @@ import { AcademicServiceModule } from './academic.module';
 import { AcademicService } from '../modules/academic/academic.service';
 import { IdentityController } from '../modules/identity/identity.controller';
 import { configureHttp } from '../common/http/configure-http';
+import { testJwtSecret } from '../../test/session-fixture';
 
 describe('Independent service composition (no database or HTTP listeners)', () => {
   it.each([
@@ -38,6 +39,7 @@ describe('Independent service composition (no database or HTTP listeners)', () =
           APP_URL: 'http://localhost:3000',
           NODE_ENV: 'test',
           INTERNAL_SERVICE_TOKEN: 'a'.repeat(64),
+          SESSION_JWT_SECRET: testJwtSecret,
         }),
       )
       .compile();

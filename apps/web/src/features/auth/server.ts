@@ -35,7 +35,9 @@ export function identityConfig() {
 export async function sessionCookie(): Promise<string> {
   const { cookieName } = identityConfig();
   const value = (await cookies()).get(cookieName)?.value;
-  return value && /^[a-f0-9]{64}$/.test(value) ? `${cookieName}=${value}` : "";
+  return value && value.length <= 1024 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value)
+    ? `${cookieName}=${value}`
+    : "";
 }
 
 export async function readIdentity<T>(

@@ -2,10 +2,27 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import { AcademicListQuery } from './academic.dto';
 
+export const progressStages = [
+  'todos',
+  'sin_iniciar',
+  'en_curso',
+  'completado',
+  'sin_contenido',
+  'sin_actividad',
+  'sin_cobertura',
+];
+
 export class ProgressRoleQuery {
   @ApiProperty({ enum: ['administrador', 'docente'] })
   @IsIn(['administrador', 'docente'])
   role: 'administrador' | 'docente';
+}
+
+export class StudentHomeQuery {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  courseId?: string;
 }
 
 export class ProgressQuery extends AcademicListQuery {
@@ -24,26 +41,8 @@ export class ProgressQuery extends AcademicListQuery {
   @IsIn(['todos', 'activa', 'suspendida', 'abandonada', 'cancelada'])
   state = 'activa';
 
-  @ApiPropertyOptional({
-    enum: [
-      'todos',
-      'sin_iniciar',
-      'en_curso',
-      'completado',
-      'sin_contenido',
-      'sin_actividad',
-      'sin_cobertura',
-    ],
-  })
-  @IsIn([
-    'todos',
-    'sin_iniciar',
-    'en_curso',
-    'completado',
-    'sin_contenido',
-    'sin_actividad',
-    'sin_cobertura',
-  ])
+  @ApiPropertyOptional({ enum: progressStages })
+  @IsIn(progressStages)
   stage = 'todos';
 }
 

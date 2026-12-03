@@ -117,8 +117,8 @@ export function recommendations(
   );
   add(
     'pendingRequests',
-    'Atender solicitudes de inscripción',
-    'Solicitudes que continúan pendientes en el ámbito consultado.',
+    'Consultar solicitudes pendientes',
+    'La decisión corresponde al docente asignado. Administración consulta el estado.',
     'requests',
   );
   if (summary.previousParticipants > summary.activeParticipants) {
@@ -201,7 +201,8 @@ export class DataCenterService {
           FROM (SELECT id,titulo FROM lms.cursos ORDER BY lower(titulo),id LIMIT 501) options),'[]') AS "courseOptions",
         coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'title',titulo,'students',students,'averageProgress',progress) ORDER BY lower(titulo),id)
           FROM (SELECT id,titulo,students,progress FROM course_measures ORDER BY lower(titulo),id LIMIT 10) comparison),'[]') AS "courseComparison",
-        (SELECT jsonb_build_object('pending',count(*) FILTER(WHERE estado='pendiente'),'approved',count(*) FILTER(WHERE estado='aprobada'),'rejected',count(*) FILTER(WHERE estado='rechazada')) FROM selected_requests) AS "requestStates",`
+        (SELECT jsonb_build_object('pending',count(*) FILTER(WHERE estado='pendiente'),'approved',count(*) FILTER(WHERE estado='aprobada'),'rejected',count(*) FILTER(WHERE estado='rechazada'))
+          FROM selected_requests WHERE created_at >= $10::timestamptz AND created_at < $11::timestamptz) AS "requestStates",`
           : ''
       }
         (SELECT count(*)::int FROM data_rows) AS total,
@@ -222,6 +223,7 @@ export class DataCenterService {
         query.requestState,
         limit,
         offset,
+        query.assignment ?? 'todos',
       ],
     );
     return result.rows[0];

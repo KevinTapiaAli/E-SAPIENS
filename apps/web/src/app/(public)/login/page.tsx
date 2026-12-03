@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AccessForm } from "@/features/auth/access-form";
 import { isSessionUser, readIdentity } from "@/features/auth/server";
 import { Icon } from "@/shared/ui/icon";
+import { BrandLogo } from "@/shared/ui/brand-logo";
 
 export const metadata: Metadata = { title: "Iniciar sesión" };
 export default async function LoginPage() {
@@ -16,7 +17,7 @@ export default async function LoginPage() {
       className="page-shell grid items-center gap-7 py-8 sm:py-16 lg:grid-cols-2 lg:gap-20"
     >
       <section>
-        <p className="eyebrow">Tu espacio en E-SAPIENS</p>
+        <BrandLogo />
         <h1 className="mt-4 max-w-lg text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl">
           Bienvenido a tu comunidad de aprendizaje.
         </h1>

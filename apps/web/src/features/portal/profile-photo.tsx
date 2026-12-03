@@ -99,7 +99,7 @@ export function ProfilePhotoEditor({ initials }: { initials: string }) {
         body: JSON.stringify({ data }),
       });
       const body: unknown = await r.json();
-      setMessage(actionFeedback(body).message);
+      setMessage(actionFeedback(body, r.ok).message);
       if (r.ok) {
         setImage(null);
         if (fileInput.current) fileInput.current.value = "";

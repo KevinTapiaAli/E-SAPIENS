@@ -2,8 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLibraryItem } from "@/features/library/api";
-import { Badge } from "@/shared/ui/badge";
+import { LibraryResourceMetadata } from "@/features/library/library-resource-card";
 import { AcademicAction } from "@/features/classroom/academic-action";
+import {
+  isSessionUser,
+  readIdentity,
+  sessionCookie,
+} from "@/features/auth/server";
+import { ActionLink } from "@/shared/ui/action-link";
 import { StatePanel } from "@/shared/ui/state-panel";
 
 export async function generateMetadata({
@@ -52,40 +58,46 @@ export default async function LibraryItemPage({
       </main>
     );
   const item = result.data;
+  const session = (await sessionCookie())
+    ? await readIdentity("me", isSessionUser)
+    : null;
   return (
     <main
       tabIndex={-1}
       id="main-content"
-      className="mx-auto max-w-5xl px-6 py-12"
+      className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8"
     >
       <Link
         href="/biblioteca"
-        className="text-link mb-6 inline-flex min-h-11 items-center text-sm"
+        className="text-link mb-3 inline-flex min-h-11 items-center text-sm"
       >
         ← Toda la biblioteca
       </Link>
-      <div>
-        <Badge variant="brand">Ficha bibliográfica</Badge>
-      </div>
-      <h1 className="mt-5 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
+      <LibraryResourceMetadata
+        type={item.type}
+        courseTitles={item.courseTitles}
+      />
+      <h1 className="mt-3 break-words text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
         {item.title}
       </h1>
-      <AcademicAction
-        path={`saved-library/${item.id}`}
-        label="Guardar referencia en Mi biblioteca"
-        payload={{ saved: true }}
-      />
-      <p className="mt-2 text-sm text-muted">
-        Requiere una sesión activa.{" "}
-        <Link className="text-link" href="/login">
-          Iniciar sesión
-        </Link>
-      </p>
-      <p className="mt-6 whitespace-pre-line text-lg leading-8 text-muted">
+      <p className="mt-3 max-w-prose whitespace-pre-line break-words leading-7 text-muted">
         {item.description}
       </p>
-      <div className="mt-12 grid gap-10 lg:grid-cols-2">
-        <section className="ui-card p-6">
+      {session?.data ? (
+        <AcademicAction
+          path={`saved-library/${item.id}`}
+          label="Guardar referencia en Mi biblioteca"
+          payload={{ saved: true }}
+        />
+      ) : (
+        <div className="mt-4">
+          <ActionLink href="/login" variant="secondary">
+            Iniciar sesión para guardar
+          </ActionLink>
+        </div>
+      )}
+      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+        <section className="ui-card min-w-0 break-words p-4 sm:p-5">
           <h2 className="text-xl font-semibold">Referencia bibliográfica</h2>
           <p className="mt-4 leading-7 text-muted">
             {item.authors.join(", ") || "Autoría no indicada"}. (
@@ -100,8 +112,8 @@ export default async function LibraryItemPage({
             habilitará según los permisos de cada curso.
           </p>
         </section>
-        <section>
-          <h2 className="mb-5 text-2xl font-semibold">Temas y contenido</h2>
+        <section className="min-w-0">
+          <h2 className="mb-3 text-xl font-semibold">Temas y contenido</h2>
           {item.sections.length ? (
             <ol className="divide-y divide-line">
               {item.sections.map((section, index) => (

@@ -185,8 +185,10 @@ function AcademicPicker({
 
 export function AcademicOperationForm({
   operation,
+  assignedTeacher,
 }: {
   operation: "enrollments" | "assignments";
+  assignedTeacher?: { id: string; name: string };
 }) {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -217,7 +219,7 @@ export function AcademicOperationForm({
             : {}),
         }),
       });
-      const result = actionFeedback((await response.json()) as unknown);
+      const result = actionFeedback(await response.json(), response.ok);
       setFeedback({
         ok: response.ok,
         message:
@@ -236,7 +238,11 @@ export function AcademicOperationForm({
     }
   }
   return (
-    <details id="registrar" className="ui-card group mb-8 open:border-brand">
+    <details
+      id="registrar"
+      className="ui-card group mb-8 open:border-brand"
+      open={!!assignedTeacher}
+    >
       <summary className="cursor-pointer px-6 py-5 font-semibold text-brand">
         {enroll ? "Registrar matrícula" : "Asignar docente a un curso"}
       </summary>
@@ -248,12 +254,28 @@ export function AcademicOperationForm({
         </p>
         <form onSubmit={submit} className="mt-6 space-y-5" aria-busy={pending}>
           <div className="grid gap-6 xl:grid-cols-2">
+            {!enroll && assignedTeacher ? (
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold">Docente</p>
+                <p className="mt-2 break-words">{assignedTeacher.name}</p>
+                <input
+                  type="hidden"
+                  name="personId"
+                  value={assignedTeacher.id}
+                />
+              </div>
+            ) : (
+              <AcademicPicker
+                kind={enroll ? "estudiante" : "docente"}
+                name="personId"
+                label={enroll ? "Estudiante" : "Docente"}
+              />
+            )}
             <AcademicPicker
-              kind={enroll ? "estudiante" : "docente"}
-              name="personId"
-              label={enroll ? "Estudiante" : "Docente"}
+              kind="courses"
+              name="courseId"
+              label={enroll ? "Curso" : "Materia"}
             />
-            <AcademicPicker kind="courses" name="courseId" label="Curso" />
           </div>
           <label className="form-label">
             Motivo
@@ -287,6 +309,16 @@ export function AcademicOperationForm({
               </span>
             </label>
           )}
+          <button
+            className="button button-primary disabled:opacity-60"
+            disabled={pending}
+          >
+            {pending
+              ? "Guardando…"
+              : enroll
+                ? "Confirmar matrícula"
+                : "Confirmar asignación"}
+          </button>
           {feedback && (
             <p
               role="status"
@@ -303,16 +335,6 @@ export function AcademicOperationForm({
               Abrir el registro para definir módulos y acceso →
             </Link>
           )}
-          <button
-            className="button button-primary disabled:opacity-60"
-            disabled={pending}
-          >
-            {pending
-              ? "Guardando…"
-              : enroll
-                ? "Confirmar matrícula"
-                : "Confirmar asignación"}
-          </button>
         </form>
       </div>
     </details>

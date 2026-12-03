@@ -12,16 +12,26 @@ import {
 import {
   ApiCookieAuth,
   ApiOperation,
+  ApiPropertyOptional,
   ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import type { Request, Response } from 'express';
-import ExcelJS from 'exceljs';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { IdentityService } from '../identity/identity.service';
 import { IdentitySecurityService } from '../identity/identity-security.service';
+import { sendWorkbook, spreadsheetType } from './excel';
+import { progressStages } from './progress.dto';
+import { progressCte, progressStageCondition } from './progress.queries';
+import type { AcademicEnrollment } from '@esapiens/contracts';
+import {
+  EnrollmentReportQuery,
+  enrollmentOrder,
+  enrollmentParams,
+  enrollmentRows,
+} from './enrollment-report';
 
 export class ExportQuery {
   @IsIn(['administrador', 'docente'])
@@ -47,14 +57,12 @@ export class ExportQuery {
   @IsOptional()
   @IsUUID()
   courseId?: string;
-}
-
-export function excelText(value: unknown): string | number {
-  if (typeof value === 'number') return value;
-  const text = String(value ?? '')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
-    .slice(0, 32760);
-  return /^[\s\uFEFF]*[=+\-@]/u.test(text) ? `'${text}` : text;
+  @ApiPropertyOptional({
+    enum: progressStages,
+    description: 'Filtro de avance de Mis estudiantes.',
+  })
+  @IsIn(progressStages)
+  stage = 'todos';
 }
 
 @ApiTags('Exportaciones Excel')
@@ -67,12 +75,49 @@ export class ExportsController {
     private readonly security: IdentitySecurityService,
   ) {}
 
+  @Get('matriculas.xlsx')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiProduces(spreadsheetType)
+  @ApiOperation({
+    summary:
+      'Matrículas completas con los filtros y el orden del registro administrativo',
+  })
+  async enrollments(
+    @Query() query: EnrollmentReportQuery,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const user = await this.identity.authenticate(this.security.token(req));
+    this.identity.authorize(user, 'administrador', 'academic.read');
+    const { order } = enrollmentOrder(query);
+    const result = await this.db.query<AcademicEnrollment>(
+      `SELECT * FROM (${enrollmentRows}) filtered ORDER BY ${order} LIMIT 10001`,
+      enrollmentParams(query),
+    );
+    if (result.rows.length > 10000)
+      throw new BadRequestException(
+        'Hay más de 10.000 filas. Aplica filtros para descargar un archivo completo.',
+      );
+    await sendWorkbook(
+      res,
+      `esapiens-matriculas-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      'Matrículas',
+      ['Estudiante', 'Materia', 'Estado', 'Fecha de matrícula (UTC)', 'Motivo'],
+      result.rows.map((row) => [
+        row.student,
+        row.course,
+        row.status,
+        new Date(row.enrolledAt).toISOString(),
+        row.reason,
+      ]),
+    );
+  }
+
   @Get(':kind')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiProduces(
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  )
+  @ApiProduces(spreadsheetType)
   @ApiOperation({
     summary:
       'Excel de docentes o estudiantes, con filtros y alcance verificado de la sesión',
@@ -110,7 +155,8 @@ export class ExportsController {
     if (
       !(query.role === 'docente' ? enrollmentStates : accountStates).includes(
         query.state,
-      )
+      ) ||
+      (query.role !== 'docente' && query.stage !== 'todos')
     )
       throw new BadRequestException('Estado no válido para esta exportación.');
     if (query.role === 'docente' && query.courseId) {
@@ -135,16 +181,20 @@ export class ExportsController {
         'Mejor nota evaluación',
       ];
       const result = await this.db.query(
-        `SELECT c.titulo AS materia,u.nombres||' '||u.apellidos AS estudiante,u.email::text AS correo,i.estado,
-        (SELECT round(100.0*count(*) FILTER(WHERE p.completado_en IS NOT NULL)/nullif(count(*),0))::int FROM lms.lecciones l JOIN lms.modulos m ON m.id=l.modulo_id LEFT JOIN lms.progreso_lecciones p ON p.leccion_id=l.id AND p.inscripcion_id=i.id WHERE l.curso_id=c.id AND l.publicada AND m.publicado) AS progreso,
-        (SELECT round(avg(e.nota)::numeric,1)::float8 FROM (SELECT DISTINCT ON(et.tarea_id) et.nota FROM lms.entregas_tarea et JOIN lms.tareas t ON t.id=et.tarea_id WHERE et.inscripcion_id=i.id AND t.publicada ORDER BY et.tarea_id,et.numero DESC) e) AS tareas,
-        (SELECT max(e.nota)::float8 FROM lms.intentos_evaluacion e WHERE e.inscripcion_id=i.id AND e.estado='calificado') AS evaluacion
-        FROM lms.inscripciones i JOIN lms.cursos c ON c.id=i.curso_id JOIN lms.usuarios u ON u.id=i.estudiante_id
-        WHERE EXISTS(SELECT 1 FROM lms.curso_docentes d WHERE d.curso_id=c.id AND d.docente_id=$1)
-        AND ($2::text='' OR strpos(lower(u.nombres||' '||u.apellidos||' '||u.email||' '||c.titulo),lower($2))>0)
-        AND ($3::text='todos' OR i.estado=$3) AND ($4::uuid IS NULL OR c.id=$4)
-        ORDER BY lower(c.titulo),lower(u.apellidos),u.id LIMIT 10001`,
-        params,
+        `${progressCte} SELECT p.course AS materia,p.student AS estudiante,u.email::text AS correo,
+        p."enrollmentStatus" AS estado,p.percent AS progreso,p."taskAverage" AS tareas,
+        (SELECT max(e.nota)::float8 FROM lms.intentos_evaluacion e WHERE e.inscripcion_id=p.id AND e.estado='calificado') AS evaluacion
+        FROM progress p JOIN lms.usuarios u ON u.id=p.estudiante_id WHERE ${progressStageCondition}
+        ORDER BY lower(p.student),p.id LIMIT 10001`,
+        [
+          user.id,
+          'docente',
+          query.courseId ?? null,
+          query.q,
+          query.state,
+          null,
+          query.stage,
+        ],
       );
       rows = result.rows;
     } else {
@@ -190,42 +240,19 @@ export class ExportsController {
       throw new BadRequestException(
         'Hay más de 10.000 filas. Aplica filtros para descargar un archivo completo.',
       );
-    const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'E-SAPIENS';
-    const sheet = workbook.addWorksheet(
+    const title =
       query.role === 'docente'
         ? 'Mis estudiantes'
         : kind.startsWith('docentes')
           ? 'Docentes'
-          : 'Estudiantes',
-    );
-    sheet.addRow(headers);
-    for (const row of rows) sheet.addRow(Object.values(row).map(excelText));
-    sheet.views = [{ state: 'frozen', ySplit: 1 }];
-    sheet.autoFilter = {
-      from: { row: 1, column: 1 },
-      to: { row: Math.max(1, sheet.rowCount), column: headers.length },
-    };
-    sheet.getRow(1).height = 28;
-    sheet.getRow(1).eachCell((cell) => {
-      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-      cell.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: 'FF4338CA' },
-      };
-    });
-    sheet.columns.forEach((column, index) => {
-      column.width = index === 0 ? 38 : index === headers.length - 2 ? 55 : 28;
-      column.alignment = { vertical: 'top', wrapText: true };
-    });
+          : 'Estudiantes';
     const filename = `esapiens-${query.role === 'docente' ? 'mis-' : ''}${kind.replace('.xlsx', '')}-${new Date().toISOString().slice(0, 10)}.xlsx`;
-    res.setHeader(
-      'Content-Type',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    await sendWorkbook(
+      res,
+      filename,
+      title,
+      headers,
+      rows.map((row) => Object.values(row)),
     );
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.setHeader('X-Export-Rows', String(rows.length));
-    res.send(Buffer.from(await workbook.xlsx.writeBuffer()));
   }
 }

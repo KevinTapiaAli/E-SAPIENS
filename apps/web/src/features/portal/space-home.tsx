@@ -6,45 +6,15 @@ import { Icon } from "@/shared/ui/icon";
 import { ProgressBar } from "@/shared/ui/progress-bar";
 import { isAcademicCourses } from "./server";
 import { portalSpaces, spaceNavigation, type PortalSpace } from "./spaces";
-import { sectionDescriptions } from "./navigation";
+import { portalSectionLabels, sectionDescriptions } from "./navigation";
 import {
   PortalHeading,
   PortalPagination,
   PortalSearch,
   PortalUnavailable,
   StatusBadge,
+  TeacherCourseActions,
 } from "./portal-ui";
-
-export function SpaceChoices({ role }: { role: WorkspaceRole }) {
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {(["gestion", "aula"] as const).map((space, index) => (
-        <Link
-          key={space}
-          href={`/portal/${role}/${space}`}
-          prefetch={false}
-          className="group ui-card portal-shortcut flex min-h-48 flex-col p-5"
-        >
-          <div className="mb-4 flex items-center justify-between">
-            <span
-              className={`flex h-14 w-14 items-center justify-center rounded-2xl ${index === 0 ? "bg-brand-soft text-brand" : "bg-accent-soft text-accent"}`}
-            >
-              <Icon name={portalSpaces[space].icon} className="h-7 w-7" />
-            </span>
-            <span className="text-sm text-muted">0{index + 1}</span>
-          </div>
-          <h2 className="text-xl font-semibold">{portalSpaces[space].title}</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            {portalSpaces[space].description}
-          </p>
-          <span className="mt-5 inline-flex items-center gap-2 font-semibold text-brand">
-            Entrar {index === 0 ? "a gestión" : "al aula"} <Icon name="arrow" />
-          </span>
-        </Link>
-      ))}
-    </div>
-  );
-}
 
 export function SpaceHome({
   role,
@@ -55,66 +25,42 @@ export function SpaceHome({
   user: SessionUser;
   space: PortalSpace;
 }) {
-  const links = spaceNavigation(role, user, space).filter(
-    (i) => !["resumen", "cuenta"].includes(i.section),
-  );
+  const links = spaceNavigation(role, user, space)
+    .filter(
+      (item) =>
+        item.section !== "resumen" &&
+        (space !== "aula" || item.section !== "cursos"),
+    )
+    .slice(0, 3);
   return (
     <>
       <PortalHeading
-        eyebrow={
-          space === "gestion"
-            ? "Trámites y consultas"
-            : "Aprendizaje y actividades"
-        }
         title={portalSpaces[space].title}
-        description={
-          space === "gestion"
-            ? "Consulta tus materias, gestiona inscripciones y revisa pagos. Para estudiar o trabajar en tareas, cambia al Aula virtual."
-            : "Selecciona una materia para abrir sus contenidos, entregar o revisar tareas y consultar evaluaciones."
-        }
+        description={portalSpaces[space].description}
       />
-      <nav
-        aria-label="Accesos principales"
-        className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-      >
-        {links.slice(0, 3).map((item) => (
-          <Link
-            key={item.section}
-            href={item.href}
-            prefetch={false}
-            className="ui-card portal-shortcut p-4"
-          >
-            <span className="flex items-center gap-3 font-semibold">
-              <Icon name={item.icon} />
-              {item.label}
-              <Icon name="arrow" className="ml-auto h-4 w-4" />
-            </span>
-            <p className="mt-3 text-sm text-muted">
-              {sectionDescriptions[item.section]}
-            </p>
-          </Link>
-        ))}
-      </nav>
-      {links.length > 3 && (
-        <details className="portal-disclosure mb-6">
-          <summary>Ver todas las opciones ({links.length})</summary>
-          <nav
-            aria-label="Opciones adicionales"
-            className="divide-y divide-line rounded-lg border border-line bg-surface"
-          >
-            {links.slice(3).map((item) => (
-              <Link
-                key={item.section}
-                href={item.href}
-                className="flex min-h-11 items-center gap-3 p-3 text-sm font-medium text-brand hover:bg-brand-soft"
-              >
+      {links.length > 0 && (
+        <nav
+          aria-label="Accesos principales"
+          className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          {links.map((item) => (
+            <Link
+              key={item.section}
+              href={item.href}
+              prefetch={false}
+              className="ui-card portal-shortcut p-4"
+            >
+              <span className="flex items-center gap-3 font-semibold">
                 <Icon name={item.icon} />
                 {item.label}
                 <Icon name="arrow" className="ml-auto h-4 w-4" />
-              </Link>
-            ))}
-          </nav>
-        </details>
+              </span>
+              <p className="mt-3 text-sm text-muted">
+                {sectionDescriptions[item.section]}
+              </p>
+            </Link>
+          ))}
+        </nav>
       )}
     </>
   );
@@ -141,17 +87,14 @@ export async function SpaceCourses({
     isAcademicCourses,
   );
   const base = `/portal/${role}/${aula ? "aula" : "materias"}`;
+  const Heading = aula ? "h2" : "h1";
   return (
     <section
       aria-label={aula ? "Materias del aula" : "Registro académico de materias"}
     >
-      <h2 className="mb-4 text-xl font-semibold">
-        {aula
-          ? "Elige una materia"
-          : role === "estudiante"
-            ? "Materias inscritas"
-            : "Registro de materias"}
-      </h2>
+      <Heading className="mb-4 text-xl font-semibold">
+        {aula ? "Elige una materia" : portalSectionLabels.courseRegistry}
+      </Heading>
       <PortalSearch
         q={typeof q === "string" ? q : ""}
         placeholder="Buscar materia o categoría"
@@ -160,8 +103,11 @@ export async function SpaceCourses({
         <p className="mb-5 text-sm text-muted">
           Aquí aparecen tus matrículas. Las solicitudes pendientes todavía no
           habilitan el aula.{" "}
-          <Link className="text-link" href="/portal/estudiante/inscripciones">
-            Consultar mis solicitudes
+          <Link
+            className="text-link"
+            href="/portal/estudiante/oferta#solicitudes"
+          >
+            {portalSectionLabels.enrollmentRequests}
           </Link>
         </p>
       )}
@@ -177,7 +123,7 @@ export async function SpaceCourses({
                   className="text-link mt-3 inline-flex min-h-11 items-center"
                   href="/portal/estudiante/oferta"
                 >
-                  Consultar oferta académica
+                  {portalSectionLabels.offerings}
                 </Link>
               )}
             </div>
@@ -218,7 +164,11 @@ export async function SpaceCourses({
                     )}
                   </div>
                 )}
-                {aula ? (
+                {role === "docente" ? (
+                  <div className="mt-5">
+                    <TeacherCourseActions courseId={course.id} />
+                  </div>
+                ) : aula ? (
                   <div className="mt-5 grid gap-2 sm:grid-cols-2">
                     <Link
                       className="button button-primary"

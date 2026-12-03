@@ -7,10 +7,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { SessionUser } from '@esapiens/contracts';
+import { activePlan } from '../../common/course-plans';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { IdentityService } from '../identity/identity.service';
 import { AcademicListQuery } from './academic.dto';
 import {
+  CommerceListQuery,
   CreateOrderDto,
   CreatePlanDto,
   ReportPaymentDto,
@@ -38,24 +40,34 @@ export class CommerceService {
       );
     return text;
   }
-  async plans(user: SessionUser, q: AcademicListQuery) {
-    this.student(user);
+  private async listPublishedPlans(q: CommerceListQuery) {
     const result = await this.db.query(
-      `SELECT p.id,p.nombre AS name,p.descripcion AS description,p.precio::text AS price,p.moneda AS currency,p.dias_acceso AS days
-       FROM lms.planes_acceso p WHERE p.activo AND p.precio>0 AND ($1::uuid IS NULL OR p.id>$1)
-       AND EXISTS(SELECT 1 FROM lms.plan_modulos pm WHERE pm.plan_id=p.id)
-       AND NOT EXISTS(SELECT 1 FROM lms.plan_modulos pm JOIN lms.modulos m ON m.id=pm.modulo_id
-         JOIN lms.cursos c ON c.id=m.curso_id WHERE pm.plan_id=p.id AND (NOT m.publicado OR c.estado<>'publicado'))
+      `SELECT p.id,p.nombre AS name,p.descripcion AS description,p.precio::text AS price,p.moneda AS currency,p.dias_acceso AS days,
+       ARRAY(SELECT DISTINCT c.titulo FROM lms.plan_modulos pm JOIN lms.modulos m ON m.id=pm.modulo_id
+         JOIN lms.cursos c ON c.id=m.curso_id WHERE pm.plan_id=p.id ORDER BY c.titulo) AS courses
+       FROM lms.planes_acceso p WHERE ${activePlan} AND ($1::uuid IS NULL OR p.id>$1)
+       AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM lms.plan_modulos pm JOIN lms.modulos m ON m.id=pm.modulo_id
+         WHERE pm.plan_id=p.id AND m.curso_id=$3))
        ORDER BY p.id LIMIT $2`,
-      [q.cursor ?? null, q.limit + 1],
+      [q.cursor ?? null, q.limit + 1, q.courseId ?? null],
     );
     return {
       items: result.rows.slice(0, q.limit),
       nextCursor:
         result.rows.length > q.limit ? result.rows[q.limit - 1].id : null,
+    };
+  }
+  async plans(user: SessionUser, q: CommerceListQuery) {
+    this.student(user);
+    return {
+      ...(await this.listPublishedPlans(q)),
       instructions:
         this.config.get<string>('PAYMENT_INSTRUCTIONS')?.trim() || null,
     };
+  }
+  async publishedPlans(user: SessionUser, q: CommerceListQuery) {
+    this.admin(user);
+    return this.listPublishedPlans(q);
   }
   async createPlan(user: SessionUser, dto: CreatePlanDto) {
     this.admin(user);
@@ -114,16 +126,24 @@ export class CommerceService {
           id: dto.operationId,
         };
       }
-      const plan = await c.query(
-        `SELECT p.id FROM lms.planes_acceso p WHERE p.id=$1 AND p.activo AND p.precio>0
-        AND EXISTS(SELECT 1 FROM lms.plan_modulos WHERE plan_id=p.id)
-        AND NOT EXISTS(SELECT 1 FROM lms.plan_modulos pm JOIN lms.modulos m ON m.id=pm.modulo_id
-        JOIN lms.cursos curso ON curso.id=m.curso_id WHERE pm.plan_id=p.id AND (NOT m.publicado OR curso.estado<>'publicado'))
-        FOR SHARE`,
+      const plan = await c.query<{ price: string; currency: string }>(
+        `SELECT p.precio::text AS price,p.moneda AS currency FROM lms.planes_acceso p
+        WHERE p.id=$1 AND ${activePlan} AND p.precio>0 FOR SHARE OF p`,
         [dto.planId],
       );
       if (!plan.rowCount)
         throw new NotFoundException('El plan ya no está disponible.');
+      if (
+        (dto.expectedPrice !== undefined &&
+          plan.rows[0].price !== dto.expectedPrice) ||
+        (dto.expectedCurrency !== undefined &&
+          plan.rows[0].currency !== dto.expectedCurrency)
+      )
+        throw new ConflictException({
+          code: 'PLAN_PRICE_CHANGED',
+          message:
+            'El importe del plan cambió. Actualiza la página y revisa el precio vigente.',
+        });
       const pending = await c.query(
         `SELECT o.id FROM lms.ordenes o JOIN lms.orden_detalles d ON d.orden_id=o.id
         WHERE o.usuario_id=$1 AND d.plan_id=$2 AND o.estado='pendiente' AND o.vence_en>now() LIMIT 1`,
@@ -146,16 +166,22 @@ export class CommerceService {
       };
     });
   }
-  async orders(user: SessionUser, q: AcademicListQuery) {
+  async orders(user: SessionUser, q: CommerceListQuery) {
     this.student(user);
     const r = await this.db.query(
       `SELECT o.id,o.numero::text AS number,o.estado AS status,o.vence_en AS "expiresAt",
       o.moneda AS currency,coalesce((SELECT sum(d.precio-d.descuento)::text FROM lms.orden_detalles d WHERE d.orden_id=o.id),'0.00') AS total,
-      (SELECT string_agg(d.descripcion,', ') FROM lms.orden_detalles d WHERE d.orden_id=o.id) AS description,
+      (SELECT string_agg(d.descripcion,', ' ORDER BY d.id) FROM lms.orden_detalles d WHERE d.orden_id=o.id) AS description,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('name',d.descripcion,'days',d.dias_acceso) ORDER BY d.id)
+        FROM lms.orden_detalles d WHERE d.orden_id=o.id),'[]'::jsonb) AS "planDetails",
+      ARRAY(SELECT DISTINCT c.titulo FROM lms.orden_detalles d JOIN lms.orden_detalle_modulos om ON om.detalle_id=d.id
+        JOIN lms.cursos c ON c.id=om.curso_id WHERE d.orden_id=o.id ORDER BY c.titulo) AS courses,
       (SELECT p.estado FROM lms.pagos p WHERE p.orden_id=o.id ORDER BY p.created_at DESC,p.id DESC LIMIT 1) AS "paymentStatus",
       (SELECT p.motivo_revision FROM lms.pagos p WHERE p.orden_id=o.id ORDER BY p.created_at DESC,p.id DESC LIMIT 1) AS "reviewReason"
-      FROM lms.ordenes o WHERE o.usuario_id=$1 AND ($2::uuid IS NULL OR o.id>$2) ORDER BY o.id LIMIT $3`,
-      [user.id, q.cursor ?? null, q.limit + 1],
+      FROM lms.ordenes o WHERE o.usuario_id=$1 AND ($2::uuid IS NULL OR o.id>$2)
+        AND ($4::uuid IS NULL OR EXISTS(SELECT 1 FROM lms.orden_detalles d JOIN lms.orden_detalle_modulos om ON om.detalle_id=d.id
+          WHERE d.orden_id=o.id AND om.curso_id=$4)) ORDER BY o.id LIMIT $3`,
+      [user.id, q.cursor ?? null, q.limit + 1, q.courseId ?? null],
     );
     return {
       items: r.rows.slice(0, q.limit),

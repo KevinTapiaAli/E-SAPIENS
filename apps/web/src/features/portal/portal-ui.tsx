@@ -13,17 +13,21 @@ export function PortalHeading({
 }: {
   eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
 }) {
   return (
-    <div className="portal-heading mb-6">
+    <div className="portal-heading mb-4 sm:mb-5">
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+      <h1
+        className={`break-words text-2xl font-semibold tracking-tight sm:text-3xl ${eyebrow ? "mt-1" : ""}`}
+      >
         {title}
       </h1>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-        {description}
-      </p>
+      {description && (
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
+          {description}
+        </p>
+      )}
     </div>
   );
 }
@@ -58,12 +62,63 @@ export function StatusBadge({ status }: { status: string }) {
     </span>
   );
 }
+export function TeacherCourseActions({
+  courseId,
+  includeAccess = false,
+}: {
+  courseId: string;
+  includeAccess?: boolean;
+}) {
+  const course = `/portal/docente/cursos/${courseId}`;
+  return (
+    <div className="grid gap-2">
+      <Link href={course} className="button button-primary justify-self-start">
+        Abrir aula <Icon name="arrow" />
+      </Link>
+      <div className="flex flex-wrap gap-2">
+        {includeAccess && (
+          <Link
+            href={`${course}/acceso`}
+            className="button button-secondary"
+            prefetch={false}
+          >
+            Gestionar acceso
+          </Link>
+        )}
+        <Link
+          href={`${course}/tareas`}
+          className="button button-secondary"
+          prefetch={false}
+        >
+          Tareas
+        </Link>
+        <Link
+          href={`${course}/evaluaciones`}
+          className="button button-secondary"
+          prefetch={false}
+        >
+          Evaluaciones
+        </Link>
+        <Link
+          href={`${course}/materiales`}
+          className="button button-secondary"
+          prefetch={false}
+        >
+          Materiales
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function CourseCards({
   courses,
   role,
+  teacherAccess = false,
 }: {
   courses: AcademicCourse[];
   role: WorkspaceRole;
+  teacherAccess?: boolean;
 }) {
   if (!courses.length)
     return (
@@ -190,6 +245,14 @@ export function CourseCards({
               </Link>
             </div>
           )}
+          {role === "docente" && (
+            <div className="px-5 pb-4">
+              <TeacherCourseActions
+                courseId={course.id}
+                includeAccess={teacherAccess}
+              />
+            </div>
+          )}
           {role !== "estudiante" && (
             <div className="px-5 pb-5">
               <Link
@@ -197,16 +260,6 @@ export function CourseCards({
                 href={`/portal/${role}/seguimiento?courseId=${course.id}`}
               >
                 Ver estudiantes y avance <Icon name="arrow" />
-              </Link>
-            </div>
-          )}
-          {role === "docente" && (
-            <div className="px-5 pb-5">
-              <Link
-                href={`/portal/docente/cursos/${course.id}`}
-                className="button button-primary w-full"
-              >
-                Gestionar materiales y tareas <Icon name="arrow" />
               </Link>
             </div>
           )}

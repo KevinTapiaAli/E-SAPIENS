@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { AcademicReport } from "@esapiens/contracts";
+import { HorizontalBar } from "@/shared/ui/horizontal-bar";
 
 const colors = ["#64748b", "#b45309", "#6552b4", "#087f72"];
 export function ReportCharts({
@@ -52,13 +53,8 @@ export function ReportCharts({
                 <span>{d.label}</span>
                 <strong>{d.value ?? "—"}</strong>
               </span>
-              <span className="mt-2 block h-3 overflow-hidden rounded-full bg-surface-soft">
-                <span
-                  className="block h-full rounded-full bg-brand"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, d.value ?? 0))}%`,
-                  }}
-                />
+              <span className="mt-2 block">
+                <HorizontalBar value={d.value ?? 0} />
               </span>
             </button>
           ))}
@@ -135,9 +131,7 @@ export function ReportCharts({
                 r="5"
                 fill="currentColor"
               >
-                <title>
-                  {d.label}: {d.value}
-                </title>
+                <title>{`${d.label}: ${d.value}`}</title>
               </circle>
               <text
                 x={30 + i * 55}

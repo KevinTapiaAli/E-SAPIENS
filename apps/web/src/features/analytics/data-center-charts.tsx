@@ -1,4 +1,5 @@
 import type { ExecutiveDashboard } from "@esapiens/contracts";
+import { HorizontalBar } from "@/shared/ui/horizontal-bar";
 
 const colors = ["var(--brand)", "#b45309", "#6552b4", "#087f72"];
 export function DataBars({
@@ -30,14 +31,8 @@ export function DataBars({
                 <span className="break-words">{p.label}</span>
                 <strong className="tabular-nums">{p.value ?? "—"}</strong>
               </div>
-              <div
-                aria-hidden
-                className="mt-2 h-3 overflow-hidden rounded-full bg-surface-soft"
-              >
-                <div
-                  className="h-full rounded-full bg-brand"
-                  style={{ width: `${(100 * (p.value ?? 0)) / max}%` }}
-                />
+              <div className="mt-2">
+                <HorizontalBar value={p.value ?? 0} max={max} />
               </div>
             </li>
           ))}
@@ -146,9 +141,7 @@ export function DataTrend({
               r="2"
               fill="currentColor"
             >
-              <title>
-                {p.day}: {p.visitors} visitantes
-              </title>
+              <title>{`${p.day}: ${p.visitors} visitantes`}</title>
             </circle>
           ),
         )}

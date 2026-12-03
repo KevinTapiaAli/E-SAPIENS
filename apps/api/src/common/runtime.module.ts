@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { GlobalExceptionFilter } from './http/filters/global-exception.filter';
+import { normalizeRequestId } from './http/request-context';
 
 @Global()
 @Module({
@@ -18,21 +18,18 @@ import { GlobalExceptionFilter } from './http/filters/global-exception.filter';
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        const isProduction =
-          configService.get<string>('NODE_ENV') === 'production';
+        const prettyLogging =
+          configService.get<string>('NODE_ENV') !== 'production' &&
+          configService.get<string>('APP_ENV') !== 'compose-demo';
 
         return {
           pinoHttp: {
-            level: isProduction ? 'info' : 'debug',
+            level: prettyLogging ? 'debug' : 'info',
 
             genReqId: (req: IncomingMessage, res: ServerResponse) => {
-              const incomingRequestId = req.headers['x-request-id'];
-
-              const requestId =
-                typeof incomingRequestId === 'string' &&
-                /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(incomingRequestId)
-                  ? incomingRequestId
-                  : randomUUID();
+              const requestId = normalizeRequestId(
+                res.getHeader('X-Request-Id') ?? req.headers['x-request-id'],
+              );
 
               res.setHeader('X-Request-Id', requestId);
 
@@ -41,7 +38,7 @@ import { GlobalExceptionFilter } from './http/filters/global-exception.filter';
 
             redact: {
               paths: [
-                'req.headers.authorization',
+                'req.headers',
                 'req.headers["x-internal-service-token"]',
                 'req.headers.cookie',
                 'req.headers["x-esapiens-visitor"]',
@@ -56,16 +53,16 @@ import { GlobalExceptionFilter } from './http/filters/global-exception.filter';
                 configService.get<string>('SERVICE_NAME') ?? 'esapiens-api',
             }),
 
-            transport: isProduction
-              ? undefined
-              : {
+            transport: prettyLogging
+              ? {
                   target: 'pino-pretty',
                   options: {
                     colorize: true,
                     singleLine: true,
                     translateTime: 'SYS:standard',
                   },
-                },
+                }
+              : undefined,
           },
         };
       },

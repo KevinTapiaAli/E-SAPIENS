@@ -28,6 +28,22 @@ const courseSchema: SchemaObject = {
     level: { type: 'string', example: 'inicial' },
     language: { type: 'string', example: 'es' },
     durationHours: { type: 'number', example: 12 },
+    offers: {
+      type: 'array',
+      description:
+        'Planes activos con módulos publicados. Vacío cuando no hay oferta disponible.',
+      items: {
+        type: 'object',
+        required: ['id', 'name', 'price', 'currency', 'days'],
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          name: { type: 'string' },
+          price: { type: 'string', example: '120.00' },
+          currency: { type: 'string', enum: ['BOB', 'USD'] },
+          days: { type: 'integer' },
+        },
+      },
+    },
   },
 };
 

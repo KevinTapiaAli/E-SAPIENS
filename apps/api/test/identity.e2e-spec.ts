@@ -13,21 +13,29 @@ import { DatabaseService } from '../src/infrastructure/database/database.service
 import { RedisService } from '../src/infrastructure/redis/redis.service';
 import { hashPassword } from '../src/modules/identity/password';
 import { tokenDigest } from '../src/modules/identity/identity-security.service';
+import { decodeJwt, SignJWT } from 'jose';
+import { SessionJwtService } from '../src/modules/identity/session-jwt.service';
 
 describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
   let app: INestApplication;
   let db: Client;
   let origin: string;
+  let signingKey: Uint8Array;
   const marker = `identity-${randomUUID()}`;
   const password = randomBytes(24).toString('hex');
   const identities = {
     estudiante: { id: randomUUID(), email: `${marker}-student@example.test` },
     docente: { id: randomUUID(), email: `${marker}-teacher@example.test` },
     administrador: { id: randomUUID(), email: `${marker}-admin@example.test` },
+    administrador_general: {
+      id: randomUUID(),
+      email: `${marker}-general@example.test`,
+    },
   };
   let studentCookie: string;
   let teacherCookie: string;
   let adminCookie: string;
+  let generalCookie: string;
   let newStudentId: string;
   const registeredEmail = `${marker}-new@example.test`;
   const ownCourse = randomUUID();
@@ -90,6 +98,10 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     )
       throw new Error('Identity E2E requires a local test database.');
     origin = new URL(config.getOrThrow<string>('APP_URL')).origin;
+    signingKey = Buffer.from(
+      config.getOrThrow<string>('SESSION_JWT_SECRET'),
+      'hex',
+    );
     db = new Client({
       connectionString: url.toString(),
       connectionTimeoutMillis: 3000,
@@ -150,6 +162,7 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
       if (role === 'estudiante') studentCookie = cookie;
       if (role === 'docente') teacherCookie = cookie;
       if (role === 'administrador') adminCookie = cookie;
+      if (role === 'administrador_general') generalCookie = cookie;
     }
   }, 30000);
 
@@ -164,7 +177,7 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     }
   });
 
-  it('requiere sesión y bloquea accesos cruzados entre los tres perfiles', async () => {
+  it('admite los cuatro roles y bloquea accesos cruzados entre sus portales', async () => {
     await get('me').expect(401);
     await get('dashboard/administrador', studentCookie).expect(403);
     await get('dashboard/docente', studentCookie).expect(403);
@@ -172,6 +185,10 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     await get('dashboard/estudiante', adminCookie).expect(403);
     await get('pending', teacherCookie).expect(403);
     await get('dashboard/administrador', adminCookie).expect(200);
+    const general = await get('dashboard/administrador', generalCookie).expect(
+      200,
+    );
+    expect(general.body.user.roles).toEqual(['administrador_general']);
   });
 
   it('solo consulta inscripciones propias y cursos asignados, sin hashes ni tokens', async () => {
@@ -203,6 +220,13 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
       .set('Sec-Fetch-Site', 'cross-site')
       .send({})
       .expect(403);
+    const blocked = await post('logout')
+      .set('Cookie', studentCookie)
+      .set('Sec-Fetch-Site', 'same-site')
+      .send({})
+      .expect(403);
+    expect(blocked.body.code).toBe('ORIGIN_NOT_ALLOWED');
+    await get('me', studentCookie).expect(200);
     await post('login')
       .send({
         email: identities.estudiante.email,
@@ -243,11 +267,11 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     const login = await post('login')
       .send({ email: registeredEmail, password })
       .expect(403);
-    expect(login.body.error.code).toBe('ACCOUNT_NOT_APPROVED');
+    expect(login.body.code).toBe('ACCOUNT_NOT_APPROVED');
     const wrong = await post('login')
       .send({ email: registeredEmail, password: 'incorrecta' })
       .expect(401);
-    expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(wrong.body.code).toBe('INVALID_CREDENTIALS');
   });
 
   it('autoriza revisión solo al administrador, registra auditoría y permite el acceso aprobado', async () => {
@@ -282,7 +306,7 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     enrolledCookie = cookieFrom(login.headers);
   });
 
-  it('emite cookies HttpOnly/SameSite y almacena solo el digest, rota y revoca la sesión', async () => {
+  it('emite un JWT en la cookie y guarda solo su digest, rota y revoca la sesión', async () => {
     const login = await post('login')
       .set('Cookie', studentCookie)
       .send({ email: identities.estudiante.email, password })
@@ -293,14 +317,32 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     expect(login.headers['set-cookie'][0]).toContain('SameSite=Lax');
     expect(login.headers['cache-control']).toBe('no-store');
     const token = newCookie.split('=')[1];
+    const claims = decodeJwt(token);
+    expect(claims).toMatchObject({
+      iss: origin,
+      aud: 'esapiens-portal',
+      sub: identities.estudiante.id,
+    });
+    expect(login.body).not.toHaveProperty('token');
     const stored = await db.query(
-      'SELECT token_hash FROM lms.sesiones WHERE token_hash=$1',
+      'SELECT id, token_hash, extract(epoch from vence_en)::float8 AS expiry FROM lms.sesiones WHERE token_hash=$1',
       [tokenDigest(token)],
     );
-    expect(stored.rows[0].token_hash).not.toEqual(token);
+    expect(stored.rows[0]).toEqual({
+      id: claims.jti,
+      token_hash: tokenDigest(token),
+      expiry: claims.exp,
+    });
     await get('me', studentCookie).expect(401);
     await get('me', newCookie).expect(200);
-    await post('logout').set('Cookie', newCookie).send({}).expect(200);
+    const logout = await post('logout')
+      .set('Cookie', newCookie)
+      .send({})
+      .expect(200);
+    expect(logout.headers['set-cookie'][0]).toContain(
+      `${newCookie.split('=', 1)[0]}=;`,
+    );
+    expect(logout.headers['set-cookie'][0]).toContain('HttpOnly');
     await get('me', newCookie).expect(401);
     studentCookie = cookieFrom(
       (
@@ -309,6 +351,51 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
           .expect(200)
       ).headers,
     );
+  });
+
+  it('rechaza el token opaco aun cuando su fila siga vigente durante la transición', async () => {
+    const opaque = randomBytes(32).toString('hex');
+    await db.query(
+      "INSERT INTO lms.sesiones(usuario_id,token_hash,vence_en) VALUES($1,$2,now()+interval '1 hour')",
+      [identities.estudiante.id, tokenDigest(opaque)],
+    );
+    const result = await get(
+      'me',
+      `${studentCookie.split('=', 1)[0]}=${opaque}`,
+    )
+      .expect('Content-Type', /application\/problem\+json/)
+      .expect(401);
+    expect(result.body).toMatchObject({
+      status: 401,
+      code: 'UNAUTHORIZED',
+      requestId: result.headers['x-request-id'],
+    });
+  });
+
+  it('rechaza un JWT vencido con fila activa y un JWT firmado sin fila de sesión', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const sessionId = randomUUID();
+    const expired = await new SignJWT({})
+      .setProtectedHeader({ alg: 'HS256', typ: 'esapiens-session+jwt' })
+      .setIssuer(origin)
+      .setAudience('esapiens-portal')
+      .setSubject(identities.estudiante.id)
+      .setJti(sessionId)
+      .setIssuedAt(now - 15)
+      .setExpirationTime(now - 1)
+      .sign(signingKey);
+    await db.query(
+      "INSERT INTO lms.sesiones(id,usuario_id,token_hash,vence_en) VALUES($1,$2,$3,now()+interval '1 hour')",
+      [sessionId, identities.estudiante.id, tokenDigest(expired)],
+    );
+    const unregistered = await app
+      .get(SessionJwtService)
+      .issue(identities.estudiante.id);
+    for (const token of [expired, unregistered.token]) {
+      await get('me', `${studentCookie.split('=', 1)[0]}=${token}`)
+        .expect('Content-Type', /application\/problem\+json/)
+        .expect(401);
+    }
   });
 
   it('revoca acceso al suspender usuario, caducar sesión o retirar permisos', async () => {
@@ -333,6 +420,29 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     await db.query('RELEASE SAVEPOINT remove_permission');
   });
 
+  it('lee el nuevo rol para una sesión JWT que sigue vigente', async () => {
+    await db.query('SAVEPOINT change_role');
+    try {
+      await db.query('DELETE FROM lms.usuario_roles WHERE usuario_id=$1', [
+        identities.estudiante.id,
+      ]);
+      await db.query(
+        "INSERT INTO lms.usuario_roles(usuario_id,rol_id) SELECT $1,id FROM lms.roles WHERE codigo='docente'",
+        [identities.estudiante.id],
+      );
+      const current = await get('me', studentCookie).expect(200);
+      expect(current.body.roles).toEqual(['docente']);
+      await get('dashboard/docente', studentCookie).expect(200);
+      await get('dashboard/estudiante', studentCookie)
+        .expect('Content-Type', /application\/problem\+json/)
+        .expect(403);
+    } finally {
+      await db.query('ROLLBACK TO SAVEPOINT change_role');
+      await db.query('RELEASE SAVEPOINT change_role');
+    }
+    await get('dashboard/estudiante', studentCookie).expect(200);
+  });
+
   it('actualiza bcrypt legado a Argon2id tras credenciales correctas', async () => {
     const encoded = await bcryptHash(password, 10);
     await db.query('UPDATE lms.usuarios SET password_hash=$2 WHERE id=$1', [
@@ -355,7 +465,7 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     for (let i = 0; i < 10; i++)
       await post('login').send({ email, password }).expect(401);
     const limited = await post('login').send({ email, password }).expect(429);
-    expect(limited.body.error.code).toBe('AUTH_RATE_LIMITED');
+    expect(limited.body.code).toBe('AUTH_RATE_LIMITED');
   });
 
   const academicGet = (path: string, cookie = adminCookie) =>
@@ -485,7 +595,7 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
       .send({ ...dto, personId: newStudentId })
       .expect(409);
     const unreviewed = await academicPost('assignments').send(dto).expect(409);
-    expect(unreviewed.body.error.code).toBe('TEACHER_QUALIFICATION_REQUIRED');
+    expect(unreviewed.body.code).toBe('TEACHER_QUALIFICATION_REQUIRED');
     await db.query(
       'UPDATE lms.perfiles_docentes SET revision_formacion=$2,revisado_por=$3,revisado_en=now() WHERE usuario_id=$1',
       [

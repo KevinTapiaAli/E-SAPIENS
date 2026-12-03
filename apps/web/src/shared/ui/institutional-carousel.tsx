@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import { Icon, type IconName } from "@/shared/ui/icon";
+import { Icon } from "@/shared/ui/icon";
+import { BrandLogo, type BrandVariant } from "@/shared/ui/brand-logo";
 import styles from "./institutional-carousel.module.css";
 
 const slides: {
@@ -9,7 +10,7 @@ const slides: {
   title: string;
   description: string;
   detail: string;
-  icon: IconName;
+  variant: BrandVariant;
 }[] = [
   {
     label: "Nuestra misión",
@@ -17,7 +18,7 @@ const slides: {
     description:
       "Crear un espacio de formación claro y accesible, donde estudiantes y docentes encuentren recursos para aprender, compartir y aplicar lo que saben.",
     detail: "Aprendizaje con propósito",
-    icon: "book",
+    variant: "premium",
   },
   {
     label: "Nuestra visión",
@@ -25,7 +26,7 @@ const slides: {
     description:
       "Impulsar una educación que conecte la curiosidad con nuevas oportunidades, respete distintos ritmos y convierta el aprendizaje en un hábito para toda la vida.",
     detail: "Conocimiento que abre caminos",
-    icon: "users",
+    variant: "vertical",
   },
   {
     label: "Nuestro compromiso",
@@ -33,7 +34,7 @@ const slides: {
     description:
       "Reunir cursos, recursos y acompañamiento en un mismo lugar, con objetivos comprensibles, organización y una experiencia centrada en las personas.",
     detail: "Personas, educación y tecnología",
-    icon: "monitor",
+    variant: "monochrome",
   },
 ];
 
@@ -165,12 +166,10 @@ export function InstitutionalCarousel() {
                 {slide.detail}
               </p>
             </div>
-            <div className={styles.illustration} aria-hidden="true">
-              <span className={styles.symbol}>
-                <Icon name={slide.icon} className="h-16 w-16" />
-              </span>
-              <span className={styles.wordmark}>E-SAPIENS</span>
-              <span className={styles.caption}>Un espacio para crecer</span>
+            <div
+              className={`${styles.illustration} ${slide.variant === "monochrome" ? "bg-institutional" : "bg-brand-soft"}`}
+            >
+              <BrandLogo variant={slide.variant} decorative />
             </div>
           </div>
         ))}
