@@ -15,6 +15,7 @@ export const servicePorts = {
   analytics: 4002,
   identity: 4003,
   academic: 4004,
+  payments: 4005,
 } as const;
 export type ServiceName = keyof typeof servicePorts;
 

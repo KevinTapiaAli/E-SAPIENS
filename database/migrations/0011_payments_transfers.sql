@@ -1,0 +1,5 @@
+ALTER TABLE lms.pagos
+  ADD COLUMN IF NOT EXISTS comprobante_nombre VARCHAR(255) NULL,
+  ADD COLUMN IF NOT EXISTS comprobante_mime VARCHAR(100) NULL,
+  ADD COLUMN IF NOT EXISTS comprobante_datos BYTEA NULL,
+  ADD COLUMN IF NOT EXISTS comprobante_subido_en TIMESTAMPTZ NULL;

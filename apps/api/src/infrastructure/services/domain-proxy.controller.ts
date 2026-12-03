@@ -20,11 +20,20 @@ import { ServiceClient, type ServiceName } from './service-client';
 export class DomainProxyController {
   constructor(private readonly client: ServiceClient) {}
 
-  @All(['identity', 'identity/*path', 'academic', 'academic/*path'])
+  @All([
+    'identity',
+    'identity/*path',
+    'academic',
+    'academic/*path',
+    'payments',
+    'payments/*path',
+  ])
   async forward(@Req() req: Request, @Res() res: Response) {
     // Resolve against a fixed origin, reject normalization into another domain.
     const url = new URL(req.originalUrl, 'http://gateway');
-    const match = /^\/api\/v1\/(identity|academic)(?:\/|$)/.exec(url.pathname);
+    const match = /^\/api\/v1\/(identity|academic|payments)(?:\/|$)/.exec(
+      url.pathname,
+    );
     if (
       url.origin !== 'http://gateway' ||
       !match ||

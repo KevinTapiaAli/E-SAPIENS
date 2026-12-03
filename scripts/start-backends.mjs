@@ -37,6 +37,7 @@ for (const name of [
   "analytics-main",
   "identity-main",
   "academic-main",
+  "payments-main",
   "main",
 ]) {
   const args = compiled

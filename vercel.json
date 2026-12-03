@@ -46,6 +46,12 @@
           "service": "academic",
           "format": "url",
           "env": "ACADEMIC_SERVICE_URL"
+        },
+        {
+          "type": "service",
+          "service": "payments",
+          "format": "url",
+          "env": "PAYMENTS_SERVICE_URL"
         }
       ],
       "buildCommand": "pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-gateway --incremental false",
@@ -78,6 +84,12 @@
       "framework": "nestjs",
       "entrypoint": "index.cjs",
       "buildCommand": "pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-academic --incremental false"
+    },
+    "payments": {
+      "root": "apps/service-payments",
+      "framework": "nestjs",
+      "entrypoint": "index.cjs",
+      "buildCommand": "pnpm --filter esapiens-api exec tsc -p tsconfig.build.json --outDir dist-payments --incremental false"
     }
   },
   "rewrites": [

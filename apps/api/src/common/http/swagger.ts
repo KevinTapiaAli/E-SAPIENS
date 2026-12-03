@@ -70,7 +70,7 @@ export function mergeApiDocuments(
   const result: OpenAPIObject = structuredClone(base);
   for (const document of documents) {
     for (const [path, item] of Object.entries(document.paths)) {
-      if (/^\/api\/v1\/(identity|academic)(\/|$)/.test(path))
+      if (/^\/api\/v1\/(identity|academic|payments)(\/|$)/.test(path))
         result.paths[path] = item;
     }
     result.components = {
@@ -94,7 +94,7 @@ export function setupApiSwagger(app: INestApplication) {
         if (!cached || cached.until < Date.now()) {
           const client = app.get(ServiceClient);
           const documents = await Promise.all(
-            (['identity', 'academic'] as const).map((service) =>
+            (['identity', 'academic', 'payments'] as const).map((service) =>
               client.request<OpenAPIObject>(service, 'internal/openapi'),
             ),
           );
