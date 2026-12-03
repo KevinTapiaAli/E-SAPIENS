@@ -7,6 +7,7 @@ export type Plan = {
   price: string;
   currency: string;
   days: number;
+  courses?: string[];
 };
 export type Plans = PublicPage<Plan> & { instructions: string | null };
 export type Order = {
@@ -19,6 +20,8 @@ export type Order = {
   description: string;
   paymentStatus: string | null;
   reviewReason: string | null;
+  courses?: string[];
+  planDetails?: { name: string; days: number }[];
 };
 export type Payment = {
   id: string;
@@ -76,16 +79,22 @@ export const isEvaluationResults = (
   );
 const strings = (v: Record<string, unknown>, keys: string[]) =>
   keys.every((k) => typeof v[k] === "string");
-export const isPlans = (v: unknown): v is Plans =>
-  isRecord(v) &&
-  (v.instructions === null || typeof v.instructions === "string") &&
+const courseNames = (value: unknown) =>
+  value === undefined ||
+  (Array.isArray(value) && value.every((entry) => typeof entry === "string"));
+export const isPublishedPlans = (v: unknown): v is PublicPage<Plan> =>
   isPublicPage(
     v,
     (p: unknown): p is Plan =>
       isRecord(p) &&
       strings(p, ["id", "name", "description", "price", "currency"]) &&
-      typeof p.days === "number",
+      typeof p.days === "number" &&
+      courseNames(p.courses),
   );
+export const isPlans = (v: unknown): v is Plans =>
+  isRecord(v) &&
+  (v.instructions === null || typeof v.instructions === "string") &&
+  isPublishedPlans(v);
 export const isOrders = (v: unknown): v is PublicPage<Order> =>
   isPublicPage(
     v,
@@ -100,6 +109,17 @@ export const isOrders = (v: unknown): v is PublicPage<Order> =>
         "total",
         "description",
       ]) &&
+      courseNames(p.courses) &&
+      (p.planDetails === undefined ||
+        (Array.isArray(p.planDetails) &&
+          p.planDetails.every(
+            (plan: unknown) =>
+              isRecord(plan) &&
+              typeof plan.name === "string" &&
+              typeof plan.days === "number" &&
+              Number.isInteger(plan.days) &&
+              plan.days > 0,
+          ))) &&
       [p.paymentStatus, p.reviewReason].every(
         (x) => x === null || typeof x === "string",
       ),

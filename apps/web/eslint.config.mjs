@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Assets copied by scripts/prepare-swagger-assets.mjs.
+    "public/api/docs/**",
   ]),
 ]);
 

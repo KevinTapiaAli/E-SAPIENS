@@ -1,21 +1,82 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
+import { STATUS_CODES } from "node:http";
+import type { ProblemDetails } from "@esapiens/contracts";
 import { NextResponse } from "next/server";
 
 export const privateHeaders = { "Cache-Control": "private, no-store" };
+
+export function problemResponse(
+  status: number,
+  detail: string,
+  {
+    code,
+    requestId = randomUUID(),
+    headers = privateHeaders,
+  }: {
+    code?: string;
+    requestId?: string;
+    headers?: Record<string, string>;
+  } = {},
+) {
+  const body: ProblemDetails = {
+    type: "about:blank",
+    title: STATUS_CODES[status] ?? "HTTP Error",
+    status,
+    detail,
+    instance: `urn:esapiens:request:${encodeURIComponent(requestId)}`,
+    code:
+      code ??
+      STATUS_CODES[status]?.toUpperCase().replaceAll(" ", "_") ??
+      "HTTP_ERROR",
+    requestId,
+  };
+  return NextResponse.json(body, {
+    status,
+    headers: {
+      ...headers,
+      "Content-Type": "application/problem+json",
+      "X-Request-Id": requestId,
+    },
+  });
+}
+
+export function proxyHeaders(upstream: Response, base = privateHeaders) {
+  const headers = new Headers(base);
+  for (const name of ["content-type", "x-request-id", "retry-after"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return headers;
+}
+
+export function forwardProxyError(upstream: Response, detail: string) {
+  if (
+    /^application\/(?:problem\+)?json(?:;|$)/i.test(
+      upstream.headers.get("content-type") ?? "",
+    )
+  ) {
+    return new NextResponse(upstream.body, {
+      status: upstream.status,
+      headers: proxyHeaders(upstream),
+    });
+  }
+  return problemResponse(upstream.status, detail, {
+    requestId: upstream.headers.get("X-Request-Id") ?? undefined,
+  });
+}
 
 /** Shared request boundary for the two authenticated web proxies. */
 export async function readProxyBody(
   request: Request,
   origin: string,
   maxBytes: number,
+  requestId?: string,
 ): Promise<
   { body: string; error?: never } | { body?: never; error: NextResponse }
 > {
   const reject = (status: number, message: string) => ({
-    error: NextResponse.json(
-      { error: { message } },
-      { status, headers: privateHeaders },
-    ),
+    error: problemResponse(status, message, { requestId }),
   });
   const site = request.headers.get("sec-fetch-site");
   if (

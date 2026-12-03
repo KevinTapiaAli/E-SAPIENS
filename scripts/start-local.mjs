@@ -81,22 +81,29 @@ try {
         `El arranque local solo admite servicios locales en ${name}.`,
       );
   }
-  if (!process.env.INTERNAL_SERVICE_TOKEN) {
+  for (const name of ["INTERNAL_SERVICE_TOKEN", "SESSION_JWT_SECRET"]) {
+    if (process.env[name]) continue;
     const token = randomBytes(32).toString("hex");
     const existing = readFileSync(".env", "utf8");
-    const line = "INTERNAL_SERVICE_TOKEN=" + token;
+    const line = name + "=" + token;
+    const pattern = new RegExp(`^${name}=.*$`, "m");
     writeFileSync(
       ".env",
-      /^INTERNAL_SERVICE_TOKEN=.*$/m.test(existing)
-        ? existing.replace(/^INTERNAL_SERVICE_TOKEN=.*$/m, line)
+      pattern.test(existing)
+        ? existing.replace(pattern, line)
         : existing + "\n" + line + "\n",
     );
-    process.env.INTERNAL_SERVICE_TOKEN = token;
-    console.log("Clave interna generada en .env (no se publica en Git).");
+    process.env[name] = token;
+    console.log(`${name} generado en .env (excluido de Git).`);
   }
   if (process.env.INTERNAL_SERVICE_TOKEN.length < 32) {
     throw new Error(
       "INTERNAL_SERVICE_TOKEN debe tener al menos 32 caracteres.",
+    );
+  }
+  if (!/^[a-f\d]{64}$/i.test(process.env.SESSION_JWT_SECRET)) {
+    throw new Error(
+      "SESSION_JWT_SECRET debe contener 32 bytes en hexadecimal.",
     );
   }
   const pnpm = (script) =>

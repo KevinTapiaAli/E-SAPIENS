@@ -25,7 +25,7 @@ export function useAcademicAction(path: string, refreshOnSuccess = true) {
         body: JSON.stringify(payload),
       });
       const data: unknown = await response.json();
-      const result = actionFeedback(data);
+      const result = actionFeedback(data, response.ok);
       const enrollmentId =
         data &&
         typeof data === "object" &&
@@ -79,12 +79,14 @@ export function AcademicAction({
   payload = {},
   reason = false,
   review = false,
+  variant = "primary",
 }: {
   path: string;
   label: string;
   payload?: Record<string, unknown>;
   reason?: boolean;
   review?: boolean;
+  variant?: "primary" | "secondary";
 }) {
   const action = useAcademicAction(path);
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -127,7 +129,7 @@ export function AcademicAction({
       )}
       <button
         disabled={action.pending}
-        className="button button-primary disabled:opacity-60"
+        className={`button button-${variant} disabled:opacity-60`}
       >
         {action.pending ? "Guardando…" : label}
       </button>

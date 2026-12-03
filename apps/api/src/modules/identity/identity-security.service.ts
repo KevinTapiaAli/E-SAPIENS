@@ -10,6 +10,10 @@ import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import {
+  isSessionToken,
+  SESSION_LIFETIME_SECONDS,
+} from './session-jwt.service';
+import {
   internalClientIp,
   type TrustedRequest,
 } from '../../services/trusted-request';
@@ -73,11 +77,16 @@ export class IdentitySecurityService {
     }
   }
 
+  acceptsOrigin(origin?: string): boolean {
+    return (
+      origin !== undefined &&
+      (origin === this.origin || origin === this.swaggerOrigin)
+    );
+  }
+
   checkOrigin(request: Request): void {
     if (
-      (request.headers.origin !== this.origin &&
-        (!this.swaggerOrigin ||
-          request.headers.origin !== this.swaggerOrigin)) ||
+      !this.acceptsOrigin(request.headers.origin) ||
       (request.headers['sec-fetch-site'] &&
         request.headers['sec-fetch-site'] !== 'same-origin')
     ) {
@@ -94,7 +103,7 @@ export class IdentitySecurityService {
       .map((part) => part.trim())
       .find((part) => part.startsWith(`${this.cookieName}=`))
       ?.slice(this.cookieName.length + 1);
-    return value && /^[a-f0-9]{64}$/.test(value) ? value : undefined;
+    return isSessionToken(value) ? value : undefined;
   }
 
   setCookie(response: Response, token: string): void {
@@ -103,7 +112,7 @@ export class IdentitySecurityService {
       secure: this.secure,
       sameSite: 'lax',
       path: '/',
-      maxAge: 8 * 3600 * 1000,
+      maxAge: SESSION_LIFETIME_SECONDS * 1000,
     });
   }
 

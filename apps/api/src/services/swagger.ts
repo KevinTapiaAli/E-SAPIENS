@@ -1,25 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import type { SchemaObject } from '@nestjs/swagger';
-
-const errorSchema: SchemaObject = {
-  type: 'object',
-  properties: {
-    error: {
-      type: 'object',
-      properties: {
-        code: { type: 'string', example: 'UNAUTHORIZED' },
-        message: {
-          type: 'string',
-          example: 'Internal service authentication required',
-        },
-        details: { type: 'object', additionalProperties: true },
-        requestId: { type: 'string' },
-      },
-    },
-  },
-};
+import { documentProblems } from '../common/http/problem-openapi';
 
 export function createServiceDocument(app: INestApplication, name: string) {
   const config = new DocumentBuilder()
@@ -53,15 +35,13 @@ export function createServiceDocument(app: INestApplication, name: string) {
         : [{ 'internal-service': [] }];
       operation.responses['401'] ??= {
         description: 'Clave interna ausente o incorrecta.',
-        content: { 'application/json': { schema: errorSchema } },
       };
       operation.responses['503'] ??= {
         description: 'Dependencias del servicio no disponibles.',
-        content: { 'application/json': { schema: errorSchema } },
       };
     }
   }
-  return document;
+  return documentProblems(document);
 }
 
 export function setupServiceSwagger(app: INestApplication, name: string) {

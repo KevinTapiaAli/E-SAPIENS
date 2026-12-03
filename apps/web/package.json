@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/help-assistant.test.cjs"
+    "test": "node --test test/*.test.cjs"
   },
   "dependencies": {
     "@esapiens/contracts": "workspace:*",

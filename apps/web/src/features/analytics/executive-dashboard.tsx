@@ -44,8 +44,7 @@ function DecisionBrief({
   data: ExecutiveDashboard;
   user: SessionUser;
 }) {
-  const l = data.learning,
-    t = data.traffic;
+  const l = data.learning;
   const actions: {
     title: string;
     detail: string;
@@ -53,15 +52,6 @@ function DecisionBrief({
     label: string;
     urgent?: boolean;
   }[] = [];
-  if (l.inactiveStudents)
-    actions.push({
-      title: `${number.format(l.inactiveStudents)} estudiantes necesitan acompañamiento`,
-      detail:
-        "Sin actividad académica registrada durante al menos 14 días. Revisa acceso y dificultades antes de atribuir abandono.",
-      href: "#estudiantes-atencion",
-      label: "Ver estudiantes",
-      urgent: true,
-    });
   if (l.pendingAccounts && user.permissions.includes("identity.review"))
     actions.push({
       title: `${number.format(l.pendingAccounts)} cuentas esperan revisión`,
@@ -70,13 +60,13 @@ function DecisionBrief({
       href: `${base}/solicitudes`,
       label: "Revisar cuentas",
     });
-  if (l.unassignedCourses)
+  if (l.unassignedCourses && user.permissions.includes("academic.assign"))
     actions.push({
       title: `${number.format(l.unassignedCourses)} materias publicadas sin docente habilitado`,
       detail:
         "Asigna un docente aprobado para evitar que se acumulen solicitudes sin responsable.",
-      href: `${base}/docentes`,
-      label: "Revisar asignaciones",
+      href: `${base}/datos?view=courses&courseState=publicado&assignment=sin_docente`,
+      label: "Ver materias sin docente",
       urgent: true,
     });
   if (l.pendingEnrollments)
@@ -84,7 +74,7 @@ function DecisionBrief({
       title: `${number.format(l.pendingEnrollments)} inscripciones pendientes`,
       detail:
         "Coordina la revisión con los docentes responsables. Una solicitud todavía no representa una matrícula aprobada.",
-      href: `${base}/inscripciones`,
+      href: `${base}/inscripciones?state=pendiente`,
       label: "Consultar solicitudes",
     });
   if (l.ungradedSubmissions)
@@ -95,15 +85,13 @@ function DecisionBrief({
       href: `${base}/cursos`,
       label: "Abrir materias",
     });
-  const comparable =
-    Date.parse(data.trackingSince) <= Date.parse(data.period.from);
-  if (comparable && t.visitors >= 30 && t.accountConversions === 0)
+  if (l.inactiveStudents)
     actions.push({
-      title: "Hay visitas, pero no solicitudes de cuenta atribuidas",
+      title: `${number.format(l.inactiveStudents)} estudiantes necesitan acompañamiento`,
       detail:
-        "Revisa la claridad del acceso y del registro. Esta señal incluye solo navegadores medidos; no demuestra por sí sola un problema.",
-      href: "/registro",
-      label: "Consultar registro",
+        "Sin actividad académica registrada durante al menos 14 días. Revisa su acceso y ofrece apoyo.",
+      href: "#estudiantes-atencion",
+      label: "Ver estudiantes",
     });
   if (!actions.length)
     actions.push({
@@ -115,13 +103,11 @@ function DecisionBrief({
     });
   return (
     <section className="ui-card p-5 sm:p-7" aria-labelledby="decision-heading">
-      <p className="eyebrow">Apoyo a decisiones</p>
-      <h2 id="decision-heading" className="mt-2 text-xl font-semibold">
+      <h2 id="decision-heading" className="text-xl font-semibold">
         Qué requiere atención
       </h2>
       <p className="mt-2 text-sm text-muted">
-        Prioridades sugeridas a partir de los registros; cada decisión sigue en
-        manos de administración.
+        Pendientes actuales. El filtro de período se aplica a la captación.
       </p>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         {actions.map((action) => (
@@ -167,6 +153,7 @@ export async function ExecutiveDashboardView({
         title="Panel ejecutivo"
         description="Captación, participación y pendientes para decidir dónde enfocar el esfuerzo de E-SAPIENS."
       />
+      {data && <DecisionBrief data={data} user={user} />}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <nav aria-label="Periodo de captación" className="flex flex-wrap gap-2">
           {["7", "30", "90"].map((period) => (
@@ -192,17 +179,21 @@ export async function ExecutiveDashboardView({
         <Link href={`${base}/datos`} className="button button-secondary">
           Centro de Datos: gráficos y exportaciones
         </Link>
-        {user.permissions.includes("commerce.manage") && (
-          <Link href={`${base}/pagos`} className="button button-secondary">
-            Revisar pagos manuales
-          </Link>
-        )}
+        {user.roles.includes("administrador_general") &&
+          user.permissions.includes("commerce.manage") && (
+            <Link
+              href={`${base}/pagos#pagos-por-revisar`}
+              className="button button-secondary"
+            >
+              Revisar pagos manuales
+            </Link>
+          )}
       </div>
       <DashboardRefresh />
       {!data ? (
         <PortalUnavailable />
       ) : (
-        <DashboardContent data={data} user={user} />
+        <DashboardContent data={data} timeZone={user.timeZone} />
       )}
     </div>
   );
@@ -210,10 +201,10 @@ export async function ExecutiveDashboardView({
 
 function DashboardContent({
   data,
-  user,
+  timeZone,
 }: {
   data: ExecutiveDashboard;
-  user: SessionUser;
+  timeZone: string;
 }) {
   const { traffic: t, learning: l } = data;
   const hasCoverage =
@@ -230,7 +221,7 @@ function DashboardContent({
       <section aria-labelledby="acquisition-heading">
         <div className="mb-5">
           <h2 id="acquisition-heading" className="text-xl font-semibold">
-            Captación y demanda
+            Captación y demanda del período
           </h2>
           <p className="mt-2 text-sm text-muted">
             {day.format(new Date(data.period.from))} – {day.format(endDay)} ·{" "}
@@ -249,6 +240,16 @@ function DashboardContent({
             representan ausencia de visitas.
           </p>
         )}
+        {Date.parse(data.trackingSince) <= Date.parse(data.period.from) &&
+          t.visitors >= 30 &&
+          t.accountConversions === 0 && (
+            <p className="mb-5 text-sm text-muted">
+              Hay visitas en el período sin solicitudes de cuenta atribuidas.{" "}
+              <Link href="/registro" className="text-link">
+                Consultar registro
+              </Link>
+            </p>
+          )}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi
             label="Visitantes únicos estimados"
@@ -282,7 +283,7 @@ function DashboardContent({
       </section>
       <section aria-labelledby="learning-heading">
         <h2 id="learning-heading" className="mb-5 text-xl font-semibold">
-          Participación y operación actual
+          Participación semanal y totales actuales
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi
@@ -311,7 +312,6 @@ function DashboardContent({
           />
         </div>
       </section>
-      <DecisionBrief data={data} user={user} />
       <section
         id="estudiantes-atencion"
         className="ui-card scroll-mt-24 overflow-hidden"
@@ -407,10 +407,10 @@ function DashboardContent({
             {new Intl.DateTimeFormat("es-BO", {
               dateStyle: "medium",
               timeStyle: "short",
-              timeZone: user.timeZone,
+              timeZone,
             }).format(new Date(data.generatedAt))}{" "}
-            ({user.timeZone}). La preferencia de privacidad se gestiona desde el
-            pie de página.
+            ({timeZone}). La preferencia de privacidad se gestiona desde el pie
+            de página.
           </p>
         </div>
       </details>

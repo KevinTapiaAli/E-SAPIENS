@@ -12,7 +12,12 @@ import type { Request } from 'express';
 import { IdentityService } from '../identity/identity.service';
 import { IdentitySecurityService } from '../identity/identity-security.service';
 import { ProgressService } from './progress.service';
-import { ProgressQuery, ProgressRoleQuery, ReportQuery } from './progress.dto';
+import {
+  ProgressQuery,
+  ProgressRoleQuery,
+  ReportQuery,
+  StudentHomeQuery,
+} from './progress.dto';
 
 @Controller('academic/progress')
 @ApiTags('Academic progress')
@@ -43,6 +48,18 @@ export class ProgressController {
     return this.progress.report(
       await this.identity.authenticate(this.security.token(request)),
       query,
+    );
+  }
+
+  @Get('student-home')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Materias, próxima lección y notas del estudiante autenticado',
+  })
+  async studentHome(@Query() query: StudentHomeQuery, @Req() request: Request) {
+    return this.progress.studentHome(
+      await this.identity.authenticate(this.security.token(request)),
+      query.courseId,
     );
   }
 

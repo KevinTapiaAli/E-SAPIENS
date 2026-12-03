@@ -20,9 +20,9 @@ import type { Request } from 'express';
 import { IdentityService } from '../identity/identity.service';
 import { IdentitySecurityService } from '../identity/identity-security.service';
 import { AcademicService } from './academic.service';
+import { EnrollmentReportQuery } from './enrollment-report';
 import {
   AcademicCoursesQuery,
-  AcademicListQuery,
   AcademicOperationDto,
   AcademicPeopleQuery,
   AcademicRole,
@@ -77,7 +77,7 @@ export class AcademicController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Administración: registro paginado de matrículas' })
   async enrollments(
-    @Query() query: AcademicListQuery,
+    @Query() query: EnrollmentReportQuery,
     @Req() request: Request,
   ) {
     return this.academic.enrollments(await this.user(request), query);

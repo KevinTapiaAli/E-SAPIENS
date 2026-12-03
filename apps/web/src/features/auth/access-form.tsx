@@ -51,6 +51,7 @@ export function AccessForm({ register = false }: { register?: boolean }) {
       );
       const data = actionFeedback(
         (await response.json().catch(() => null)) as unknown,
+        response.ok,
       );
       const requestId = response.headers.get("X-Request-Id");
       if (!response.ok) {

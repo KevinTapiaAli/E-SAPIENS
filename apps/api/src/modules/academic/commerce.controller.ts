@@ -17,6 +17,7 @@ import { AcademicListQuery } from './academic.dto';
 import { CommerceService } from './commerce.service';
 import { AcademicWriteLimiter } from './academic-write-limiter';
 import {
+  CommerceListQuery,
   CreateOrderDto,
   CreatePlanDto,
   ReportPaymentDto,
@@ -44,8 +45,16 @@ export class CommerceController {
   @ApiOperation({
     summary: 'Planes publicados e instrucciones institucionales de pago',
   })
-  async plans(@Req() r: Request, @Query() q: AcademicListQuery) {
+  async plans(@Req() r: Request, @Query() q: CommerceListQuery) {
     return this.service.plans(await this.user(r), q);
+  }
+  @Get('published-plans')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Administración general: consultar planes publicados vigentes',
+  })
+  async publishedPlans(@Req() r: Request, @Query() q: CommerceListQuery) {
+    return this.service.publishedPlans(await this.user(r), q);
   }
   @Post('plans')
   @Header('Cache-Control', 'no-store')
@@ -58,7 +67,7 @@ export class CommerceController {
   @Get('orders')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Estudiante: consultar exclusivamente sus compras' })
-  async orders(@Req() r: Request, @Query() q: AcademicListQuery) {
+  async orders(@Req() r: Request, @Query() q: CommerceListQuery) {
     return this.service.orders(await this.user(r), q);
   }
   @Post('orders')

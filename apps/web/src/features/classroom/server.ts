@@ -9,6 +9,7 @@ import type {
   PublicPage,
 } from "@esapiens/contracts";
 import { isPublicPage, isRecord } from "@/shared/api/public-api";
+import { validOffers } from "@/features/catalog/prices";
 
 const nullableText = (value: unknown) =>
   value === null || typeof value === "string";
@@ -70,7 +71,8 @@ export function isOfferings(
       typeof v.description === "string" &&
       nullableText(v.enrollmentStatus) &&
       nullableText(v.requestStatus) &&
-      nullableText(v.requestReason),
+      nullableText(v.requestReason) &&
+      validOffers(v.offers),
   );
 }
 export function isEnrollmentRequests(
@@ -86,7 +88,8 @@ export function isEnrollmentRequests(
       typeof v.status === "string" &&
       typeof v.requestedAt === "string" &&
       nullableText(v.reason) &&
-      nullableText(v.enrollmentId),
+      nullableText(v.enrollmentId) &&
+      (v.attempt === undefined || Number.isInteger(v.attempt)),
   );
 }
 export function isEnrollmentAccess(value: unknown): value is EnrollmentAccess {

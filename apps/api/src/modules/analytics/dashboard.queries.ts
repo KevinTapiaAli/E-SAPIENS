@@ -1,3 +1,10 @@
+// Ambas vistas comprueban una asignación con una cuenta docente aprobada.
+export const withoutEnabledTeacher = `NOT EXISTS(
+  SELECT 1 FROM lms.curso_docentes d JOIN lms.usuarios u ON u.id=d.docente_id
+  WHERE d.curso_id=c.id AND u.estado='aprobado' AND EXISTS(
+    SELECT 1 FROM lms.usuario_roles ur JOIN lms.roles r ON r.id=ur.rol_id
+    WHERE ur.usuario_id=u.id AND r.codigo='docente'))`;
+
 // Shared recorded activity: lessons, submissions and confirmed class attendance.
 export const studentActivitySql = `
   SELECT i.id AS enrollment_id,i.curso_id AS course_id,i.estudiante_id AS id,p.iniciado_en AS at

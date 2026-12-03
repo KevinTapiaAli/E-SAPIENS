@@ -11,6 +11,11 @@ import type {
   SessionUser,
 } from '@esapiens/contracts';
 import { DatabaseService } from '../../infrastructure/database/database.service';
+import {
+  coursePlans,
+  plansByCourse,
+  type CoursePlanRow,
+} from '../../common/course-plans';
 import { IdentityService } from '../identity/identity.service';
 import { AcademicListQuery } from './academic.dto';
 import {
@@ -44,8 +49,20 @@ export class EnrollmentService {
       [user.id, query.q ?? '', query.cursor ?? null, query.limit + 1],
     );
     const items = result.rows.slice(0, query.limit);
+    const offers = plansByCourse(
+      items.length
+        ? (
+            await this.db.query<CoursePlanRow>(coursePlans, [
+              items.map((item) => item.id),
+            ])
+          ).rows
+        : [],
+    );
     return {
-      items,
+      items: items.map((item) => ({
+        ...item,
+        offers: offers.get(item.id) ?? [],
+      })),
       nextCursor: result.rows.length > query.limit ? items.at(-1)!.id : null,
     };
   }
@@ -72,6 +89,7 @@ export class EnrollmentService {
       );
       if (existing.rowCount)
         return {
+          requestStatus: null,
           message:
             'Ya tienes una matrícula en esta materia. Consulta Mis cursos o contacta con administración.',
         };
@@ -79,14 +97,23 @@ export class EnrollmentService {
         user.id,
       ]);
       const result = await client.query(
-        `INSERT INTO lms.solicitudes_inscripcion(estudiante_id,curso_id,web_visitor_hash) VALUES($1,$2,$3)
-         ON CONFLICT(estudiante_id,curso_id) DO NOTHING RETURNING id`,
+        `INSERT INTO lms.solicitudes_inscripcion AS s(estudiante_id,curso_id,web_visitor_hash) VALUES($1,$2,$3)
+         ON CONFLICT(estudiante_id,curso_id) DO UPDATE SET estado='pendiente',
+           revisado_por=NULL,revisado_en=NULL,motivo=NULL,created_at=now(),
+           web_visitor_hash=EXCLUDED.web_visitor_hash,intento=s.intento+1
+         WHERE s.estado='rechazada' RETURNING id`,
         [user.id, courseId, visitor],
       );
+      if (result.rowCount) {
+        return { requestStatus: 'pendiente', message: 'Solicitud enviada' };
+      }
+      const current = await client.query<{ estado: string }>(
+        'SELECT estado FROM lms.solicitudes_inscripcion WHERE estudiante_id=$1 AND curso_id=$2',
+        [user.id, courseId],
+      );
       return {
-        message: result.rowCount
-          ? 'Solicitud enviada. El docente de la materia revisará tu inscripción.'
-          : 'Tu solicitud ya está registrada. Puedes consultar su estado en esta página.',
+        requestStatus: current.rows[0]?.estado ?? null,
+        message: 'Tu solicitud ya está registrada.',
       };
     });
   }
@@ -101,14 +128,15 @@ export class EnrollmentService {
       query.role === 'docente' ? 'teaching.enroll' : 'academic.read',
     );
     const result = await this.db.query<EnrollmentRequest>(
-      `SELECT s.id,u.nombres||' '||u.apellidos AS student,c.titulo AS course,s.estado AS status,
+      `SELECT s.id,u.nombres||' '||u.apellidos AS student,c.titulo AS course,s.estado AS status,s.intento AS attempt,
        s.created_at AS "requestedAt",s.motivo AS reason,i.id AS "enrollmentId"
        FROM lms.solicitudes_inscripcion s JOIN lms.usuarios u ON u.id=s.estudiante_id JOIN lms.cursos c ON c.id=s.curso_id
        LEFT JOIN lms.inscripciones i ON i.estudiante_id=s.estudiante_id AND i.curso_id=s.curso_id
        WHERE ($1::text='' OR strpos(lower(u.nombres||' '||u.apellidos||' '||c.titulo),lower($1))>0)
        AND ($2::uuid IS NULL OR s.id>$2)
        AND ($4::text='administrador' OR EXISTS(SELECT 1 FROM lms.curso_docentes d WHERE d.curso_id=s.curso_id AND d.docente_id=$5))
-       AND ($6::uuid IS NULL OR s.curso_id=$6) ORDER BY s.id LIMIT $3`,
+       AND ($6::uuid IS NULL OR s.curso_id=$6)
+       AND ($7::text='todos' OR s.estado=$7) ORDER BY s.id LIMIT $3`,
       [
         query.q ?? '',
         query.cursor ?? null,
@@ -116,6 +144,7 @@ export class EnrollmentService {
         query.role,
         user.id,
         query.courseId ?? null,
+        query.state,
       ],
     );
     const items = result.rows.slice(0, query.limit);
@@ -132,8 +161,9 @@ export class EnrollmentService {
         estudiante_id: string;
         curso_id: string;
         estado: string;
+        intento: number;
       }>(
-        `SELECT s.estudiante_id,s.curso_id,s.estado FROM lms.solicitudes_inscripcion s
+        `SELECT s.estudiante_id,s.curso_id,s.estado,s.intento FROM lms.solicitudes_inscripcion s
          JOIN lms.curso_docentes d ON d.curso_id=s.curso_id AND d.docente_id=$2
          WHERE s.id=$1 FOR UPDATE OF s FOR SHARE OF d`,
         [id, user.id],
@@ -144,10 +174,14 @@ export class EnrollmentService {
           code: 'REQUEST_NOT_FOUND',
           message: 'La solicitud no existe.',
         });
-      if (request.estado !== 'pendiente')
+      if (
+        request.estado !== 'pendiente' ||
+        request.intento !== (dto.attempt ?? 1)
+      )
         throw new ConflictException({
           code: 'REQUEST_ALREADY_REVIEWED',
-          message: 'Esta solicitud ya fue revisada. Actualiza la página.',
+          message:
+            'La solicitud cambió desde tu última consulta. Actualiza la página.',
         });
       await client.query("SELECT set_config('app.actor_id',$1,true)", [
         user.id,

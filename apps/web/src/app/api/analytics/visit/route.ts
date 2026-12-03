@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { identityConfig, sessionCookie } from "@/features/auth/server";
-import { privateHeaders, readProxyBody } from "@/shared/api/proxy-request";
+import {
+  forwardProxyError,
+  privateHeaders,
+  problemResponse,
+  readProxyBody,
+} from "@/shared/api/proxy-request";
 import {
   measurementAllowed,
   visitorCookieName,
@@ -43,10 +48,7 @@ export async function POST(request: NextRequest) {
       },
     });
     if (!upstream.ok)
-      return new NextResponse(null, {
-        status: upstream.status,
-        headers: privateHeaders,
-      });
+      return forwardProxyError(upstream, "No se pudo registrar la visita.");
     if (!existing)
       response.cookies.set(visitorCookieName(), token, {
         httpOnly: true,
@@ -57,6 +59,6 @@ export async function POST(request: NextRequest) {
       });
     return response;
   } catch {
-    return new NextResponse(null, { status: 503, headers: privateHeaders });
+    return problemResponse(503, "El servicio de analítica no está disponible.");
   }
 }

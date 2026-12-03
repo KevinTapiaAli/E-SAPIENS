@@ -78,6 +78,8 @@ for (const key of [
 }
 if ((process.env.INTERNAL_SERVICE_TOKEN?.length ?? 0) < 32)
   errors.push("INTERNAL_SERVICE_TOKEN debe tener al menos 32 caracteres.");
+if (!/^[a-f\d]{64}$/i.test(process.env.SESSION_JWT_SECRET ?? ""))
+  errors.push("SESSION_JWT_SECRET debe contener 32 bytes en hexadecimal.");
 const pool = Number(process.env.DATABASE_POOL_MAX ?? 10);
 if (!Number.isInteger(pool) || pool < 1 || pool > 100)
   errors.push("DATABASE_POOL_MAX debe estar entre 1 y 100.");

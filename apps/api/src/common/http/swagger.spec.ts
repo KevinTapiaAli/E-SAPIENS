@@ -7,6 +7,7 @@ import { AcademicModule } from '../../modules/academic/academic.module';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { configureHttp } from './configure-http';
+import { testJwtSecret } from '../../../test/session-fixture';
 import {
   createApiDocument,
   mergeApiDocuments,
@@ -32,6 +33,7 @@ describe('Public API OpenAPI (without database connections)', () => {
           NODE_ENV: 'test',
           SWAGGER_ORIGIN: 'http://localhost:4000',
           INTERNAL_SERVICE_TOKEN: token,
+          SESSION_JWT_SECRET: testJwtSecret,
         }),
       )
       .compile();
@@ -74,6 +76,7 @@ describe('Public API OpenAPI (without database connections)', () => {
         name: 'esapiens_session',
       });
       expect(JSON.stringify(document)).not.toContain(token);
+      expect(JSON.stringify(document)).not.toContain(testJwtSecret);
       expect(
         document.paths['/api/v1/identity/login'].post?.requestBody,
       ).toBeDefined();
@@ -178,6 +181,26 @@ describe('Public API OpenAPI (without database connections)', () => {
         });
       }
       expect(document.paths['/api/v1/courses'].get?.security).toBeUndefined();
+      expect(document.components?.schemas?.ProblemDetails).toMatchObject({
+        required: expect.arrayContaining(['instance', 'requestId']),
+        properties: { errors: { type: 'array' } },
+      });
+      for (const [path, method, status] of [
+        ['/api/v1/identity/login', 'post', '400'],
+        ['/api/v1/identity/me', 'get', '401'],
+        ['/api/v1/academic/courses', 'get', '403'],
+        ['/api/v1/courses/{slug}', 'get', '404'],
+        ['/api/v1/health/ready', 'get', '503'],
+      ] as const) {
+        expect(document.paths[path][method]?.responses[status]).toMatchObject({
+          content: {
+            'application/problem+json': {
+              schema: { $ref: '#/components/schemas/ProblemDetails' },
+              example: { status: Number(status) },
+            },
+          },
+        });
+      }
     } finally {
       await app.close();
     }

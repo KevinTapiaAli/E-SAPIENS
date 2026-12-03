@@ -9,12 +9,13 @@ import { Icon } from "@/shared/ui/icon";
 import { ProfileAvatar } from "./profile-photo";
 import {
   isPortalItemActive,
+  portalLandingSections,
+  portalNavigation,
   roleLabels,
   administrativeLabel,
-  sectionDescriptions,
-  workspaceGuides,
 } from "./navigation";
 import { PortalNavigation } from "./portal-navigation";
+import { PortalSectionSearch } from "./portal-section-search";
 import { AgendaDrawer } from "./agenda-drawer";
 import { HelpAssistant } from "./help-assistant";
 import { VisitTracker } from "@/features/analytics/visit-tracker";
@@ -39,7 +40,6 @@ export function PortalShell({
   const [compact, setCompact] = usePortalPreference("esapiens:sidebar:compact");
   const dialog = useRef<HTMLDialogElement>(null);
   const menuOpener = useRef<HTMLButtonElement | null>(null);
-  const help = useRef<HTMLDetailsElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1024px)");
@@ -51,29 +51,15 @@ export function PortalShell({
   }, []);
   useEffect(() => {
     dialog.current?.close();
-    if (help.current) help.current.open = false;
   }, [pathname]);
   const space = currentPortalSpace(pathname, role);
   const items = spaceNavigation(role, user, space);
-  const active = items.find((item) => isPortalItemActive(pathname, item));
+  const active = portalNavigation(role, user).find((item) =>
+    isPortalItemActive(pathname, item),
+  );
   const base = `/portal/${role}`;
-  const guide = space
-    ? {
-        description: portalSpaces[space].description,
-        steps:
-          space === "gestion"
-            ? [
-                "Abre Materias para consultar tu registro académico.",
-                "Usa el menú para encontrar inscripciones, historial o pagos disponibles para tu perfil.",
-                "Cambia al Aula virtual cuando quieras trabajar en contenidos y actividades.",
-              ]
-            : [
-                "Selecciona una materia.",
-                "Abre sus materiales, tareas o evaluaciones.",
-                "Consulta tu progreso o el seguimiento de tus estudiantes.",
-              ],
-      }
-    : workspaceGuides[role];
+  const roleName =
+    role === "administrador" ? administrativeLabel(user) : roleLabels[role];
   const initials =
     `${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`.toUpperCase();
   const mobileSections =
@@ -85,12 +71,13 @@ export function PortalShell({
             "cursos",
             role === "estudiante" ? "progreso" : "seguimiento",
           ]
-        : ["resumen", "gestion", "aula"];
+        : portalLandingSections[role];
   const mobileItems = mobileSections
     .flatMap((section) => items.filter((item) => item.section === section))
     .slice(0, 3);
   function openMenu(button: HTMLButtonElement) {
     menuOpener.current = button;
+    button.focus({ preventScroll: true });
     dialog.current?.showModal();
     setMenuOpen(true);
   }
@@ -103,19 +90,6 @@ export function PortalShell({
       data-sidebar-compact={compact}
       className="portal-shell min-h-screen bg-canvas pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0"
     >
-      <HelpAssistant
-        key={`${user.id}:${role}`}
-        role={role}
-        permissions={user.permissions}
-      />
-      {pathname !== `${base}/agenda` &&
-        user.permissions.includes(
-          role === "administrador"
-            ? "academic.read"
-            : role === "docente"
-              ? "teaching.manage"
-              : "classroom.study",
-        ) && <AgendaDrawer role={role} timeZone={user.timeZone} />}
       {role === "estudiante" && pathname === "/portal/estudiante/oferta" && (
         <VisitTracker resource="/oferta" />
       )}
@@ -127,11 +101,6 @@ export function PortalShell({
         <PortalNavigation
           key={space ?? "selector"}
           role={role}
-          roleLabel={
-            role === "administrador"
-              ? administrativeLabel(user)
-              : roleLabels[role]
-          }
           roles={roles}
           items={items}
           pathname={pathname}
@@ -144,10 +113,16 @@ export function PortalShell({
         id={menuId}
         aria-label="Navegación del portal"
         className="portal-mobile-dialog"
-        onClose={() => {
+        onClose={(event) => {
           setMenuOpen(false);
-          if (menuOpener.current?.getClientRects().length)
-            menuOpener.current.focus();
+          const focused = document.activeElement;
+          if (
+            (focused === document.body ||
+              event.currentTarget.contains(focused)) &&
+            menuOpener.current?.getClientRects().length
+          ) {
+            menuOpener.current.focus({ preventScroll: true });
+          }
         }}
         onClick={(event) => {
           if (event.target === event.currentTarget) closeMenu();
@@ -163,7 +138,7 @@ export function PortalShell({
           mobile
         />
       </dialog>
-      <header className="sticky top-0 z-30 flex min-h-20 items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-8">
+      <header className="sticky top-0 z-40 flex min-h-16 items-center justify-between gap-2 border-b border-line bg-surface px-3 sm:gap-3 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -186,39 +161,56 @@ export function PortalShell({
               {compact ? "Expandir" : "Contraer"}
             </span>
           </button>
-          <button
-            type="button"
-            className="icon-button lg:hidden"
-            onClick={(event) => openMenu(event.currentTarget)}
-            aria-label="Abrir navegación del portal"
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-          >
-            <Icon name="menu" />
-          </button>
-          <div className="min-w-0">
-            <p className="text-xs text-muted">
-              {role === "administrador"
-                ? administrativeLabel(user)
-                : roleLabels[role]}{" "}
-              · {space ? portalSpaces[space].title : "Mis espacios"}
-            </p>
-            <p className="truncate text-sm font-semibold">
-              {active?.label ??
-                (space ? portalSpaces[space].title : "Mis espacios")}
-            </p>
-          </div>
+          <nav aria-label="Ubicación actual" className="min-w-0 py-2">
+            <p className="text-xs leading-tight text-muted">{roleName}</p>
+            {active && (
+              <p className="text-sm font-semibold leading-tight">
+                {pathname === active.href ? (
+                  <span aria-current="page">{active.label}</span>
+                ) : (
+                  <>
+                    <Link
+                      href={active.href}
+                      prefetch={false}
+                      className="text-link"
+                    >
+                      {active.label}
+                    </Link>
+                    <span className="sr-only" aria-current="page">
+                      {" "}
+                      / Detalle
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
+          </nav>
         </div>
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <PortalSectionSearch role={role} user={user} pathname={pathname} />
+          {pathname !== `${base}/agenda` &&
+            user.permissions.includes(
+              role === "administrador"
+                ? "academic.read"
+                : role === "docente"
+                  ? "teaching.manage"
+                  : "classroom.study",
+            ) && <AgendaDrawer role={role} timeZone={user.timeZone} />}
+          <HelpAssistant
+            key={`${user.id}:${role}`}
+            role={role}
+            roles={user.roles}
+            permissions={user.permissions}
+            storageKey={user.id}
+          />
           <ThemeToggle />
           <Link
             href={`${base}/cuenta`}
             prefetch={false}
-            className="flex min-h-11 items-center gap-3 rounded-lg"
-            aria-label="Ver mi cuenta"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg"
+            aria-label="Mi cuenta"
           >
-            <span className="hidden max-w-40 truncate text-sm font-medium sm:block">
+            <span className="hidden max-w-40 truncate text-sm font-medium xl:block">
               {user.firstName} {user.lastName}
             </span>
             <ProfileAvatar initials={initials} />
@@ -227,7 +219,7 @@ export function PortalShell({
       </header>
       <nav
         aria-label="Cambiar de espacio"
-        className="grid grid-cols-2 gap-2 border-b border-line bg-surface p-3 sm:px-8"
+        className="flex flex-wrap gap-2 border-b border-line bg-surface px-3 py-2 sm:px-8"
       >
         {(["gestion", "aula"] as const).map((option) => (
           <Link
@@ -235,9 +227,12 @@ export function PortalShell({
             href={`${base}/${option}`}
             prefetch={false}
             aria-current={space === option ? "true" : undefined}
-            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-center text-sm font-semibold ${space === option ? "bg-brand text-on-brand" : "bg-surface-soft text-muted hover:text-brand"}`}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold sm:flex-none sm:px-4 ${space === option ? "bg-brand text-on-brand" : "bg-surface-soft text-muted hover:text-brand"}`}
           >
-            <Icon name={portalSpaces[option].icon} />
+            <Icon
+              name={portalSpaces[option].icon}
+              className="h-5 w-5 shrink-0"
+            />
             {portalSpaces[option].title}
           </Link>
         ))}
@@ -247,69 +242,6 @@ export function PortalShell({
         tabIndex={-1}
         className="portal-content mx-auto w-full max-w-[1600px] min-w-0 p-4 sm:p-8 lg:pr-14 xl:pl-10"
       >
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-          <nav
-            aria-label="Ubicación actual"
-            className="min-w-0 text-sm text-muted"
-          >
-            <ol className="flex flex-wrap items-center gap-2">
-              <li>
-                <Link
-                  href={space ? `${base}/${space}` : base}
-                  prefetch={false}
-                  className="text-link inline-flex min-h-11 items-center"
-                  aria-current={pathname === base ? "page" : undefined}
-                >
-                  {space ? portalSpaces[space].title : "Elegir espacio"}
-                </Link>
-              </li>
-              {active && active.section !== "resumen" && (
-                <li className="flex items-center gap-2">
-                  <span aria-hidden="true">/</span>
-                  <Link
-                    href={active.href}
-                    prefetch={false}
-                    className="text-link inline-flex min-h-11 items-center"
-                    aria-current={pathname === active.href ? "page" : undefined}
-                  >
-                    {active.label}
-                  </Link>
-                </li>
-              )}
-              {active && pathname !== active.href && (
-                <li className="flex items-center gap-2">
-                  <span aria-hidden="true">/</span>
-                  <span aria-current="page">Detalle</span>
-                </li>
-              )}
-            </ol>
-          </nav>
-          <details
-            ref={help}
-            className="max-w-xl rounded-xl border border-line bg-surface text-sm"
-          >
-            <summary className="min-h-11 cursor-pointer px-4 py-3 font-medium text-brand">
-              Cómo usar este espacio
-            </summary>
-            <div className="border-t border-line p-4">
-              <p className="text-muted">
-                {active
-                  ? sectionDescriptions[active.section]
-                  : guide.description}
-              </p>
-              <ol className="mt-3 list-decimal space-y-2 pl-5">
-                {guide.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              {space === "aula" && (
-                <p className="mt-3 text-muted">
-                  El botón Calendario muestra tu agenda y próximos pendientes.
-                </p>
-              )}
-            </div>
-          </details>
-        </div>
         {children}
       </main>
       <footer className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-6 sm:px-8">
@@ -336,19 +268,14 @@ export function PortalShell({
             className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-xs ${isPortalItemActive(pathname, item) ? "bg-brand-soft font-semibold text-brand" : "text-muted"}`}
           >
             <Icon name={item.icon} />
-            <span>
-              {item.section === "resumen"
-                ? "Inicio"
-                : item.section === "solicitudes"
-                  ? "Solicitudes"
-                  : item.label}
-            </span>
+            <span>{item.label}</span>
           </Link>
         ))}
         <button
           type="button"
           className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-xs text-muted"
           onClick={(event) => openMenu(event.currentTarget)}
+          aria-label="Abrir navegación del portal"
           aria-haspopup="dialog"
           aria-controls={menuId}
           aria-expanded={menuOpen}

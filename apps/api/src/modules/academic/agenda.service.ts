@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { PersonalAgenda, SessionUser } from '@esapiens/contracts';
 import { DatabaseService } from '../../infrastructure/database/database.service';
+import { individualPublication } from './resource-access';
 import { AgendaQuery } from './agenda.dto';
 
 export function calendarDay(value: string) {
@@ -89,7 +90,8 @@ export class AgendaService {
           ($5='estudiante' AND EXISTS(SELECT 1 FROM lms.entregas_tarea e JOIN lms.inscripciones i ON i.id=e.inscripcion_id WHERE e.tarea_id=t.id AND i.estudiante_id=$1)),
           c.id,c.titulo,t.fecha_limite,null::timestamptz,'Fecha límite de entrega',t.id
         FROM lms.tareas t JOIN courses c ON c.id=t.curso_id CROSS JOIN bounds b
-        WHERE t.publicada AND ($5<>'estudiante' OR lms.puede_acceder_modulo($1,t.modulo_id)) AND
+        WHERE (CASE WHEN $5='estudiante' THEN ${individualPublication('tarea', 't')} AND lms.puede_acceder_modulo($1,t.modulo_id)
+                    ELSE t.publicada END) AND
           ((t.fecha_limite>=b.period_start::timestamp AT TIME ZONE $4 AND t.fecha_limite<b.period_end::timestamp AT TIME ZONE $4)
           OR (t.fecha_limite>=now() AND t.fecha_limite<b.upcoming_end::timestamp AT TIME ZONE $4))
         UNION ALL

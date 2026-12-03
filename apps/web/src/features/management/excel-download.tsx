@@ -6,14 +6,22 @@ export function ExcelDownload({
   role = "administrador",
   q = "",
   state = "todos",
+  stage,
   courseId,
+  from,
+  to,
+  filterQuery,
   label,
 }: {
-  kind: "docentes" | "estudiantes";
+  kind: "docentes" | "estudiantes" | "entregas" | "matriculas";
   role?: "administrador" | "docente";
   q?: string;
   state?: string;
+  stage?: string;
   courseId?: string;
+  from?: string;
+  to?: string;
+  filterQuery?: string;
   label?: string;
 }) {
   const [pending, setPending] = useState(false);
@@ -23,14 +31,17 @@ export function ExcelDownload({
     setError("");
     try {
       const query = new URLSearchParams({
-        role,
-        q,
-        state,
+        ...(kind === "entregas"
+          ? { ...(from ? { from } : {}), ...(to ? { to } : {}) }
+          : { role, q, state, ...(stage ? { stage } : {}) }),
         ...(courseId ? { courseId } : {}),
       });
-      const response = await fetch(`/api/exports/${kind}.xlsx?${query}`, {
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/exports/${kind}.xlsx?${filterQuery ?? query}`,
+        {
+          cache: "no-store",
+        },
+      );
       if (!response.ok)
         throw new Error(
           "No se pudo descargar el Excel. Revisa tu sesión y los filtros.",
@@ -57,6 +68,7 @@ export function ExcelDownload({
   return (
     <div className="my-4">
       <button
+        type="button"
         className="button button-secondary"
         disabled={pending}
         onClick={() => void download()}

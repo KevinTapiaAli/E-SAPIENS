@@ -3,24 +3,26 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { courses } from "./demo-content.mjs";
+import {
+  isComposeDemoTarget,
+  verifyComposeDemoDatabase,
+} from "./compose-demo-target.mjs";
 
 const root = new URL("../", import.meta.url);
 process.chdir(fileURLToPath(root));
 if (existsSync(".env")) process.loadEnvFile(".env");
 const deployed = process.argv.includes("--deployed");
 const require = createRequire(new URL("apps/api/package.json", root));
-process.env.TS_NODE_PROJECT = fileURLToPath(
-  new URL("apps/api/tsconfig.json", root),
-);
-process.env.TS_NODE_COMPILER = require.resolve("typescript");
-require("ts-node/register");
-const { hashPassword, verifyPassword } = require(
-  fileURLToPath(new URL("apps/api/src/modules/identity/password.ts", root)),
-);
-const { Client } = require("pg");
 const url = new URL(process.env.DATABASE_URL);
+const composeDemo = isComposeDemoTarget(url);
+if (process.env.APP_ENV === "compose-demo" && (!composeDemo || deployed)) {
+  throw new Error(
+    "La semilla Docker requiere el destino aislado esapiens_docker_demo.",
+  );
+}
 if (
   !deployed &&
+  !composeDemo &&
   (process.env.APP_ENV !== "local" ||
     process.env.NODE_ENV === "production" ||
     !["127.0.0.1", "localhost"].includes(url.hostname) ||
@@ -42,6 +44,24 @@ if (
   throw new Error(
     "La demo desplegada requiere confirmar explicitamente host, base y carga ficticia.",
   );
+if (!composeDemo) {
+  process.env.TS_NODE_PROJECT = fileURLToPath(
+    new URL("apps/api/tsconfig.json", root),
+  );
+  process.env.TS_NODE_COMPILER = require.resolve("typescript");
+  require("ts-node/register");
+}
+const { hashPassword, verifyPassword } = require(
+  fileURLToPath(
+    new URL(
+      composeDemo
+        ? "apps/api/dist/modules/identity/password.js"
+        : "apps/api/src/modules/identity/password.ts",
+      root,
+    ),
+  ),
+);
+const { Client } = require("pg");
 const id = (key) => {
   const s = createHash("sha256")
     .update("esapiens-demo-v1:" + key)
@@ -76,9 +96,13 @@ const names = [
   ["estudiante", "Joaquín", "Silva Cruz", "joaquin.silva"],
   ["estudiante", "Renata", "Ortega Marín", "renata.ortega"],
 ];
-const path = deployed
-  ? "CREDENCIALES_DEMO_DESPLEGADA.txt"
-  : "CREDENCIALES_DEMO_LOCAL.txt";
+const path = composeDemo
+  ? "/demo/CREDENCIALES_DEMO_DOCKER.txt"
+  : deployed
+    ? "CREDENCIALES_DEMO_DESPLEGADA.txt"
+    : "CREDENCIALES_DEMO_LOCAL.txt";
+const appUrl =
+  composeDemo || deployed ? process.env.APP_URL : "http://localhost:3000";
 const saved = new Map(
   existsSync(path)
     ? readFileSync(path, "utf8")
@@ -107,7 +131,8 @@ const db = new Client({
 let phase = "conexión";
 try {
   await db.connect();
-  if (
+  if (composeDemo) await verifyComposeDemoDatabase(db);
+  else if (
     (await db.query("SELECT current_database() AS name")).rows[0].name !==
     (deployed ? process.env.DEMO_DATABASE_NAME : "esapiens_demo_local")
   )
@@ -515,7 +540,7 @@ try {
     accounts
       .map(
         (a) =>
-          `${a.role} | ${a.first} ${a.last} | ${a.email} | ${a.password} | ${deployed ? process.env.APP_URL : "http://localhost:3000"}/login`,
+          `${a.role} | ${a.first} ${a.last} | ${a.email} | ${a.password} | ${appUrl}/login`,
       )
       .join("\n") +
     "\n\nReferencias: Daniela = avance alto; Mateo = intermedio; Sofía = bajo.\n";

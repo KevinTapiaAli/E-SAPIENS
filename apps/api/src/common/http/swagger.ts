@@ -6,6 +6,10 @@ import {
 } from '@nestjs/swagger';
 import { ServiceClient } from '../../infrastructure/services/service-client';
 import { IdentitySecurityService } from '../../modules/identity/identity-security.service';
+import type { Request, Response } from 'express';
+import { documentProblems } from './problem-openapi';
+import { makeProblem, sendProblem } from './problem-details';
+import { normalizeRequestId } from './request-context';
 
 export function createApiDocument(app: INestApplication) {
   const security = app.get(IdentitySecurityService);
@@ -14,7 +18,7 @@ export function createApiDocument(app: INestApplication) {
     .setDescription(
       'API REST de identidad, gestión académica, catálogo, biblioteca y analítica. ' +
         'Los ejemplos son ilustrativos; Execute consulta o modifica la base de datos real. ' +
-        'Crea cuentas aprobadas con account:create. La autenticación usa una cookie HttpOnly de ocho horas, no Bearer. ' +
+        'Crea cuentas aprobadas con account:create. El login emite un JWT de ocho horas en una cookie HttpOnly. ' +
         (security.swaggerOrigin
           ? `En desarrollo abre Swagger desde ${security.swaggerOrigin}/api/docs y ejecuta POST /api/v1/identity/login con tus credenciales. `
           : 'Inicia sesión desde la web en el mismo navegador y host. Las escrituras requieren el origen APP_URL; Swagger local puede autorizarse con SWAGGER_ORIGIN. ') +
@@ -23,7 +27,10 @@ export function createApiDocument(app: INestApplication) {
         'Los permisos, el estado de la cuenta y el acceso al recurso se comprueban en cada operación.',
     )
     .setVersion('1.0')
-    .addCookieAuth(security.cookieName)
+    .addCookieAuth(security.cookieName, {
+      type: 'apiKey',
+      description: 'JWT de sesión en la cookie HttpOnly emitida por el login.',
+    })
     .build();
   const document = SwaggerModule.createDocument(app, config);
   for (const path of Object.values(document.paths)) {
@@ -53,7 +60,7 @@ export function createApiDocument(app: INestApplication) {
       };
     }
   }
-  return document;
+  return documentProblems(document);
 }
 
 export function mergeApiDocuments(
@@ -80,32 +87,35 @@ export function mergeApiDocuments(
 export function setupApiSwagger(app: INestApplication) {
   const base = createApiDocument(app);
   let cached: { until: number; document: OpenAPIObject } | undefined;
-  app.getHttpAdapter().get('/api/docs-json', async (_req, res) => {
-    try {
-      if (!cached || cached.until < Date.now()) {
-        const client = app.get(ServiceClient);
-        const documents = await Promise.all(
-          (['identity', 'academic'] as const).map((service) =>
-            client.request<OpenAPIObject>(service, 'internal/openapi'),
-          ),
+  app
+    .getHttpAdapter()
+    .get('/api/docs-json', async (_req: Request, res: Response) => {
+      try {
+        if (!cached || cached.until < Date.now()) {
+          const client = app.get(ServiceClient);
+          const documents = await Promise.all(
+            (['identity', 'academic'] as const).map((service) =>
+              client.request<OpenAPIObject>(service, 'internal/openapi'),
+            ),
+          );
+          cached = {
+            until: Date.now() + 60000,
+            document: mergeApiDocuments(base, documents),
+          };
+        }
+        res.setHeader('Cache-Control', 'no-store');
+        res.json(cached.document);
+      } catch {
+        sendProblem(
+          res,
+          makeProblem(503, normalizeRequestId(res.getHeader('X-Request-Id')), {
+            code: 'OPENAPI_UNAVAILABLE',
+            message:
+              'Inicia los servicios de identidad y académico para consultar la documentación completa.',
+          }),
         );
-        cached = {
-          until: Date.now() + 60000,
-          document: mergeApiDocuments(base, documents),
-        };
       }
-      res.setHeader('Cache-Control', 'no-store');
-      res.json(cached.document);
-    } catch {
-      res.status(503).json({
-        error: {
-          code: 'OPENAPI_UNAVAILABLE',
-          message:
-            'Inicia los servicios de identidad y académico para consultar la documentación completa.',
-        },
-      });
-    }
-  });
+    });
   SwaggerModule.setup('api/docs', app, base, {
     raw: false,
     swaggerOptions: {

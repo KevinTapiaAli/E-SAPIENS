@@ -3,6 +3,7 @@ import type { PublicCourse } from "@esapiens/contracts";
 import { Badge } from "@/shared/ui/badge";
 import { Card } from "@/shared/ui/card";
 import { Icon } from "@/shared/ui/icon";
+import { offerPrice } from "./prices";
 
 export function CourseCard({
   course,
@@ -27,6 +28,9 @@ export function CourseCard({
           {course.title}
         </Link>
       </Heading>
+      <p className="mt-2 font-semibold tabular-nums text-brand">
+        {offerPrice(course.offers)}
+      </p>
       <p className="mt-3 line-clamp-3 leading-7 text-muted">
         {course.description}
       </p>
@@ -37,7 +41,7 @@ export function CourseCard({
       <Link
         href={href}
         prefetch={false}
-        className="text-link mt-auto inline-flex min-h-11 items-center gap-2 self-start pt-6"
+        className="text-link mt-auto inline-flex min-h-11 items-center gap-2 self-start pt-3"
         aria-label={`Ver temario de ${course.title}`}
       >
         Ver curso y temario <Icon name="arrow" className="h-4 w-4" />

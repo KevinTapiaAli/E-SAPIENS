@@ -5,6 +5,7 @@ import { ActionLink } from "@/shared/ui/action-link";
 import { Icon, type IconName } from "@/shared/ui/icon";
 import { LearningIllustration } from "@/shared/ui/learning-illustration";
 import { InstitutionalCarousel } from "@/shared/ui/institutional-carousel";
+import { BrandLogo } from "@/shared/ui/brand-logo";
 
 const resources: {
   href: string;
@@ -43,7 +44,7 @@ export default function Home() {
       <section className="border-b border-line bg-surface">
         <div className="page-shell grid items-center gap-8 py-10 sm:py-14 lg:grid-cols-[1.3fr_1fr] lg:gap-16 lg:py-16">
           <div>
-            <p className="eyebrow">Espacio de formación E-SAPIENS</p>
+            <BrandLogo />
             <h1 className="mt-5 max-w-2xl text-[2.25rem] font-semibold leading-[1.13] tracking-[-0.04em] sm:text-5xl lg:text-[3.25rem]">
               Conocimiento para dar{" "}
               <span className="text-brand">tu próximo paso.</span>

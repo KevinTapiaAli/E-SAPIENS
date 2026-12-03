@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { portalSession } from "@/features/portal/server";
+import { portalSectionLabels } from "@/features/portal/navigation";
 import { PortalHeading } from "@/features/portal/portal-ui";
 import { CourseEditor } from "@/features/management/editor-forms";
 export default async function NewCoursePage({
@@ -17,7 +18,7 @@ export default async function NewCoursePage({
         href="/portal/administrador/cursos"
         className="text-link mb-6 inline-flex min-h-11 items-center"
       >
-        ← Cursos y docentes
+        ← {portalSectionLabels.courseManagement}
       </Link>
       <PortalHeading
         title="Crear materia"

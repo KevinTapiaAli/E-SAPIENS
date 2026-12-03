@@ -3,6 +3,7 @@ import type { SessionUser } from '@esapiens/contracts';
 import { IdentityService } from '../../modules/identity/identity.service';
 import { IdentitySecurityService } from '../../modules/identity/identity-security.service';
 import { ServiceClient } from './service-client';
+import { isSessionToken } from '../../modules/identity/session-jwt.service';
 
 /** Gateway has no SQL pool and never creates or changes sessions. */
 @Injectable()
@@ -13,8 +14,7 @@ export class RemoteIdentityService {
   ) {}
 
   authenticate(token?: string): Promise<SessionUser> {
-    if (!token || !/^[a-f0-9]{64}$/.test(token))
-      throw new UnauthorizedException();
+    if (!isSessionToken(token)) throw new UnauthorizedException();
     return this.client.request('identity', 'identity/me', undefined, {
       cookie: `${this.security.cookieName}=${token}`,
     });

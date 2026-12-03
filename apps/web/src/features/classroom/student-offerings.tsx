@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { readPrivateApi } from "@/features/auth/server";
+import { portalSectionLabels } from "@/features/portal/navigation";
 import {
   PortalHeading,
   PortalSearch,
@@ -7,7 +8,9 @@ import {
   PortalUnavailable,
   StatusBadge,
 } from "@/features/portal/portal-ui";
-import { AcademicAction } from "./academic-action";
+import { offerPrice } from "@/features/catalog/prices";
+import { StatePanel } from "@/shared/ui/state-panel";
+import { StudentEnrollmentRequest } from "./student-enrollment-request";
 import { isOfferings } from "./server";
 
 export async function StudentOfferings({
@@ -27,39 +30,24 @@ export async function StudentOfferings({
   return (
     <>
       <PortalHeading
-        eyebrow="Sigue descubriendo"
-        title="Encuentra tu próxima materia"
-        description="Explora por área, conoce el contenido y solicita tu inscripción al docente."
+        title={portalSectionLabels.offerings}
+        description="Consulta precios, solicita una inscripción y revisa la respuesta del docente."
       />
-      <ol className="mb-6 grid gap-3 rounded-2xl border border-line bg-brand-soft p-5 text-sm sm:grid-cols-3">
-        <li>
-          <strong className="mr-2 text-brand">01</strong> Elige tu materia
-        </li>
-        <li>
-          <strong className="mr-2 text-brand">02</strong> Solicita al docente tu
-          inscripción
-        </li>
-        <li>
-          <strong className="mr-2 text-brand">03</strong> Administración
-          habilita tu acceso
-        </li>
-      </ol>
-      <PortalSearch
-        q={q}
-        placeholder="¿Qué te gustaría aprender? Busca una materia o categoría"
-      />
+      <div id="solicitudes" className="scroll-mt-24">
+        <PortalSearch q={q} placeholder="Buscar materia o categoría" />
+      </div>
       {!result.data ? (
         <PortalUnavailable />
       ) : (
         <>
-          {!!categories.length && (
+          {categories.length > 1 && (
             <nav
               className="mb-6 flex flex-wrap gap-2"
               aria-label="Áreas de esta página"
             >
               {categories.map((cat, i) => (
                 <a
-                  className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-brand"
+                  className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-sm text-brand"
                   key={cat}
                   href={`#oferta-${i}`}
                 >
@@ -69,75 +57,100 @@ export async function StudentOfferings({
             </nav>
           )}
           {!result.data.items.length && (
-            <p className="ui-card p-8 text-muted">
-              No encontramos materias para esta búsqueda. Prueba con otra
-              palabra.
-            </p>
+            <StatePanel
+              compact
+              title="No encontramos materias"
+              description={
+                q
+                  ? "Prueba con otro nombre o categoría."
+                  : "Todavía no hay materias en esta página."
+              }
+              action={
+                q || cursor ? (
+                  <Link
+                    className="button button-secondary"
+                    href="/portal/estudiante/oferta"
+                  >
+                    Ver todas las materias
+                  </Link>
+                ) : undefined
+              }
+            />
           )}
           {categories.map((category, i) => (
             <section
               key={category}
               id={`oferta-${i}`}
-              className="mb-8 scroll-mt-24"
+              className="mb-5 scroll-mt-24"
             >
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xl font-semibold">{category}</h2>
-                <Link
-                  className="text-link text-sm"
-                  href={`/portal/estudiante/oferta?${new URLSearchParams({ q: category })}`}
-                >
-                  Buscar en esta área →
-                </Link>
+                {categories.length > 1 && (
+                  <Link
+                    className="text-link inline-flex min-h-11 items-center text-sm"
+                    href={`/portal/estudiante/oferta?${new URLSearchParams({ q: category })}`}
+                  >
+                    Buscar en esta área
+                  </Link>
+                )}
               </div>
               <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
                 {result
                   .data!.items.filter((c) => c.category === category)
                   .map((course) => (
                     <article
-                      className="ui-card flex min-w-0 flex-col p-5"
+                      className="ui-card flex min-w-0 flex-col gap-3 p-4 sm:p-5"
+                      id={`materia-${course.id}`}
                       key={course.id}
                     >
-                      <div
-                        className="mb-3 h-1 w-12 rounded bg-brand"
-                        aria-hidden
-                      />
-                      <h3 className="text-lg font-semibold">{course.title}</h3>
-                      <details className="mt-3 text-sm text-muted">
-                        <summary className="cursor-pointer text-brand">
-                          ¿Qué aprenderé?
-                        </summary>
-                        <p className="mt-2 whitespace-pre-wrap leading-6">
-                          {course.description ||
-                            "Consulta el temario de la materia para conocer sus contenidos."}
+                      <header>
+                        <h3 className="break-words text-lg font-semibold">
+                          {course.title}
+                        </h3>
+                        <p className="mt-1 break-words font-semibold tabular-nums text-brand">
+                          {offerPrice(course.offers)}
                         </p>
-                      </details>
-                      <div className="mt-auto pt-5">
+                      </header>
+                      <div className="space-y-2">
                         {course.enrollmentStatus ? (
                           <>
-                            <StatusBadge status={course.enrollmentStatus} />
+                            <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                              Matrícula{" "}
+                              <StatusBadge status={course.enrollmentStatus} />
+                            </p>
                             <Link
                               href={`/portal/estudiante/cursos/${course.id}`}
-                              className="button button-secondary mt-3 w-full"
+                              className="button button-primary"
                             >
                               Ver mi materia
                             </Link>
                           </>
-                        ) : course.requestStatus ? (
-                          <div className="rounded-xl bg-surface-soft p-4">
-                            <StatusBadge status={course.requestStatus} />
-                            <p className="mt-2 text-sm text-muted">
-                              {course.requestReason ||
-                                "Tu solicitud está registrada. Aquí verás la decisión del docente."}
-                            </p>
-                          </div>
                         ) : (
-                          <AcademicAction
-                            path="registration-requests"
-                            payload={{ courseId: course.id }}
-                            label="Quiero inscribirme"
-                          />
+                          <StudentEnrollmentRequest course={course} />
+                        )}
+                        {(course.offers ?? []).some(
+                          (offer) => Number(offer.price) > 0,
+                        ) && (
+                          <div>
+                            <Link
+                              className="text-link inline-flex min-h-11 items-center text-sm"
+                              href={`/portal/estudiante/pagos?courseId=${course.id}#planes`}
+                            >
+                              Ver planes de esta materia
+                            </Link>
+                          </div>
                         )}
                       </div>
+                      {course.description && (
+                        <details className="mt-auto border-t border-line text-sm text-muted">
+                          <summary className="min-h-11 cursor-pointer py-3 text-brand">
+                            ¿Qué aprenderé?
+                          </summary>
+                          <p className="break-words whitespace-pre-wrap leading-6">
+                            {course.description}
+                          </p>
+                        </details>
+                      )}
                     </article>
                   ))}
               </div>

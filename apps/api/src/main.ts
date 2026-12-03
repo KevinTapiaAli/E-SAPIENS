@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { configureHttp } from './common/http/configure-http';
+import { configureGatewayCors } from './common/http/gateway-cors';
 import { setupApiSwagger } from './common/http/swagger';
 
 async function bootstrap() {
@@ -12,6 +13,7 @@ async function bootstrap() {
   app.useLogger(app.get(Logger));
 
   configureHttp(app);
+  configureGatewayCors(app);
   app.enableShutdownHooks();
 
   setupApiSwagger(app);

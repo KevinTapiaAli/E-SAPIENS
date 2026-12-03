@@ -27,6 +27,10 @@ export class DataCenterQuery {
   @IsIn(['todos', 'publicado', 'borrador', 'revision', 'archivado'])
   courseState = 'todos';
 
+  @ApiPropertyOptional({ enum: ['todos', 'sin_docente'], default: 'todos' })
+  @IsIn(['todos', 'sin_docente'])
+  assignment = 'todos';
+
   @ApiPropertyOptional({
     enum: ['todos', 'pendiente', 'aprobada', 'rechazada'],
     default: 'todos',

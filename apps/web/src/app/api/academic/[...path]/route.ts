@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { identityConfig, sessionCookie } from "@/features/auth/server";
-import { privateHeaders, readProxyBody } from "@/shared/api/proxy-request";
+import {
+  forwardProxyError,
+  problemResponse,
+  proxyHeaders,
+  readProxyBody,
+} from "@/shared/api/proxy-request";
 import { visitorToken } from "@/shared/api/visitor-cookie";
 
 async function proxy(
@@ -45,7 +50,7 @@ async function proxy(
           new RegExp(`^management/courses/${uuid}$`),
           new RegExp(`^management/courses/${uuid}/lessons/${uuid}$`),
           new RegExp(
-            `^teaching/${uuid}(?:/materials|/tasks(?:/${uuid}(?:/submissions)?)?)?$`,
+            `^teaching/${uuid}(?:/materials|/resource-access|/tasks(?:/${uuid}(?:/submissions)?)?)?$`,
           ),
         ]
       : [
@@ -63,6 +68,7 @@ async function proxy(
           new RegExp(`^management/users/${uuid}/state$`),
           new RegExp(`^management/teachers/${uuid}/review$`),
           new RegExp(`^teaching/${uuid}/(?:materials|tasks)(?:/${uuid})?$`),
+          new RegExp(`^teaching/${uuid}/resource-access$`),
           new RegExp(
             `^teaching/${uuid}/tasks/${uuid}/submissions(?:/${uuid}/(?:feedback|grade))?$`,
           ),
@@ -73,18 +79,11 @@ async function proxy(
             `^management/courses/${uuid}/modules/${uuid}/lessons(?:/${uuid})?$`,
           ),
         ];
-  const headers = {
-    ...privateHeaders,
-    "Content-Type": "application/json",
-  };
   if (
     !routes.includes(path) &&
     !dynamicRoutes.some((route) => route.test(path))
   )
-    return NextResponse.json(
-      { error: { message: "Ruta no disponible." } },
-      { status: 404, headers },
-    );
+    return problemResponse(404, "Ruta no disponible.");
   try {
     const { api, origin } = identityConfig();
     let body: string | undefined;
@@ -117,35 +116,33 @@ async function proxy(
         },
       },
     );
-    if (path === "agenda/export.ics" && response.ok) {
+    if (!response.ok)
+      return forwardProxyError(
+        response,
+        "No se pudo completar la solicitud académica.",
+      );
+    const headers = proxyHeaders(response);
+    if (path === "agenda/export.ics") {
       const disposition = response.headers.get("Content-Disposition");
-      return new NextResponse(await response.text(), {
-        status: response.status,
-        headers: {
-          ...privateHeaders,
-          "Content-Type": "text/calendar; charset=utf-8",
-          "Content-Disposition":
-            disposition &&
-            /^attachment; filename="esapiens-agenda-[\d-]+\.ics"$/.test(
-              disposition,
-            )
-              ? disposition
-              : 'attachment; filename="esapiens-agenda.ics"',
-        },
-      });
+      headers.set("Content-Type", "text/calendar; charset=utf-8");
+      headers.set(
+        "Content-Disposition",
+        disposition &&
+          /^attachment; filename="esapiens-agenda-[\d-]+\.ics"$/.test(
+            disposition,
+          )
+          ? disposition
+          : 'attachment; filename="esapiens-agenda.ics"',
+      );
     }
-    return new NextResponse(await response.text(), {
+    return new NextResponse(response.body, {
       status: response.status,
       headers,
     });
   } catch {
-    return NextResponse.json(
-      {
-        error: {
-          message: "No pudimos conectar con E-SAPIENS. Intenta nuevamente.",
-        },
-      },
-      { status: 503, headers },
+    return problemResponse(
+      503,
+      "No pudimos conectar con E-SAPIENS. Intenta nuevamente.",
     );
   }
 }

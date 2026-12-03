@@ -5,6 +5,7 @@ import type {
   PublicPage,
 } from "@esapiens/contracts";
 import { isPublicPage, isRecord, readPublicApi } from "@/shared/api/public-api";
+import { validOffers } from "./prices";
 
 function isCourse(value: unknown): value is PublicCourse {
   return (
@@ -19,7 +20,8 @@ function isCourse(value: unknown): value is PublicCourse {
       "language",
     ].every((key) => typeof value[key] === "string") &&
     typeof value.durationHours === "number" &&
-    Number.isFinite(value.durationHours)
+    Number.isFinite(value.durationHours) &&
+    validOffers(value.offers)
   );
 }
 function isCourseDetail(value: unknown): value is PublicCourseDetail {

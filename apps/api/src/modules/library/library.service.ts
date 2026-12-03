@@ -6,12 +6,14 @@ import type {
 } from '@esapiens/contracts';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { PublicListQueryDto } from '../../common/http/dto/public-list-query.dto';
+import { libraryCourseTitles } from './library-course-titles';
 
 const libraryFields = `b.id, b.titulo AS title, b.tipo AS type, b.descripcion AS description,
   b.editorial AS publisher, b.anio AS year, b.isbn,
   COALESCE((SELECT jsonb_agg(a.nombre ORDER BY ba.orden)
     FROM lms.biblioteca_autores ba JOIN lms.autores a ON a.id = ba.autor_id
-    WHERE ba.item_id = b.id), '[]'::jsonb) AS authors`;
+    WHERE ba.item_id = b.id), '[]'::jsonb) AS authors,
+  ${libraryCourseTitles}`;
 
 @Injectable()
 export class LibraryService {

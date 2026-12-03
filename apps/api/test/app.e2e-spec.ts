@@ -59,15 +59,35 @@ describe('E-SAPIENS Health (e2e)', () => {
       .set('X-Request-Id', 'e2e-request-001')
       .expect(404);
 
+    expect(response.headers['content-type']).toMatch(
+      /application\/problem\+json/,
+    );
     expect(response.body).toEqual({
-      error: {
-        code: 'NOT_FOUND',
-        message: 'Cannot GET /api/v1/no-existe',
-        details: {},
-        requestId: 'e2e-request-001',
-      },
+      type: 'about:blank',
+      title: 'Not Found',
+      status: 404,
+      detail: 'Cannot GET /api/v1/no-existe',
+      instance: 'urn:esapiens:request:e2e-request-001',
+      code: 'NOT_FOUND',
+      requestId: 'e2e-request-001',
     });
 
     expect(response.headers['x-request-id']).toBe('e2e-request-001');
+  });
+
+  it('identifica el campo del DTO sin incluir el valor recibido', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/courses?limit=valor-invalido')
+      .expect('Content-Type', /application\/problem\+json/)
+      .expect(400);
+    expect(response.body).toMatchObject({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      requestId: response.headers['x-request-id'],
+      errors: expect.arrayContaining([
+        { field: 'limit', message: expect.any(String) },
+      ]),
+    });
+    expect(response.text).not.toContain('valor-invalido');
   });
 });

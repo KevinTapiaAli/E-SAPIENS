@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readPrivateApi } from "@/features/auth/server";
+import { portalSectionLabels } from "@/features/portal/navigation";
 import {
   PortalHeading,
   PortalUnavailable,
@@ -30,7 +31,7 @@ export async function ManageCourse({
         href="/portal/administrador/cursos"
         className="text-link mb-6 inline-flex min-h-11 items-center"
       >
-        ← Cursos y docentes
+        ← {portalSectionLabels.courseManagement}
       </Link>
       <PortalHeading
         eyebrow="Administración académica"
@@ -60,7 +61,7 @@ export async function ManageCourse({
           <CourseEditor course={course} canEdit={canEdit} />
         </div>
       </details>
-      <section className="mt-8 space-y-5">
+      <section id="temario" className="mt-8 scroll-mt-24 space-y-5">
         <h2 className="text-2xl font-semibold">Temario y contenido</h2>
         <p className="text-sm text-muted">
           Prepara los módulos y las lecciones, publica el contenido y después

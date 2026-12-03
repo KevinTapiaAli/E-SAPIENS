@@ -14,14 +14,17 @@ describe('Domain proxy security and response fidelity (no network)', () => {
       setHeader: jest.fn(),
       status: jest.fn(),
       send: jest.fn(),
+      type: jest.fn(),
+      json: jest.fn(),
     };
     res.status.mockReturnValue(res);
+    res.type.mockReturnValue(res);
     return res;
   };
   beforeEach(() => jest.clearAllMocks());
 
   it.each([200, 401, 403, 429, 503])(
-    'preserves status %i and the original body',
+    'preserves status %i and converts legacy errors to Problem Details',
     async (status) => {
       const body = JSON.stringify({ error: { code: 'TEST' } });
       forward.mockResolvedValue(
@@ -61,7 +64,20 @@ describe('Domain proxy security and response fidelity (no network)', () => {
         },
       );
       expect(res.status).toHaveBeenCalledWith(status);
-      expect(res.send).toHaveBeenCalledWith(Buffer.from(body));
+      if (status === 200) {
+        expect(res.send).toHaveBeenCalledWith(Buffer.from(body));
+      } else {
+        expect(res.type).toHaveBeenCalledWith('application/problem+json');
+        expect(res.json).toHaveBeenCalledWith(
+          expect.objectContaining({
+            status,
+            type: 'about:blank',
+            code: 'TEST',
+            requestId: 'request-1',
+            instance: 'urn:esapiens:request:request-1',
+          }),
+        );
+      }
       expect(res.setHeader).toHaveBeenCalledWith('Set-Cookie', [
         expect.stringContaining('HttpOnly'),
       ]);

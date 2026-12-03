@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -24,6 +24,13 @@ export class EnrollmentRequestsQuery extends AcademicListQuery {
   @IsOptional()
   @IsUUID()
   courseId?: string;
+
+  @ApiPropertyOptional({
+    enum: ['todos', 'pendiente', 'aprobada', 'rechazada'],
+    default: 'todos',
+  })
+  @IsIn(['todos', 'pendiente', 'aprobada', 'rechazada'])
+  state = 'todos';
 }
 
 export class EnrollmentReasonDto {
@@ -44,6 +51,15 @@ export class ReviewEnrollmentDto extends EnrollmentReasonDto {
   @ApiProperty({ enum: ['aprobar', 'rechazar'] })
   @IsIn(['aprobar', 'rechazar'])
   decision: 'aprobar' | 'rechazar';
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    description: 'Intento que figura en la bandeja docente',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  attempt?: number;
 }
 export class GrantAccessDto extends EnrollmentReasonDto {
   @ApiProperty({

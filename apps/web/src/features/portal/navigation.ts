@@ -34,6 +34,24 @@ export type PortalSection =
   | "seguimiento"
   | "cuenta";
 
+export const portalSectionLabels = {
+  myCourses: "Mis materias",
+  courseRegistry: "Registro de materias",
+  courseManagement: "Materias y temarios",
+  offerings: "Explorar materias",
+  progress: "Notas y progreso",
+  record: "Cárdex",
+  enrollmentRequests: "Solicitudes de inscripción",
+  academicAnalysis: "Análisis académico",
+  indicators: "Indicadores",
+} as const;
+
+export const portalLandingSections: Record<WorkspaceRole, PortalSection[]> = {
+  estudiante: ["resumen", "oferta", "progreso"],
+  docente: ["resumen", "cursos", "seguimiento"],
+  administrador: ["resumen", "datos", "direccion"],
+};
+
 export const sectionDescriptions: Record<PortalSection, string> = {
   direccion: "Responsables, funciones y gestión del equipo académico.",
   gestion: "Consulta materias, inscripciones, historial y pagos.",
@@ -53,7 +71,7 @@ export const sectionDescriptions: Record<PortalSection, string> = {
   matriculas: "Gestiona las matrículas y las condiciones de acceso.",
   inscripciones: "Consulta las solicitudes de inscripción y su estado.",
   oferta: "Explora las materias disponibles y solicita tu inscripción.",
-  progreso: "Identifica tus avances y lo que te falta completar.",
+  progreso: "Consulta tus calificaciones y el avance en tus materias.",
   seguimiento: "Consulta avances y detecta quién necesita acompañamiento.",
   cuenta: "Actualiza tus datos, fotografía y preferencias.",
 };
@@ -83,7 +101,7 @@ export const workspaceGuides: Record<
     description:
       "Abre una materia para preparar materiales, crear tareas y revisar entregas.",
     steps: [
-      "En Mis cursos, selecciona la materia que vas a trabajar.",
+      `En ${portalSectionLabels.myCourses}, selecciona la materia que vas a trabajar.`,
       "Organiza sus materiales y tareas, y revisa las entregas.",
       "Consulta Mis estudiantes para acompañar su avance.",
     ],
@@ -94,7 +112,7 @@ export const workspaceGuides: Record<
     description:
       "Abre tus materias, encuentra tus tareas y consulta tu avance.",
     steps: [
-      "En Mis cursos, abre una materia para continuar una lección.",
+      `En ${portalSectionLabels.myCourses}, abre una materia para continuar una lección.`,
       "Entra en Tareas para consultar consignas y entregar tu trabajo.",
       "Abre el calendario lateral para ver tus próximos pendientes.",
     ],
@@ -120,13 +138,13 @@ export function isPortalItemActive(
 }
 export function portalNavigation(
   role: WorkspaceRole,
-  user: SessionUser,
+  user: Pick<SessionUser, "roles" | "permissions">,
 ): PortalNavItem[] {
   const base = `/portal/${role}`;
   const items: { section: PortalSection; label: string; icon: IconName }[] = [
     {
       section: "resumen",
-      label: role === "administrador" ? "Panel ejecutivo" : "Inicio",
+      label: "Inicio",
       icon: "dashboard",
     },
   ];
@@ -157,10 +175,14 @@ export function portalNavigation(
           label: "Docentes y asignaciones",
           icon: "users",
         },
-        { section: "cursos", label: "Materias y temarios", icon: "book" },
+        {
+          section: "cursos",
+          label: portalSectionLabels.courseManagement,
+          icon: "book",
+        },
         {
           section: "inscripciones",
-          label: "Inscripciones",
+          label: portalSectionLabels.enrollmentRequests,
           icon: "check",
         },
         {
@@ -175,12 +197,16 @@ export function portalNavigation(
         },
       );
   } else {
-    items.push({ section: "cursos", label: "Mis aulas", icon: "book" });
+    items.push({
+      section: "cursos",
+      label: portalSectionLabels.myCourses,
+      icon: "book",
+    });
     if (role === "docente")
       items.push(
         {
           section: "inscripciones",
-          label: "Solicitudes de inscripción",
+          label: portalSectionLabels.enrollmentRequests,
           icon: "check",
         },
         {
@@ -191,8 +217,16 @@ export function portalNavigation(
       );
     if (role === "estudiante")
       items.push(
-        { section: "oferta", label: "Inscribirme", icon: "clipboard" },
-        { section: "progreso", label: "Mi progreso", icon: "chart" },
+        {
+          section: "oferta",
+          label: portalSectionLabels.offerings,
+          icon: "clipboard",
+        },
+        {
+          section: "progreso",
+          label: portalSectionLabels.progress,
+          icon: "chart",
+        },
       );
   }
   if (
@@ -209,10 +243,10 @@ export function portalNavigation(
       section: "informes",
       label:
         role === "estudiante"
-          ? "Mi cárdex"
+          ? portalSectionLabels.record
           : role === "administrador"
-            ? "Análisis académico"
-            : "Indicadores",
+            ? portalSectionLabels.academicAnalysis
+            : portalSectionLabels.indicators,
       icon: "chart",
     });
   if (
@@ -230,8 +264,7 @@ export function portalNavigation(
   if (role !== "administrador" || user.permissions.includes("academic.read"))
     items.push({
       section: "materias",
-      label:
-        role === "estudiante" ? "Materias inscritas" : "Registro de materias",
+      label: portalSectionLabels.courseRegistry,
       icon: "book",
     });
   return items.map((item) => ({

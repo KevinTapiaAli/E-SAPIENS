@@ -33,7 +33,7 @@ export function AccountReview({
           }),
         },
       );
-      const data = actionFeedback((await response.json()) as unknown);
+      const data = actionFeedback(await response.json(), response.ok);
       if (!response.ok)
         setMessage(
           data.code === "VALIDATION_ERROR"

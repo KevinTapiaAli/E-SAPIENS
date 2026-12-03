@@ -82,6 +82,44 @@ describe('ServiceClient transport (no network)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('connects over HTTP to the exact Compose service and port in demo mode', async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}'));
+    const compose = new ServiceClient(
+      new ConfigService({
+        APP_ENV: 'compose-demo',
+        NODE_ENV: 'development',
+        CONTENT_SERVICE_URL: 'http://content:4001',
+        INTERNAL_SERVICE_TOKEN: token,
+      }),
+    );
+    await compose.request('content', 'courses');
+    expect(fetchMock.mock.calls[0][0]).toEqual(
+      new URL('http://content:4001/api/v1/courses'),
+    );
+  });
+
+  it.each([
+    ['http://content:4002', 'development'],
+    ['http://academic:4001', 'development'],
+    ['http://content:4001', 'production'],
+  ])('does not forward the Compose token to %s in %s', async (url, nodeEnv) => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch');
+    const compose = new ServiceClient(
+      new ConfigService({
+        APP_ENV: 'compose-demo',
+        NODE_ENV: nodeEnv,
+        CONTENT_SERVICE_URL: url,
+        INTERNAL_SERVICE_TOKEN: token,
+      }),
+    );
+    await expect(compose.request('content', 'courses')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([401, 403])('preserves identity rejection %i', async (status) => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(

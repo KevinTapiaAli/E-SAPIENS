@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Logger } from 'nestjs-pino';
 import { configureHttp } from '../common/http/configure-http';
+import { configureGatewayCors } from '../common/http/gateway-cors';
 import { createApiDocument, setupApiSwagger } from '../common/http/swagger';
 import { ServiceDocumentController } from './service-document.controller';
 
@@ -21,7 +22,10 @@ export function createServerlessHandler(module: Type<unknown>, name: string) {
       stage = 'http';
       configureHttp(app);
       stage = 'swagger';
-      if (name === 'gateway') setupApiSwagger(app);
+      if (name === 'gateway') {
+        configureGatewayCors(app);
+        setupApiSwagger(app);
+      }
       if (name === 'identity' || name === 'academic') {
         app.get(ServiceDocumentController).document = createApiDocument(app);
       }

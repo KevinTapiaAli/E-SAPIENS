@@ -77,7 +77,11 @@ export class HealthController {
     };
 
     if (!ready) {
-      throw new ServiceUnavailableException(response);
+      throw new ServiceUnavailableException({
+        code: 'DEPENDENCY_UNAVAILABLE',
+        message: 'Una dependencia de E-SAPIENS no está disponible.',
+        dependencies: response.dependencies,
+      });
     }
 
     return response;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCourse } from "@/features/catalog/api";
+import { formatPrice, offerPrice } from "@/features/catalog/prices";
 import { Badge } from "@/shared/ui/badge";
 import { StatePanel } from "@/shared/ui/state-panel";
 
@@ -67,6 +68,9 @@ export default async function CoursePage({
           <h1 className="mt-5 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
             {course.title}
           </h1>
+          <p className="mt-3 text-lg font-semibold tabular-nums text-brand">
+            {offerPrice(course.offers)}
+          </p>
           <p className="mt-6 max-w-3xl whitespace-pre-line text-lg leading-8 text-muted">
             {course.description}
           </p>
@@ -88,6 +92,45 @@ export default async function CoursePage({
           </dl>
         </div>
       </section>
+      {!!course.offers?.length && (
+        <section
+          className="page-shell py-6"
+          aria-labelledby="opciones-de-acceso"
+        >
+          <h2 className="text-xl font-semibold" id="opciones-de-acceso">
+            Opciones de acceso
+          </h2>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {course.offers.map((offer) => (
+              <li
+                key={offer.id}
+                className="ui-card flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 p-4"
+              >
+                <span>
+                  {offer.name} · {offer.days} días
+                </span>
+                <strong className="tabular-nums text-brand">
+                  {Number(offer.price) === 0
+                    ? "Gratis"
+                    : formatPrice(offer.price, offer.currency)}
+                </strong>
+              </li>
+            ))}
+          </ul>
+          <Link
+            className="text-link mt-2 inline-flex min-h-11 items-center"
+            href={
+              course.offers.some((offer) => Number(offer.price) > 0)
+                ? `/portal/estudiante/pagos?courseId=${course.id}#planes`
+                : `/portal/estudiante/oferta?q=${encodeURIComponent(course.title)}#solicitudes`
+            }
+          >
+            {course.offers.some((offer) => Number(offer.price) > 0)
+              ? "Ver planes y compras"
+              : "Ir a la oferta estudiantil"}
+          </Link>
+        </section>
+      )}
       <div className="mx-auto grid max-w-5xl gap-12 px-6 py-12 lg:grid-cols-[1fr_2fr]">
         <section>
           <h2 className="text-xl font-semibold">Lo que aprenderás</h2>

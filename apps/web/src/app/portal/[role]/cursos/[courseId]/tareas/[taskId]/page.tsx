@@ -8,10 +8,10 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ role: string; courseId: string; taskId: string }>;
-  searchParams: Promise<{ cursor?: string }>;
+  searchParams: Promise<{ cursor?: string; entrega?: string }>;
 }) {
   const { role, courseId, taskId } = await params;
-  const { cursor } = await searchParams;
+  const { cursor, entrega } = await searchParams;
   if (
     !isWorkspaceRole(role) ||
     !isResourceId(courseId) ||
@@ -25,6 +25,9 @@ export default async function Page({
       taskId={taskId}
       user={await portalSession()}
       cursor={isResourceId(cursor ?? "") ? cursor : undefined}
+      submissionId={
+        role === "docente" && isResourceId(entrega ?? "") ? entrega : undefined
+      }
     />
   );
 }

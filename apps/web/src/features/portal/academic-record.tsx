@@ -15,14 +15,19 @@ export function AcademicRecord({
   const first = new URLSearchParams(query);
   first.delete("cursor");
   return (
-    <section className="mt-7">
+    <section id="cardex" className="mt-7 scroll-mt-24">
       <h2 className="text-xl font-semibold">Mi cárdex de aprendizaje</h2>
       <p className="my-3 text-sm text-muted">
         Promedio de los últimos intentos calificados, sin ponderación. No
         sustituye una nota final ni un certificado. Las clases sin registro
         confirmado no se contabilizan como ausencias.
       </p>
-      <div className="ui-card overflow-x-auto">
+      <div
+        className="ui-card min-w-0 overflow-x-auto"
+        role="region"
+        aria-label="Historial personal de materias"
+        tabIndex={0}
+      >
         <table className="w-full min-w-[700px] text-left text-sm">
           <caption className="sr-only">Historial personal de materias</caption>
           <thead className="border-b border-line bg-surface-soft">
@@ -82,7 +87,10 @@ export function AcademicRecord({
           </p>
         )}
       </div>
-      <nav aria-label="Páginas del cárdex" className="mt-4 flex gap-3">
+      <nav
+        aria-label="Páginas del cárdex"
+        className="mt-4 flex flex-wrap gap-3"
+      >
         {query.has("cursor") && (
           <Link href={`${base}?${first}`} className="button button-secondary">
             Primera página
