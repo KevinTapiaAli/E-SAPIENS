@@ -87,19 +87,21 @@ flowchart TB
   nager["Nager.Date"]
   subgraph lms["E-SAPIENS"]
     web["Next.js<br/>Portales, FAQ y proxy"]
-    gateway["Gateway NestJS<br/>API, Swagger y salud"]
-    identidad["Identidad · NestJS<br/>Cuentas y sesiones"]
-    academico["Académico · NestJS<br/>Aulas, agenda y compras"]
-    contenido["Contenido · NestJS<br/>Catálogo y biblioteca"]
-    analitica["Analítica · NestJS<br/>Actividad e informes"]
+    gateway["Gateway NestJS :4000<br/>API, Swagger y salud"]
+    identidad["Identidad · NestJS :4003<br/>Cuentas y sesiones"]
+    academico["Académico · NestJS :4004<br/>Aulas, agenda y compras"]
+    contenido["Contenido · NestJS :4001<br/>Catálogo y biblioteca"]
+    analitica["Analítica · NestJS :4002<br/>Actividad e informes"]
+    pagos["Pagos · NestJS :4005<br/>Órdenes, comprobantes y revisión"]
     pg[("PostgreSQL<br/>Esquema LMS compartido")]
     redis[("Redis<br/>Límites y salud")]
     web -->|HTTP y cookie| gateway
-    gateway -->|HTTP interno autenticado| identidad & academico & contenido & analitica
+    gateway -->|HTTP interno autenticado| identidad & academico & contenido & analitica & pagos
     identidad -->|pg| pg
     academico -->|pg| pg
     contenido -->|TypeORM y pg| pg
     analitica -->|pg| pg
+    pagos -->|pg, transacciones| pg
     identidad & academico & analitica -->|Límites| redis
     gateway -.->|Readiness| redis
   end
@@ -107,93 +109,78 @@ flowchart TB
   academico -->|HTTPS| nager
 ```
 
-Agenda ejemplifica SRP con controlador HTTP, consultas de dominio, serializador ICS y cliente de feriados. El gateway aplica DIP al inyectar implementaciones remotas con `useClass`. Otros servicios dependen directamente de PostgreSQL y SQL, con separación por módulos NestJS. [Agenda](../apps/api/src/modules/academic/agenda.service.ts) · [ICS](../apps/api/src/modules/academic/agenda-ical.ts) · [Gateway](../apps/api/src/infrastructure/services/gateway.module.ts) · [Cliente interno](../apps/api/src/infrastructure/services/service-client.ts)
+El gateway resuelve el puerto de cada servicio interno, incluido pagos en `4005`, y reenvía `/api/v1/payments` con el token de servicio. Pagos valida el comprobante y registra órdenes, pagos y revisiones en PostgreSQL dentro de transacciones. Next.js publica el gateway bajo el mismo origen. [Puertos](../apps/api/src/infrastructure/services/service-client.ts#L18) · [Proxy de dominio](../apps/api/src/infrastructure/services/domain-proxy.controller.ts#L34) · [Arranque de pagos](../apps/api/src/payments-main.ts#L4) · [Servicio de pagos](microservicio-pagos-y-arquitectura.md)
+
+### Principios de diseño
+
+E-SAPIENS sigue una **arquitectura modular por dominios**: un gateway y cinco servicios NestJS con módulos, controladores, servicios y DTO propios. **No es una arquitectura hexagonal completa.** Los servicios de dominio consultan PostgreSQL directamente con `pg`, y con TypeORM en catálogo, sin puertos ni adaptadores de persistencia. Además comparten esquema, proveedores de autorización y compilación.
+
+| Principio | Aplicación                                                                                                                                                                                                                 | Evidencia                                                                                                                                                                                                                                                                                                                                           |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SRP       | Agenda separa cuatro responsabilidades: HTTP y autorización, consultas de dominio, serialización iCalendar y consulta de feriados externos.                                                                                | [agenda.controller.ts:70](../apps/api/src/modules/academic/agenda.controller.ts#L70) · [agenda.service.ts:67](../apps/api/src/modules/academic/agenda.service.ts#L67) · [agenda-ical.ts:57](../apps/api/src/modules/academic/agenda-ical.ts#L57) · [agenda-holidays.service.ts:66](../apps/api/src/modules/academic/agenda-holidays.service.ts#L66) |
+| SRP       | Validación de entrada, contrato de errores y límites de escritura están fuera de los controladores.                                                                                                                        | [configure-http.ts:37](../apps/api/src/common/http/configure-http.ts#L37) · [global-exception.filter.ts:37](../apps/api/src/common/http/filters/global-exception.filter.ts#L37) · [academic-write-limiter.ts:9](../apps/api/src/modules/academic/academic-write-limiter.ts#L9)                                                                      |
+| DIP       | `CatalogController` recibe `CatalogService` por inyección. El servicio de contenido registra la implementación local y el gateway registra `RemoteCatalogService` con `useClass`. El controlador no cambia entre procesos. | [catalog.controller.ts:31](../apps/api/src/modules/catalog/catalog.controller.ts#L31) · [catalog.module.ts:7](../apps/api/src/modules/catalog/catalog.module.ts#L7) · [gateway.module.ts:38](../apps/api/src/infrastructure/services/gateway.module.ts#L38)                                                                                         |
+| Límite    | La abstracción del DIP es el token de clase de NestJS con tipado estructural, no una interfaz explícita. Los servicios de dominio dependen de `DatabaseService` y de SQL concretos.                                        | [payments.service.ts:22](../apps/api/src/modules/payments/payments.service.ts#L22) · [agenda.service.ts:68](../apps/api/src/modules/academic/agenda.service.ts#L68)                                                                                                                                                                                 |
 
 ### Requisitos y casos de uso
 
-| ID     | Resultado medible                                                                                                                   | Evidencia                                                                                                                        |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| RF-01  | Catálogo, temario y biblioteca permiten lectura pública de los datos publicados.                                                    | [E2E de catálogo](../apps/api/test/public-catalog.e2e-spec.ts)                                                                   |
-| RF-02  | Cuatro perfiles aprobados abren su portal. Una sesión ausente, vencida o revocada pierde acceso a recursos privados.                | [E2E de identidad](../apps/api/test/identity.e2e-spec.ts)                                                                        |
-| RF-03  | Solo administración general puede dar de alta directores y gestionar finanzas.                                                      | [Casos de jerarquía](../apps/api/src/modules/identity/administrative-hierarchy.spec.ts)                                          |
-| RF-04  | La solicitud conserva el mismo ID al reenviar y un registro por decisión. Las compras conservan importe y moneda.                   | [E2E LMS](../apps/api/test/lms-workflows.e2e-spec.ts)                                                                            |
-| RF-05  | Docencia solo consulta y modifica materias asignadas. Estudiantes ven progreso propio y recursos autorizados.                       | [E2E LMS](../apps/api/test/lms-workflows.e2e-spec.ts)                                                                            |
-| RF-06  | Agenda exporta el período y tipo elegidos como `text/calendar` con UID únicos. Centro de Datos y Excel respetan filtros y permisos. | [Agenda](../apps/api/src/modules/academic/agenda.spec.ts) · [Centro de Datos](../apps/api/test/data-center.postgres.e2e-spec.ts) |
-| RF-07  | Ayuda muestra respuestas de su perfil, y una consulta desconocida recibe orientación breve.                                         | [Pruebas de Ayuda](../apps/web/test/help-assistant.test.cjs)                                                                     |
-| RNF-01 | p95 inferior a 200 ms por ruta de la muestra representativa.                                                                        | [Medición local](#carga-sostenida)                                                                                               |
-| RNF-02 | Meta de 10 peticiones simultáneas durante 5 min con sesiones distintas, p95 por ruta menor de 200 ms y errores por debajo del 1 %.  | [Medición local](#carga-sostenida)                                                                                               |
-| RNF-03 | JWT revocable, origen explícito en escrituras y denegación por rol o propiedad. Límites de Redis en los flujos protegidos.          | [Seguridad y CI](#seguridad-pruebas-y-ci)                                                                                        |
-| RNF-04 | Navegación comprobada a 360, 768 y 1440 px. Plegado de escritorio persistente.                                                      | [Validación](#resultados-de-validación)                                                                                          |
-| RNF-05 | Readiness `200` con Redis y servicios internos en `up` y Swagger accesible.                                                         | [Arranque reproducible](#arranque-reproducible)                                                                                  |
-| RNF-06 | Superar 70 % de líneas de API con unitarias y E2E. CI exige al menos 71 %.                                                          | [Cobertura combinada](../apps/api/jest.coverage.config.cjs)                                                                      |
+Cada requisito funcional tiene historia de usuario y escenarios Gherkin con caso feliz y caso de error en [Requerimientos](REQUERIMIENTOS.md#requisitos-funcionales). Los mismos escenarios están en [`docs/features`](features), un archivo por requisito. Las metas y mediciones de cada RNF están en [Requisitos no funcionales](REQUERIMIENTOS.md#requisitos-no-funcionales).
 
-```gherkin
-# language: es
-Característica: Oferta, solicitudes y gestión académica
-
-  Escenario: Un visitante consulta el catálogo publicado (RF-01)
-    Dado un visitante sin sesión
-    Cuando abre /cursos y una materia publicada
-    Entonces puede consultar el temario y sus precios disponibles
-
-  Escenario: Un estudiante reenvía una solicitud rechazada (RF-04)
-    Dada una solicitud rechazada para una materia publicada sin matrícula
-    Cuando el estudiante elige «Volver a solicitar»
-    Entonces el docente asignado recibe el nuevo intento en su cola
-    Y la decisión anterior permanece en el historial
-
-  Escenario: El desbloqueo se limita a una matrícula (RF-05)
-    Dado un docente asignado y dos estudiantes matriculados con acceso al módulo
-    Cuando el docente habilita una tarea para uno de ellos
-    Entonces el destinatario puede abrirla y el otro conserva su acceso anterior
-    Y si venció el plazo el envío sigue rechazado según la regla de la tarea
-
-  Escenario: Dirección académica carece de permiso financiero (RF-03)
-    Dado un director académico autenticado
-    Cuando consulta operaciones financieras o intenta dar de alta a otro director
-    Entonces el servidor responde 403
-```
+| ID     | Resultado medible                                                                                                                                                    | Evidencia                                                                                                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RF-01  | Catálogo, temario y biblioteca permiten lectura pública de los datos publicados. Una materia no publicada responde `404`.                                            | [E2E de catálogo](../apps/api/test/public-catalog.e2e-spec.ts) · [RF-01.feature](features/RF-01.feature)                                                                   |
+| RF-02  | Cuatro perfiles aprobados abren su portal. Una sesión ausente, vencida o revocada pierde acceso a recursos privados.                                                 | [E2E de identidad](../apps/api/test/identity.e2e-spec.ts) · [RF-02.feature](features/RF-02.feature)                                                                        |
+| RF-03  | Solo administración general puede dar de alta directores y gestionar finanzas.                                                                                       | [Casos de jerarquía](../apps/api/src/modules/identity/administrative-hierarchy.spec.ts) · [RF-03.feature](features/RF-03.feature)                                          |
+| RF-04  | La solicitud conserva el mismo ID al reenviar y un registro por decisión. Las compras conservan importe y moneda. El comprobante se valida por formato y tamaño.     | [E2E LMS](../apps/api/test/lms-workflows.e2e-spec.ts) · [RF-04.feature](features/RF-04.feature)                                                                            |
+| RF-05  | Docencia solo consulta y modifica materias asignadas. Estudiantes ven progreso propio y recursos autorizados.                                                        | [E2E LMS](../apps/api/test/lms-workflows.e2e-spec.ts) · [RF-05.feature](features/RF-05.feature)                                                                            |
+| RF-06  | Agenda exporta el período y tipo elegidos como `text/calendar` con UID únicos. Centro de Datos y Excel respetan filtros y permisos.                                  | [Agenda](../apps/api/src/modules/academic/agenda.spec.ts) · [Centro de Datos](../apps/api/test/data-center.postgres.e2e-spec.ts) · [RF-06.feature](features/RF-06.feature) |
+| RF-07  | Ayuda muestra respuestas de su perfil, y una consulta desconocida recibe orientación breve.                                                                          | [Pruebas de Ayuda](../apps/web/test/help-assistant.test.cjs) · [RF-07.feature](features/RF-07.feature)                                                                     |
+| RNF-01 | p95 inferior a 200 ms por ruta de lectura. Medido: p95 máximo de 25,79 ms en carga sostenida y promedios de 7,1 a 10,1 ms en la auditoría local.                     | [Carga sostenida](#carga-sostenida) · [Mediciones](REQUERIMIENTOS.md#requisitos-no-funcionales)                                                                            |
+| RNF-02 | 10 peticiones simultáneas durante 5 min con sesiones distintas, p95 por ruta menor de 200 ms y errores por debajo del 1 %. Medido: 293.079 peticiones con 0 errores. | [Carga sostenida](#carga-sostenida)                                                                                                                                        |
+| RNF-03 | JWT revocable, origen explícito en escrituras y denegación por rol o propiedad. Login limitado a 10 intentos por cuenta y 100 por IP cada 900 s.                     | [Seguridad y CI](#seguridad-pruebas-y-ci)                                                                                                                                  |
+| RNF-04 | Navegación comprobada a 360, 768 y 1440 px. Plegado de escritorio persistente.                                                                                       | [Validación](#resultados-de-validación)                                                                                                                                    |
+| RNF-05 | Readiness `200` con Redis y servicios internos en `up` y Swagger accesible. Meta operativa de 99,5 % mensual, todavía sin serie histórica.                           | [Arranque reproducible](#arranque-reproducible)                                                                                                                            |
+| RNF-06 | Al menos 71 % de líneas de API con unitarias y E2E, umbral de CI. Medido en `7f6eaf5`: 77,91 %.                                                                      | [Cobertura combinada](../apps/api/jest.coverage.config.cjs)                                                                                                                |
 
 ### Diagnóstico e Ishikawa
 
-| Hallazgo inicial                        | Evidencia de la entrega                                            | Brecha                                                                 |
-| --------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Errores con sobre propio y sesión opaca | Problem Details, JWT revocable y CORS explícito.                   | Validar HTTPS, bindings y política de origen en el Preview autorizado. |
-| Cobertura unitaria de líneas de 53,05 % | 77,03 % combinado en 9C, con alcance y denominador documentados.   | Ejecutar el Quality Gate de la rama publicada.                         |
-| Medición breve de latencia              | Carga sostenida local de 10 sesiones y seis rutas.                 | Medir latencia cloud, renderizado web y carga de escritura.            |
-| Persistencia SQL y Compose de datos     | TypeORM en catálogo y Docker multietapa con servicios y almacenes. | El ORM y las abstracciones de persistencia tienen alcance parcial.     |
-| La demo carece de video final           | Guía operativa, capturas ficticias y recorridos probados.          | Grabar y enlazar el video de 5 a 10 minutos.                           |
-
-```mermaid
-flowchart LR
-  metodo["Medición en gateway local"] --> a(( ))
-  persistencia["ORM concentrado en catálogo"] --> a
-  cloud["Preview y corte pendientes"] --> b(( ))
-  evidencia["Video pendiente"] --> b
-  a ==> b ==> efecto["Brechas de la entrega"]
-```
+La [matriz de diagnóstico](REQUERIMIENTOS.md#matriz-de-diagnóstico) registra causa, impacto, probabilidad, prioridad, acción tomada y estado de cada hallazgo. El [diagrama de Ishikawa](REQUERIMIENTOS.md#diagrama-de-ishikawa-6m) ordena por 6M las causas del problema que dio origen al proyecto. Siguen pendientes el servicio de pagos en el Compose de demostración, la cabecera `Retry-After`, la medición en cloud y el video final.
 
 La carga local cuantifica las lecturas de la muestra. La latencia de cloud, los tiempos de arranque en frío y el efecto de escrituras simultáneas siguen por medir.
 
 ### API, persistencia y operación
 
 - **API y Problem Details.** NestJS separa módulos, controladores y servicios. Los DTO validan entradas. El contrato devuelve `application/problem+json` con `type`, `title`, `status`, `detail` e `instance`, además de `code`, `requestId` y errores de campo cuando corresponden. El gateway preserva `X-Request-Id` y web admite el sobre anterior durante la transición. Las pruebas verifican `400`, `401`, `403`, `404` y `503`. Swagger publica las rutas y el esquema. [Filtro](../apps/api/src/common/http/filters/global-exception.filter.ts) · [OpenAPI](../apps/api/src/common/http/problem-openapi.ts) · [Pruebas](../apps/api/src/common/http/problem-details.spec.ts) · [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807.html)
-- **Persistencia.** PostgreSQL conserva claves, referencias y restricciones de integridad. TypeORM lee cursos, categorías, niveles y módulos desde el catálogo público. Las ofertas se resuelven con SQL parametrizado dentro de la consulta de catálogo. El resto de módulos usa `pg`, incluidas transacciones de altas, pagos y matrículas. TypeORM mantiene `synchronize: false`; SQL gobierna el esquema y la semilla. [Modelo ER](../README.md#modelo-académico-que-funciona-en-la-aplicación) · [Entidades](../apps/api/src/modules/catalog/catalog.entities.ts) · [Configuración ORM](../apps/api/src/modules/catalog/catalog.database.ts) · [Migraciones](../database/migrations)
+- **Persistencia.** PostgreSQL conserva claves, referencias y restricciones de integridad. TypeORM lee cursos, categorías, niveles y módulos desde el catálogo público. Las ofertas se resuelven con SQL parametrizado dentro de la consulta de catálogo. El resto de módulos usa `pg`, incluidas transacciones de altas, pagos y matrículas. TypeORM mantiene `synchronize: false`; SQL gobierna el esquema y la semilla. [Modelo ER](../MANUAL_TECNICO.md#modelo-académico-que-funciona-en-la-aplicación) · [Integridad referencial](#integridad-referencial) · [Entidades](../apps/api/src/modules/catalog/catalog.entities.ts) · [Configuración ORM](../apps/api/src/modules/catalog/catalog.database.ts) · [Migraciones](../database/migrations)
 - **Docker y cloud.** Docker compila por etapas, sirve Next.js standalone y ejecuta NestJS con sus artefactos y dependencias de ejecución. Compose usa bridge, healthchecks y `db-prepare` de una ejecución para ordenar la puesta en marcha. Vercel define seis servicios con bindings y almacenes externos. [Dockerfile](../Dockerfile) · [Compose](../docker-compose.demo.yml) · [Vercel](../vercel.json)
+
+### Integridad referencial
+
+Las migraciones declaran 153 claves foráneas. **150 no definen `ON DELETE`**, por lo que PostgreSQL aplica `NO ACTION`: rechaza borrar un usuario, una materia, una orden o un plan mientras existan matrículas, intentos, calificaciones, pagos o decisiones que lo referencien. Así ninguna eliminación puede arrastrar notas, comprobantes ni auditoría, y el historial académico y financiero se conserva.
+
+El ciclo de vida se registra con estados en lugar de borrados físicos:
+
+- Usuarios: `pendiente`, `aprobado`, `rechazado` o `suspendido`, con responsable y motivo en `historial_estado_usuario`. [0001:51](../database/migrations/0001_initial_schema.sql#L51) · [0001:82](../database/migrations/0001_initial_schema.sql#L82)
+- Materias: `borrador`, `revision`, `publicado` o `archivado`. [0001:148](../database/migrations/0001_initial_schema.sql#L148)
+- Órdenes: `pendiente`, `pagada`, `cancelada` o `reembolsada`. Pagos: `pendiente`, `confirmado` o `fallido`. [0001:372](../database/migrations/0001_initial_schema.sql#L372) · [0001:426](../database/migrations/0001_initial_schema.sql#L426)
+- Inscripciones: `activa`, `suspendida`, `abandonada` o `cancelada`. [0001:458](../database/migrations/0001_initial_schema.sql#L458)
+- Sesiones: se revocan con `revocada_en` y conservan su fila. [0001:94](../database/migrations/0001_initial_schema.sql#L94)
+
+Solo tres referencias usan `ON DELETE CASCADE`, sobre datos personales o derivados que no forman parte del historial: la foto de perfil y la agenda personal del usuario, y las visitas diarias agregadas por materia. La aplicación ejecuta solo dos `DELETE` físicos: retirar una ficha guardada de la biblioteca y quitar la foto de perfil. [0007:2](../database/migrations/0007_personal_workspace.sql#L2) · [0007:9](../database/migrations/0007_personal_workspace.sql#L9) · [0008:12](../database/migrations/0008_executive_analytics.sql#L12) · [saved-library.controller.ts:70](../apps/api/src/modules/academic/saved-library.controller.ts#L70) · [avatar.controller.ts:119](../apps/api/src/modules/identity/avatar.controller.ts#L119)
 
 ### Seguridad, pruebas y CI
 
 El JWT `HS256` se emite por ocho horas, con emisor `APP_URL` y audiencia `esapiens-portal`. La cookie es `HttpOnly` y en HTTPS usa `Secure` y `SameSite=Lax`. La sesión sigue consultándose en PostgreSQL y puede revocarse. El servidor comprueba estado, permisos y acceso al recurso en cada operación. Gateway permite el origen configurado con credenciales, las escrituras validan origen y los servicios aplican límites de Redis en los flujos cubiertos. Swagger opera bajo el mismo origen de la web en Vercel. [JWT](../apps/api/src/modules/identity/session-jwt.service.ts) · [Seguridad de sesión](../apps/api/src/modules/identity/identity-security.service.ts) · [CORS](../apps/api/src/common/http/gateway-cors.ts) · [CI](../.github/workflows/ci.yml)
 
-| Criterio impreso                 | Evidencia disponible                                                            | Brecha                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 1. Requerimientos y casos de uso | RF/RNF, Gherkin, diagnóstico, Ishikawa y p95.                                   | Medición cloud y recorridos de escritura bajo carga.                                     |
-| 2. Arquitectura y modelo C4      | Contexto y contenedores. SRP visible en agenda y DIP en gateway.                | Clean/Hexagonal y DIP tienen alcance parcial en persistencia y dominio.                  |
-| 3. Backend y servicios API       | Módulos NestJS, DTO, Swagger y Problem Details.                                 | Comprobar contratos y bindings en Preview HTTPS.                                         |
-| 4. Base de datos y persistencia  | ER, ORM de catálogo, SQL incremental y ensayos con datos poblados y base vacía. | El resto de dominios conserva acceso con `pg`. Confirmar el ledger real antes del corte. |
-| 5. Contenerización y cloud       | Docker multietapa, Compose bridge y healthchecks. Configuración de Vercel.      | Confirmar el Preview aislado y ensayar el despliegue.                                    |
-| 6. Seguridad, SQA y CI/CD        | JWT, permisos por recurso, CORS, rate limiting, pruebas y umbral CI del 71 %.   | CI de la entrega en GitHub y comprobación HTTPS del propietario.                         |
-| 7. Documentación y Git Flow      | README, guía, documentación consolidada, Swagger y PR hacia `main`.             | Video final de 5 a 10 minutos y decisión de merge.                                       |
+| Criterio impreso                 | Evidencia disponible                                                                         | Brecha                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1. Requerimientos y casos de uso | Historias de usuario, Gherkin por RF, RNF medidos, matriz de diagnóstico, Ishikawa 6M y p95. | Medición cloud y recorridos de escritura bajo carga.                                     |
+| 2. Arquitectura y modelo C4      | Contexto y contenedores con los seis procesos NestJS. Principios SRP y DIP con evidencia.    | Clean/Hexagonal y DIP tienen alcance parcial en persistencia y dominio.                  |
+| 3. Backend y servicios API       | Módulos NestJS, DTO, Swagger y Problem Details.                                              | Comprobar contratos y bindings en Preview HTTPS.                                         |
+| 4. Base de datos y persistencia  | ER, ORM de catálogo, SQL incremental y ensayos con datos poblados y base vacía.              | El resto de dominios conserva acceso con `pg`. Confirmar el ledger real antes del corte. |
+| 5. Contenerización y cloud       | Docker multietapa, Compose bridge y healthchecks. Configuración de Vercel.                   | Confirmar el Preview aislado y ensayar el despliegue.                                    |
+| 6. Seguridad, SQA y CI/CD        | JWT, permisos por recurso, CORS, rate limiting, pruebas y umbral CI del 71 %.                | CI de la entrega en GitHub y comprobación HTTPS del propietario.                         |
+| 7. Documentación y Git Flow      | README, guía, documentación consolidada, Swagger y PR hacia `main`.                          | Video final de 5 a 10 minutos y decisión de merge.                                       |
 
 ## Arranque reproducible
 

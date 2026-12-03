@@ -180,7 +180,7 @@ Las versiones exactas de dependencias están fijadas en `pnpm-lock.yaml`; no es 
 | Argon2id, Helmet y Pino                    | Hash de contraseñas, cabeceras de protección y registros estructurados con ocultación de secretos.                                                     |
 | Jest, Supertest, ESLint, Oxlint y Prettier | Infraestructura de calidad y estilo del repositorio. GitHub Actions ejecuta el flujo de integración.                                                   |
 
-Se utiliza una **arquitectura de servicios HTTP con gateway y base compartida**. Identidad, gestión académica, contenido público y analítica se ejecutan en cuatro procesos NestJS independientes. Next.js conserva las rutas existentes. El gateway delega identidad y académico, preservando cookies, cuerpos, estados HTTP y origen; cada servicio aplica sus validaciones. Todavía se comparten esquema SQL, proveedores de autorización y compilación. No es una arquitectura con propiedad exclusiva de datos por servicio.
+Se utiliza una **arquitectura de servicios HTTP con gateway y base compartida**. Identidad, gestión académica, contenido público, analítica y pagos se ejecutan en cinco procesos NestJS independientes. Next.js conserva las rutas existentes. El gateway delega identidad, académico y pagos, preservando cookies, cuerpos, estados HTTP y origen; cada servicio aplica sus validaciones. Todavía se comparten esquema SQL, proveedores de autorización y compilación. No es una arquitectura con propiedad exclusiva de datos por servicio.
 
 ```mermaid
 flowchart LR
@@ -192,11 +192,13 @@ flowchart LR
     API --> Analytics[Analítica :4002]
     API --> Identity[Identidad :4003]
     API --> Academic[Académico :4004]
+    API --> Payments[Pagos :4005]
     Identity --> DB[(PostgreSQL compartido)]
     Academic --> DB
     Academic --> Holidays[Nager.Date v4 · feriados BO por año]
     Content --> DB
     Analytics --> DB
+    Payments --> DB
     API --> Redis[(Redis)]
     Analytics --> Redis
     Identity --> Redis
