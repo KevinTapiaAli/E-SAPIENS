@@ -26,7 +26,7 @@ export function createServerlessHandler(module: Type<unknown>, name: string) {
         configureGatewayCors(app);
         setupApiSwagger(app);
       }
-      if (name === 'identity' || name === 'academic') {
+      if (name === 'identity' || name === 'academic' || name === 'payments') {
         app.get(ServiceDocumentController).document = createApiDocument(app);
       }
       stage = 'init';

@@ -38,7 +38,7 @@ import { normalizeRequestId } from './http/request-context';
 
             redact: {
               paths: [
-                'req.headers.authorization',
+                'req.headers',
                 'req.headers["x-internal-service-token"]',
                 'req.headers.cookie',
                 'req.headers["x-esapiens-visitor"]',

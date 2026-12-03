@@ -111,7 +111,7 @@ export function setupApiSwagger(app: INestApplication) {
           makeProblem(503, normalizeRequestId(res.getHeader('X-Request-Id')), {
             code: 'OPENAPI_UNAVAILABLE',
             message:
-              'Inicia los servicios de identidad y académico para consultar la documentación completa.',
+              'Inicia los servicios de identidad, académico y pagos para consultar la documentación completa.',
           }),
         );
       }
