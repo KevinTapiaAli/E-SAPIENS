@@ -110,7 +110,8 @@ export class PaymentsService {
       ]);
 
       return {
-        message: 'Orden creada con precio oficial. Sube tu comprobante antes de 24 horas.',
+        message:
+          'Orden creada con precio oficial. Sube tu comprobante antes de 24 horas.',
         id: dto.operationId,
       };
     });

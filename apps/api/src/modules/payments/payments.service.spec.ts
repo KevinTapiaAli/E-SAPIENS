@@ -32,7 +32,7 @@ describe('PaymentsService', () => {
   const adminUser: SessionUser = {
     id: 'admin-1',
     email: 'admin@ucb.edu.bo',
-    roles: ['administrador'],
+    roles: ['administrador_general'],
     permissions: ['commerce.manage'],
   } as any;
 
@@ -89,8 +89,20 @@ describe('PaymentsService', () => {
       ],
     });
 
+    await expect(service.downloadReceipt(studentUser, 'pay-1')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('denies receipt access to an academic director even with stale financial permission', async () => {
+    mockDb.query.mockResolvedValueOnce({
+      rows: [{ usuario_id: 'other', comprobante_datos: Buffer.from('pdf') }],
+    });
     await expect(
-      service.downloadReceipt(studentUser, 'pay-1'),
+      service.downloadReceipt(
+        { ...adminUser, roles: ['administrador'] },
+        'pay-1',
+      ),
     ).rejects.toThrow(ForbiddenException);
   });
 

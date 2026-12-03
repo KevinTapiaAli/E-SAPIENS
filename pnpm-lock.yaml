@@ -183,6 +183,8 @@ importers:
         specifier: workspace:*
         version: link:../api
 
+  apps/service-payments: {}
+
   apps/web:
     dependencies:
       "@esapiens/contracts":

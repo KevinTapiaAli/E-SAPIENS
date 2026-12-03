@@ -8,6 +8,7 @@ import { AnalyticsServiceModule } from './analytics.module';
 import { createServiceDocument } from './swagger';
 import { IdentityServiceModule } from './identity.module';
 import { AcademicServiceModule } from './academic.module';
+import { PaymentsServiceModule } from './payments.module';
 import { testJwtSecret } from '../../test/session-fixture';
 
 describe('Service OpenAPI documents without network listeners', () => {
@@ -16,6 +17,7 @@ describe('Service OpenAPI documents without network listeners', () => {
     ['analytics', AnalyticsServiceModule],
     ['identity', IdentityServiceModule],
     ['academic', AcademicServiceModule],
+    ['payments', PaymentsServiceModule],
   ] as const)(
     'documents %s with internal authentication and actual schemas',
     async (name, root) => {
@@ -78,7 +80,9 @@ describe('Service OpenAPI documents without network listeners', () => {
           const path =
             name === 'identity'
               ? '/api/v1/identity/me'
-              : '/api/v1/academic/courses';
+              : name === 'payments'
+                ? '/api/v1/payments/my-transfers'
+                : '/api/v1/academic/courses';
           expect(document.paths[path].get?.security).toEqual([
             { cookie: [], 'internal-service': [] },
           ]);

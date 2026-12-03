@@ -23,7 +23,7 @@ import { PaymentsService } from './payments.service';
 
 @ApiTags('Payments & Transfers')
 @ApiCookieAuth()
-@Controller('api/v1/payments')
+@Controller('payments')
 export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,
@@ -48,7 +48,8 @@ export class PaymentsController {
   @Post('orders/:orderId/receipt')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Registrar referencia bancaria y adjuntar comprobante de transferencia/QR',
+    summary:
+      'Registrar referencia bancaria y adjuntar comprobante de transferencia/QR',
   })
   async submitReceipt(
     @Req() req: Request,
@@ -87,7 +88,8 @@ export class PaymentsController {
   @Patch(':id/review')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Administrador: aprobar o rechazar transferencia y activar matrícula',
+    summary:
+      'Administrador: aprobar o rechazar transferencia y activar matrícula',
   })
   async reviewTransfer(
     @Req() req: Request,
@@ -116,8 +118,6 @@ export class PaymentsController {
     summary: 'Administrador: listar transferencias pendientes de validación',
   })
   async listPendingReviews(@Req() req: Request) {
-    return this.paymentsService.listPendingReviews(
-      await this.user(req, false),
-    );
+    return this.paymentsService.listPendingReviews(await this.user(req, false));
   }
 }
