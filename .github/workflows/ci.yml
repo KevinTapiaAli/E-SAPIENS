@@ -89,3 +89,18 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Solo comprueba que las imágenes compilan; no se publican en ningún registro.
+      - name: Build API image
+        run: docker build --target api --tag esapiens-api:ci .
+
+      - name: Build web image
+        run: docker build --target web --tag esapiens-web:ci .
