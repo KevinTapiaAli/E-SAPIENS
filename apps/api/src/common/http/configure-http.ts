@@ -31,6 +31,8 @@ export function configureHttp(app: INestApplication): void {
   app.use(helmet());
   // Only receipt routes accept larger JSON; keep default limits elsewhere.
   app.use('/api/v1/payments/orders', json({ limit: '1500kb' }));
+  // Register the default parser explicitly: Nest detects the scoped parser by name.
+  app.use(json());
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({
