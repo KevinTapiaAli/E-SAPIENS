@@ -665,6 +665,7 @@ Todos se ejecutan desde la raíz con `pnpm.cmd <comando>`.
 | `db:check`                           | Consultar información del esquema local.                                                                       |
 | `db:init`                            | Instalar el esquema inicial únicamente en una base sin esquema `lms`.                                          |
 | `db:seed:demo` / `db:seed:classroom` | Cargar catálogo ficticio / completar sus lecturas vacías.                                                      |
+| `db:seed:deployed-demo`              | Cargar la demo ficticia `[DEMO]` en producción. Ver [PRODUCCION_ASISTENCIA.md](docs/PRODUCCION_ASISTENCIA.md). |
 | `account:create <perfil>`            | Crear una cuenta aprobada mediante terminal interactiva.                                                       |
 | `analytics:prune`                    | Limpiar medición y atribución antigua en lotes acotados.                                                       |
 | `format:check`, `lint`, `typecheck`  | Comprobar formato, reglas y tipos.                                                                             |
@@ -1020,7 +1021,17 @@ En Vercel, configurar `NODE_OPTIONS=--experimental-require-module`: NestJS 12 pu
 
 PostgreSQL Neon y Redis Upstash están vinculados al entorno **Production** de `e-sapiens-web`, con planes gratuitos. Se instaló el esquema inicial y se aplicaron las migraciones `0002` a `0010`. `DATABASE_URL` y `REDIS_URL` proceden de las integraciones; `INTERNAL_SERVICE_TOKEN` es secreto y `DATABASE_POOL_MAX=2` limita las conexiones por proceso. No se incluyen credenciales en Git.
 
-Solo el gateway publica `/api/v1/*`, `/api/docs` y `/api/docs-json`. Los otros servicios requieren la clave interna y no tienen rutas públicas. Swagger usa el inicio de sesión real y su cookie HttpOnly; no se debe pegar la clave interna en el navegador. No se cargan cuentas, cursos ni libros de demostración en producción. La primera cuenta administrativa se crea mediante `account:create` con las variables del entorno de destino; después permite administrar cuentas y publicar contenido autorizado. Los pagos permanecen deshabilitados hasta configurar `PAYMENT_INSTRUCTIONS` institucionales.
+Solo el gateway publica `/api/v1/*`, `/api/docs` y `/api/docs-json`. Los otros servicios requieren la clave interna y no tienen rutas públicas. Swagger usa el inicio de sesión real y su cookie HttpOnly; no se debe pegar la clave interna en el navegador. La primera cuenta administrativa se crea mediante `account:create` con las variables del entorno de destino; después permite administrar cuentas y publicar contenido autorizado. Los pagos permanecen deshabilitados hasta configurar `PAYMENT_INSTRUCTIONS` institucionales.
+
+### Datos de demostración en producción
+
+Producción contiene **cuentas ficticias `[DEMO]`** (correos `@esapiens.test`) con sus materias, matrículas, clases y actividades, cargadas con `pnpm db:seed:deployed-demo` (`scripts/demo-local.mjs --deployed`). No se cargan datos personales reales. La carga:
+
+- exige en la terminal `DATABASE_URL` (URL **directa** de Neon, sin `-pooler`), `DEMO_DATABASE_HOST` y `DEMO_DATABASE_NAME` idénticos al host y la base de esa URL, `DEMO_CONFIRM=ADD_FICTIONAL_DATA` y `APP_URL` con `https://`; si alguno no coincide, se detiene antes de conectar;
+- trabaja en una transacción, añade solo lo que falta y no sobrescribe cuentas: si una cuenta `[DEMO]` ya existe, su clave debe coincidir con `CREDENCIALES_DEMO_DESPLEGADA.txt` en la raíz del repositorio, o se aborta sin cambios;
+- guarda las claves en `CREDENCIALES_DEMO_DESPLEGADA.txt` (excluido de Git) y puede repetirse sin duplicar datos.
+
+Los comandos exactos para PowerShell y Git Bash, el respaldo previo en Neon, la migración `0014` y la vuelta atrás están en [docs/PRODUCCION_ASISTENCIA.md](docs/PRODUCCION_ASISTENCIA.md).
 
 Para desplegar esta configuración, la raíz del proyecto Vercel debe ser la raíz del monorepo. Primero construir con `vercel deploy --prod --skip-domain`, comprobar la disponibilidad de API, autenticación y biblioteca y luego promover el despliegue. Crear un despliegue no confirma su funcionamiento. Los planes gratuitos tienen límites; no se ha validado capacidad para una ciudad completa.
 

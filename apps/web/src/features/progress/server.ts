@@ -100,6 +100,7 @@ function isStudentProgress(value: unknown): value is StudentProgress {
       value.submittedTasks,
       value.attendedClasses,
       value.finishedClasses,
+      value.justifiedClasses,
     ].every(count) &&
     (value.taskAverage === null ||
       (typeof value.taskAverage === "number" &&

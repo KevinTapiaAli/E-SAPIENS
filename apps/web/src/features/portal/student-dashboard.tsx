@@ -5,6 +5,8 @@ import { formatAccessTime } from "@/features/classroom/format-time";
 import { isResourceId } from "@/features/classroom/server";
 import { isStudentHome } from "@/features/progress/server";
 import { StudentGrades } from "./student-grades";
+import { AttendanceSummaryCard } from "@/features/attendance/attendance-summary-card";
+import { isStudentAttendance } from "@/features/attendance/server";
 import { ActionLink } from "@/shared/ui/action-link";
 import { DashboardPanel } from "@/shared/ui/dashboard-panel";
 import { Icon } from "@/shared/ui/icon";
@@ -36,9 +38,10 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
     month: today.slice(0, 7),
     day: today,
   });
-  const [home, agenda] = await Promise.all([
+  const [home, agenda, attendance] = await Promise.all([
     readPrivateApi("academic/progress/student-home", isStudentHome),
     readPrivateApi(`academic/agenda?${agendaQuery}`, validAgenda),
+    readPrivateApi("academic/my-attendance", isStudentAttendance),
   ]);
   const courses = home.data?.courses;
   const next = home.data?.nextLesson;
@@ -286,6 +289,11 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
             <Icon name="arrow" className="h-4 w-4" />
           </Link>
         </DashboardPanel>
+
+        <AttendanceSummaryCard
+          attendance={attendance.data}
+          href={`${base}/asistencia`}
+        />
       </div>
     </div>
   );

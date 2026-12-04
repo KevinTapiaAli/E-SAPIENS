@@ -486,9 +486,11 @@ const sectionPermissions: Partial<
     progreso: "dashboard.student",
     pagos: "classroom.study",
     cursos: "classroom.study",
+    asistencia: "classroom.study",
   },
   docente: {
     cursos: "teaching.manage",
+    asistencia: "teaching.manage",
     informes: "dashboard.teacher",
     seguimiento: "dashboard.teacher",
     inscripciones: "teaching.enroll",

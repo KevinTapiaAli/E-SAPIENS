@@ -1,6 +1,21 @@
 import Link from "next/link";
 import type { PublicPage, StudentProgress } from "@esapiens/contracts";
+import { attendanceSummary } from "@/features/attendance/attendance-rule";
 import { StatusBadge } from "./portal-ui";
+function AttendanceCell(counts: {
+  attended: number;
+  finished: number;
+  justified: number;
+}) {
+  const { percent, detail } = attendanceSummary(counts);
+  return (
+    <>
+      {percent}
+      {detail && <span className="block text-xs text-muted">{detail}</span>}
+    </>
+  );
+}
+
 export function AcademicRecord({
   page,
   base,
@@ -19,8 +34,9 @@ export function AcademicRecord({
       <h2 className="text-xl font-semibold">Mi cárdex de aprendizaje</h2>
       <p className="my-3 text-sm text-muted">
         Promedio de los últimos intentos calificados, sin ponderación. No
-        sustituye una nota final ni un certificado. Las clases sin registro
-        confirmado no se contabilizan como ausencias.
+        sustituye una nota final ni un certificado. Asistencia = (presente +
+        tarde) / (clases finalizadas − justificadas); una clase finalizada sin
+        registro cuenta como ausencia.
       </p>
       <div
         className="ui-card min-w-0 overflow-x-auto"
@@ -38,7 +54,7 @@ export function AcademicRecord({
                 "Lecciones",
                 "Tareas / 100",
                 "Entregas",
-                "Asistencias confirmadas",
+                "Asistencia",
               ].map((h) => (
                 <th key={h} scope="col" className="p-4">
                   {h}
@@ -73,9 +89,11 @@ export function AcademicRecord({
                 </td>
                 <td className="p-4">{r.submittedTasks}</td>
                 <td className="p-4">
-                  {r.finishedClasses
-                    ? `${r.attendedClasses}/${r.finishedClasses}`
-                    : "Sin clases registradas"}
+                  <AttendanceCell
+                    attended={r.attendedClasses}
+                    finished={r.finishedClasses}
+                    justified={r.justifiedClasses}
+                  />
                 </td>
               </tr>
             ))}

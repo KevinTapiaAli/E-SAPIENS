@@ -268,3 +268,22 @@ for (const [role, route, first] of [
     assert.equal(suggested[0]?.id, first);
   });
 }
+
+test("Las preguntas de asistencia llevan a la sección del propio rol", () => {
+  for (const [role, ids] of [
+    ["docente", ["docente-registrar-asistencia", "docente-justificar-falta"]],
+    ["estudiante", ["estudiante-asistencia", "estudiante-alerta-asistencia"]],
+  ]) {
+    for (const id of ids) {
+      const entry = byRole[role].find((e) => e.id === id);
+      assert.equal(entry?.href, "/portal/" + role + "/asistencia", id);
+    }
+  }
+  assert.ok(
+    helpEntries(
+      "estudiante",
+      ["dashboard.student"],
+      "/portal/estudiante",
+    ).every(({ href }) => !href.endsWith("/asistencia")),
+  );
+});
