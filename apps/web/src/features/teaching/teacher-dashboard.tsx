@@ -395,6 +395,7 @@ export async function TeacherDashboard({
     month: today.slice(0, 7),
   });
   const canReviewRequests = user.permissions.includes("teaching.enroll");
+  const canRecordAttendance = user.permissions.includes("teaching.manage");
   const [result, agenda, overview] = await Promise.all([
     readPrivateApi(
       `academic/teaching/report/deliveries?${reportQuery}`,
@@ -466,7 +467,7 @@ export async function TeacherDashboard({
         </nav>
       )}
       <div
-        className={`grid min-w-0 gap-4 ${canReviewRequests ? "sm:grid-cols-2" : ""}`}
+        className={`grid min-w-0 gap-4 ${canReviewRequests || canRecordAttendance ? "sm:grid-cols-2" : ""} ${canReviewRequests && canRecordAttendance ? "xl:grid-cols-3" : ""}`}
       >
         <section aria-labelledby="teacher-pending" className={styles.hero}>
           <h2 id="teacher-pending" className="text-lg font-semibold">
@@ -524,10 +525,14 @@ export async function TeacherDashboard({
             </div>
           </DashboardPanel>
         )}
+        {canRecordAttendance && (
+          <div
+            className={`grid min-w-0 ${canReviewRequests ? "sm:col-span-2 xl:col-span-1" : ""}`}
+          >
+            <TeacherAttendanceCard base={base} />
+          </div>
+        )}
       </div>
-      {user.permissions.includes("teaching.manage") && (
-        <TeacherAttendanceCard base={base} />
-      )}
 
       {!report ? (
         <StatePanel
