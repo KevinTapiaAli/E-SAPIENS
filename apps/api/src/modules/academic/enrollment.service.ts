@@ -230,7 +230,7 @@ export class EnrollmentService {
       return {
         // El docente no recibe un enlace a operaciones reservadas a administración.
         message: enrollmentId
-          ? 'Inscripción aprobada. Administración puede habilitar los módulos y su vigencia en la matrícula.'
+          ? 'Matrícula creada. El acceso a los módulos se habilita con el pago verificado o la autorización de la administración.'
           : 'Solicitud rechazada con el motivo registrado.',
       };
     });

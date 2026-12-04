@@ -53,7 +53,7 @@ export class ClassroomService {
          THEN 'El período de acceso todavía no ha comenzado.'
          WHEN EXISTS(SELECT 1 FROM lms.accesos_modulo a WHERE a.inscripcion_id=i.id AND a.modulo_id=m.id AND a.revocado_en IS NULL AND a.hasta<=now())
          THEN 'El acceso venció. Solicita su renovación a administración.'
-         ELSE 'Sin autorización vigente para este módulo. Contacta con administración.' END
+         ELSE 'Tu matrícula está activa. Este módulo se habilita cuando la administración verifique tu pago o lo autorice.' END
        WHEN EXISTS(SELECT 1 FROM lms.prerrequisitos_curso pr WHERE pr.curso_id=c.id AND NOT EXISTS(
          SELECT 1 FROM lms.inscripciones ip WHERE ip.estudiante_id=$1 AND ip.curso_id=pr.requerido_id AND lms.curso_completado(ip.id)))
          THEN 'Completa las materias previas requeridas para este curso.'
