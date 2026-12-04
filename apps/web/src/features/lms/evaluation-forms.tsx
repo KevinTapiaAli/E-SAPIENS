@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import {
   useAcademicAction,
   ActionFeedback,
@@ -7,6 +7,23 @@ import {
 import { isAttempt, type Attempt } from "./data";
 import { formatAccountDate } from "@/features/auth/format-date";
 import { useFormErrors } from "@/shared/ui/use-form-errors";
+import {
+  addOption,
+  canAddOption,
+  canRemoveOption,
+  chooseCorrect,
+  correctField,
+  emptyOptionMessage,
+  MAX_OPTIONS,
+  MIN_OPTIONS,
+  missingCorrectMessage,
+  newQuestion,
+  optionField,
+  questionErrors,
+  questionPayload,
+  removeOption,
+  type QuestionDraft,
+} from "./evaluation-options";
 export function EvaluationEditor({
   courseId,
   modules,
@@ -15,47 +32,49 @@ export function EvaluationEditor({
   modules: { id: string; title: string; published: boolean }[];
 }) {
   const action = useAcademicAction(`evaluations/${courseId}`);
-  const [questions, setQuestions] = useState([{ key: 0 }]);
+  const [questions, setQuestions] = useState(() => [newQuestion(0)]);
   const validation = useFormErrors();
+  const uid = useId();
+  const inputId = (field: string) => `${uid}-${field}-input`;
+  function update(key: number, change: (q: QuestionDraft) => QuestionDraft) {
+    setQuestions((current) =>
+      current.map((q) => (q.key === key ? change(q) : q)),
+    );
+  }
+  function remove(q: QuestionDraft, optionKey: number) {
+    const previous = q.options[q.options.indexOf(optionKey) - 1];
+    update(q.key, (current) => removeOption(current, optionKey));
+    // Keep the focus in the list instead of losing it with the removed button.
+    requestAnimationFrame(() =>
+      document.getElementById(inputId(optionField(q.key, previous)))?.focus(),
+    );
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const d = new FormData(form);
-    const invalid = questions.find(
-      (q) =>
-        Number(d.get(`correct-${q.key}`)) === 2 &&
-        !String(d.get(`c-${q.key}`) ?? "").trim(),
-    );
-    if (invalid) {
-      validation.setError(
-        `correct-${invalid.key}`,
-        "Completa la opción 3 antes de marcarla como respuesta correcta.",
-      );
-      (
-        form.elements.namedItem(`correct-${invalid.key}`) as HTMLSelectElement
-      )?.focus();
+    const read = (field: string) => String(d.get(field) ?? "");
+    const errors = questions.flatMap((q) => questionErrors(q, read));
+    validation.clear();
+    if (errors.length) {
+      for (const [field, message] of errors)
+        validation.setError(field, message);
+      (form.elements.namedItem(errors[0][0]) as HTMLElement | null)?.focus();
       return;
     }
-    validation.clear();
     const result = await action.submit({
       moduleId: d.get("moduleId"),
       title: d.get("title"),
       minutes: Number(d.get("minutes")),
       attempts: Number(d.get("attempts")),
       passingScore: Number(d.get("score")),
-      questions: questions.map((q) => ({
-        text: d.get(`question-${q.key}`),
-        options: [
-          d.get(`a-${q.key}`),
-          d.get(`b-${q.key}`),
-          d.get(`c-${q.key}`),
-        ].filter((v) => typeof v === "string" && v.trim() !== ""),
-        correctIndex: Number(d.get(`correct-${q.key}`)),
-      })),
+      questions: questions.map((q) =>
+        questionPayload(q, d.get(`question-${q.key}`), read),
+      ),
     });
     if (result?.ok) {
       form.reset();
-      setQuestions([{ key: 0 }]);
+      setQuestions([newQuestion(0)]);
     }
   }
   return (
@@ -165,32 +184,87 @@ export function EvaluationEditor({
               />
               {validation.message(`question-${q.key}`)}
             </label>
-            {["a", "b", "c"].map((letter, i) => (
-              <label key={letter} className="form-label">
-                Opción {i + 1}
-                {i === 2 ? " (opcional)" : ""}
-                <input
-                  name={`${letter}-${q.key}`}
-                  {...validation.field(`${letter}-${q.key}`)}
-                  required={i < 2}
-                  maxLength={300}
-                  className="form-input"
-                />
-                {validation.message(`${letter}-${q.key}`)}
-              </label>
-            ))}
+            {q.options.map((optionKey, i) => {
+              const field = optionField(q.key, optionKey);
+              return (
+                <div key={optionKey} className="min-w-0">
+                  <label htmlFor={inputId(field)} className="form-label">
+                    Opción {i + 1}
+                  </label>
+                  <div className="mt-1.5 flex min-w-0 items-start gap-2">
+                    <input
+                      id={inputId(field)}
+                      name={field}
+                      {...validation.field(field)}
+                      onInvalid={() =>
+                        validation.setError(field, emptyOptionMessage(i))
+                      }
+                      required
+                      maxLength={300}
+                      className="form-input mt-0"
+                    />
+                    {canRemoveOption(i) && (
+                      <button
+                        type="button"
+                        className="button button-secondary shrink-0"
+                        aria-label={`Quitar opción ${i + 1}`}
+                        onClick={() => remove(q, optionKey)}
+                      >
+                        Quitar
+                      </button>
+                    )}
+                  </div>
+                  {validation.message(field)}
+                </div>
+              );
+            })}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={!canAddOption(q)}
+                onClick={() => update(q.key, addOption)}
+              >
+                Agregar opción
+              </button>
+              <p className="text-sm text-muted" aria-live="polite">
+                {q.options.length} de {MAX_OPTIONS} opciones · mínimo{" "}
+                {MIN_OPTIONS}
+              </p>
+            </div>
             <label className="form-label">
               Respuesta correcta
               <select
-                name={`correct-${q.key}`}
+                name={correctField(q.key)}
                 className="form-input"
-                {...validation.field(`correct-${q.key}`)}
+                required
+                value={q.correct ?? ""}
+                onChange={(event) =>
+                  update(q.key, (current) =>
+                    chooseCorrect(
+                      current,
+                      event.target.value === ""
+                        ? null
+                        : Number(event.target.value),
+                    ),
+                  )
+                }
+                onInvalid={() =>
+                  validation.setError(
+                    correctField(q.key),
+                    missingCorrectMessage,
+                  )
+                }
+                {...validation.field(correctField(q.key))}
               >
-                <option value={0}>Opción 1</option>
-                <option value={1}>Opción 2</option>
-                <option value={2}>Opción 3 (debe estar completada)</option>
+                <option value="">Selecciona la respuesta correcta</option>
+                {q.options.map((optionKey, i) => (
+                  <option key={optionKey} value={optionKey}>
+                    Opción {i + 1}
+                  </option>
+                ))}
               </select>
-              {validation.message(`correct-${q.key}`)}
+              {validation.message(correctField(q.key))}
             </label>
           </fieldset>
         ))}
@@ -198,7 +272,7 @@ export function EvaluationEditor({
           type="button"
           className="button button-secondary"
           disabled={questions.length >= 30}
-          onClick={() => setQuestions((q) => [...q, { key: q.length }])}
+          onClick={() => setQuestions((q) => [...q, newQuestion(q.length)])}
         >
           Añadir pregunta
         </button>
