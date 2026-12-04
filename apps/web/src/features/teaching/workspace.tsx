@@ -14,6 +14,11 @@ import {
 import { StatePanel } from "@/shared/ui/state-panel";
 import { formatAccountDate } from "@/features/auth/format-date";
 import { ResourceAccessLink } from "./resource-access";
+import { isClassroomCourse } from "@/features/classroom/server";
+import {
+  studentAccessNotice,
+  type StudentAccessNotice,
+} from "./student-access";
 import {
   isMaterials,
   isTasks,
@@ -123,6 +128,49 @@ export async function TeacherCourse({ id }: { id: string }) {
     </>
   );
 }
+function BlockedModules({ notice }: { notice: StudentAccessNotice }) {
+  if (notice.kind !== "partial") return null;
+  return (
+    <section className="ui-card mt-6 p-4 sm:p-5">
+      <h2 className="text-base font-semibold">Módulos aún bloqueados</h2>
+      <ul className="mt-2 space-y-1 text-sm text-muted">
+        {notice.modules.map((module, index) => (
+          <li key={index}>
+            <span className="font-semibold">{module.title}:</span>{" "}
+            {module.reason}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+function EmptyResources({
+  role,
+  notice,
+  title,
+  student,
+  staff,
+}: {
+  role: WorkspaceRole;
+  notice: StudentAccessNotice;
+  title: string;
+  student: string;
+  staff: string;
+}) {
+  if (role === "estudiante" && notice.kind === "blocked")
+    return (
+      <StatePanel
+        title="Aún no tienes módulos habilitados"
+        description={notice.reason}
+      />
+    );
+  return (
+    <StatePanel
+      title={title}
+      description={role === "estudiante" ? student : staff}
+    />
+  );
+}
 export async function TeachingWorkspace({
   role,
   courseId,
@@ -156,16 +204,23 @@ export async function TeachingWorkspace({
     section === "tareas"
       ? readPrivateApi(`${root}/tasks?${query}`, isTasks)
       : undefined;
-  const [course, materials, tasks] = await Promise.all([
+  // Para el estudiante, el aula indica por qué cada módulo sigue bloqueado.
+  const accessRequest =
+    role === "estudiante"
+      ? readPrivateApi(`academic/classroom/${courseId}`, isClassroomCourse)
+      : undefined;
+  const [course, materials, tasks, access] = await Promise.all([
     courseRequest,
     materialsRequest,
     tasksRequest,
+    accessRequest,
   ]);
   if (course.status === 404 || course.status === 403) notFound();
   if (!course.data) return <PortalUnavailable />;
   const editor =
     role === "docente" && user.permissions.includes("teaching.manage");
   const base = `/portal/${role}/cursos/${courseId}/${section}`;
+  const notice = studentAccessNotice(access?.data?.modules);
   if (section === "materiales") {
     const result = materials!;
     return (
@@ -194,13 +249,12 @@ export async function TeachingWorkspace({
         ) : (
           <>
             {!result.data.items.length && (
-              <StatePanel
+              <EmptyResources
+                role={role}
+                notice={notice}
                 title="No hay materiales disponibles"
-                description={
-                  role === "estudiante"
-                    ? "Aquí verás los materiales publicados de los módulos a los que tienes acceso."
-                    : "Añade un material y elige cuándo publicarlo."
-                }
+                student="Aquí verás los materiales publicados de los módulos a los que tienes acceso."
+                staff="Añade un material y elige cuándo publicarlo."
               />
             )}
             <div className="space-y-5">
@@ -264,6 +318,7 @@ export async function TeachingWorkspace({
               cursor={cursor}
               next={result.data.nextCursor}
             />
+            <BlockedModules notice={notice} />
           </>
         )}
       </>
@@ -292,13 +347,12 @@ export async function TeachingWorkspace({
       ) : (
         <>
           {!result.data.items.length && (
-            <StatePanel
+            <EmptyResources
+              role={role}
+              notice={notice}
               title="No hay tareas disponibles"
-              description={
-                role === "estudiante"
-                  ? "Las tareas publicadas aparecerán cuando tengas acceso a su módulo."
-                  : "Crea una tarea con indicaciones, plazo y número de intentos."
-              }
+              student="Las tareas publicadas aparecerán cuando tengas acceso a su módulo."
+              staff="Crea una tarea con indicaciones, plazo y número de intentos."
             />
           )}
           <ul className="space-y-4">
@@ -352,6 +406,7 @@ export async function TeachingWorkspace({
             cursor={cursor}
             next={result.data.nextCursor}
           />
+          <BlockedModules notice={notice} />
         </>
       )}
     </>
