@@ -36,6 +36,24 @@
     gap: 1rem;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   }
+  /* Secondary actions of a card: one compact row of outlined buttons. */
+  .course-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .course-actions > .button {
+    flex: 1 1 0;
+    min-width: min-content;
+    padding-inline: 0.625rem;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    overflow-wrap: normal;
+  }
+  .course-actions > .button-primary {
+    flex: 0 1 auto;
+    font-size: 0.875rem;
+  }
   .portal-mobile-dialog {
     margin: 0;
     width: min(300px, 90vw);
