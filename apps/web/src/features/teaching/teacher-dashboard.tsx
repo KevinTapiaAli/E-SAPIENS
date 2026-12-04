@@ -147,6 +147,7 @@ function Upcoming({
     <DashboardPanel
       id="teacher-agenda"
       title="Próximas actividades"
+      tone="academic"
       icon="calendar"
     >
       {items?.length ? (
@@ -221,6 +222,7 @@ function DeliveryTable({
     <DashboardPanel
       id="seguimiento-entregas"
       title="Seguimiento de entregas"
+      tone="alert"
       icon="clipboard"
     >
       {rows.length ? (
@@ -462,6 +464,7 @@ export async function TeacherDashboard({
           <DashboardPanel
             id="teacher-requests"
             title="Solicitudes pendientes"
+            tone="alert"
             icon="users"
           >
             {pendingRequests !== undefined && (
@@ -510,6 +513,7 @@ export async function TeacherDashboard({
           <DashboardPanel
             id="teacher-chart"
             title="Entregas por materia"
+            tone="progress"
             icon="chart"
           >
             <form
@@ -610,6 +614,7 @@ export async function TeacherDashboard({
         <DashboardPanel
           id="teacher-actions"
           title="Accesos de la materia"
+          tone="academic"
           icon="book"
         >
           {courseHref && <p className="mt-3 font-semibold">{course?.course}</p>}

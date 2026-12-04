@@ -299,7 +299,12 @@ export async function AdminDashboard({
       </div>
       <DashboardRefresh />
       <div className="grid min-w-0 gap-5 xl:grid-cols-[1.25fr_1fr]">
-        <DashboardPanel id="admin-pending" title="Pendientes" icon="clipboard">
+        <DashboardPanel
+          id="admin-pending"
+          title="Pendientes"
+          tone="alert"
+          icon="clipboard"
+        >
           <p className="mt-3 text-xs text-muted">
             Estado actual · independiente del período de matrículas.
           </p>
@@ -415,6 +420,7 @@ export async function AdminDashboard({
         <DashboardPanel
           id="admin-weeks"
           title="Matrículas por semana"
+          tone="academic"
           icon="chart"
         >
           <p className="mt-4 text-sm text-muted">
@@ -430,6 +436,7 @@ export async function AdminDashboard({
         <DashboardPanel
           id="admin-states"
           title="Matrículas por estado"
+          tone="academic"
           icon="clipboard"
         >
           <p className="mt-4 text-sm text-muted">

@@ -436,6 +436,29 @@ summary::marker {
     background: var(--surface);
     box-shadow: var(--shadow-card);
   }
+  /* Typed cards: a 4px top stripe plus a matching icon chip. */
+  .ui-card[data-tone] {
+    border-top: 4px solid var(--card-tone);
+  }
+  [data-tone="academic"] {
+    --card-tone: var(--tone-academic);
+    --card-tone-ink: var(--brand);
+    --card-tone-soft: var(--brand-soft);
+  }
+  [data-tone="progress"] {
+    --card-tone: var(--tone-progress);
+    --card-tone-ink: var(--success);
+    --card-tone-soft: var(--success-soft);
+  }
+  [data-tone="alert"] {
+    --card-tone: var(--tone-alert);
+    --card-tone-ink: var(--warning);
+    --card-tone-soft: var(--warning-soft);
+  }
+  .tone-chip {
+    background: var(--card-tone-soft, var(--brand-soft));
+    color: var(--card-tone-ink, var(--brand));
+  }
   .interactive-card {
     transition:
       border-color 160ms ease,
@@ -621,6 +644,22 @@ summary::marker {
     scroll-behavior: auto;
     transition: none !important;
   }
+}
+/* Tables: brand-colored header, soft alternating rows. */
+thead {
+  --ink: var(--brand-white);
+  --muted: #e3ecf8;
+  --brand: var(--brand-white);
+  --line: transparent;
+  --focus: var(--brand-white);
+  background-color: var(--table-head);
+  color: var(--brand-white);
+}
+thead > tr {
+  background-color: transparent;
+}
+tbody > tr:nth-child(even) {
+  background-color: var(--table-zebra);
 }
 /* Disabled controls keep their shape and text; they lose color, not legibility. */
 .button:disabled,

@@ -195,6 +195,7 @@ export async function StudentProgressPage({
             <DashboardPanel
               id="student-grades"
               title="Notas recientes"
+              tone="progress"
               icon="chart"
             >
               {canReadGrades ? (
@@ -214,6 +215,7 @@ export async function StudentProgressPage({
           <DashboardPanel
             id="avance-materias"
             title="Avance por materia"
+            tone="progress"
             icon="book"
           >
             {!record.data ? (
