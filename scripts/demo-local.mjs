@@ -535,8 +535,9 @@ try {
   for (const [ci, c] of courses.entries()) {
     const roster = (
       await db.query(
-        "SELECT estudiante_id AS id,inscrito_en FROM lms.inscripciones WHERE curso_id=$1 AND estado='activa' ORDER BY inscrito_en,estudiante_id",
-        [c.id],
+        // Only the seed's fictional students: real enrollments are never touched.
+        "SELECT estudiante_id AS id,inscrito_en FROM lms.inscripciones WHERE curso_id=$1 AND estado='activa' AND estudiante_id=ANY($2::uuid[]) ORDER BY inscrito_en,estudiante_id",
+        [c.id, students.map((s) => s.id)],
       )
     ).rows;
     for (const [n, days] of [25, 21, 18, 14, 11, 7, 4].entries()) {
