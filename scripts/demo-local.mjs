@@ -511,6 +511,72 @@ try {
       ],
     );
   }
+  phase = "clases y asistencia";
+  // Finished classes in Bolivia time (UTC-4): 10:45-12:15 or 16:00-18:30.
+  const slot = (days, morning) => {
+    const start = date(days, morning ? 14 : 20);
+    start.setUTCMinutes(morning ? 45 : 0);
+    return [start, new Date(start.getTime() + (morning ? 90 : 150) * 60000)];
+  };
+  const roll = (key) =>
+    parseInt(
+      createHash("sha256")
+        .update("esapiens-demo-v1:asistencia:" + key)
+        .digest("hex")
+        .slice(0, 8),
+      16,
+    ) % 100;
+  const justifiedReasons = new Map([
+    [`${courses[0].slug}:2`, "Certificado médico"],
+    [`${courses[1].slug}:4`, "Representación deportiva universitaria"],
+  ]);
+  // Below 80 % in the first course, to show the attendance alert.
+  const lowStudent = students[2].id;
+  for (const [ci, c] of courses.entries()) {
+    const roster = (
+      await db.query(
+        "SELECT estudiante_id AS id,inscrito_en FROM lms.inscripciones WHERE curso_id=$1 AND estado='activa' ORDER BY inscrito_en,estudiante_id",
+        [c.id],
+      )
+    ).rows;
+    for (const [n, days] of [25, 21, 18, 14, 11, 7, 4].entries()) {
+      const sessionId = id(`${c.slug}:clase:${n}`),
+        platform = n % 2 ? "zoom" : "meet",
+        [start, end] = slot(days, ci % 2 === 0);
+      const created = await db.query(
+        `INSERT INTO lms.sesiones_clase(id,curso_id,modulo_id,docente_id,titulo,plataforma,enlace_privado,inicia_en,termina_en,inicio_real,fin_real,estado,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$8,$9,'finalizada',$8) ON CONFLICT DO NOTHING RETURNING id`,
+        [
+          sessionId,
+          c.id,
+          c.modules[n < 4 ? 0 : 1].id,
+          c.teacherId,
+          `Clase ${n + 1}: ${c.topics[n % c.topics.length][0]}`,
+          platform,
+          `https://${platform}.example.com/esapiens-demo-${ci + 1}-${n + 1}`,
+          start,
+          end,
+        ],
+      );
+      // An existing class keeps the attendance already stored.
+      if (!created.rowCount) continue;
+      let reason = justifiedReasons.get(`${c.slug}:${n}`);
+      for (const s of roster) {
+        if (new Date(s.inscrito_en) > start) continue;
+        const r = roll(`${sessionId}:${s.id}`);
+        let state = r < 78 ? "presente" : r < 90 ? "tarde" : "ausente";
+        if (ci === 0 && s.id === lowStudent)
+          state = [1, 3, 5].includes(n) ? "ausente" : n === 0 ? "tarde" : state;
+        let justification = null;
+        if (reason && s.id !== lowStudent) {
+          [state, justification, reason] = ["justificado", reason, null];
+        }
+        await db.query(
+          "INSERT INTO lms.asistencias(sesion_id,usuario_id,tipo,fuente,verificado_por,estado,justificacion,created_at) VALUES($1,$2,'estudiante','manual',$3,$4,$5,$6) ON CONFLICT (sesion_id,usuario_id) DO NOTHING",
+          [sessionId, s.id, c.teacherId, state, justification, end],
+        );
+      }
+    }
+  }
   if (!deployed) {
     await db.query(
       "UPDATE lms.web_analytics_config SET enabled_at=least(enabled_at,$1) WHERE singleton",
