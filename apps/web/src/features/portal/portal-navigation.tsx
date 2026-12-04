@@ -41,7 +41,7 @@ export function PortalNavigation({
   return (
     <div className={`flex min-h-full flex-col ${compact ? "p-3" : "p-5"}`}>
       <div className="flex items-center justify-between gap-2">
-        <BrandLogo variant={compact ? "icon" : "minimal"} decorative />
+        <BrandLogo variant={compact ? "icon" : "monochrome"} decorative />
         {mobile && (
           <button
             type="button"

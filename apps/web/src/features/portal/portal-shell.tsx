@@ -96,7 +96,7 @@ export function PortalShell({
       <aside
         id={sidebarId}
         aria-label="Barra lateral"
-        className="portal-sidebar fixed inset-y-0 left-0 z-40 hidden overflow-y-auto border-r border-line bg-surface lg:block"
+        className="portal-sidebar portal-frame fixed inset-y-0 left-0 z-40 hidden overflow-y-auto border-r border-line lg:block"
       >
         <PortalNavigation
           key={space ?? "selector"}
@@ -112,7 +112,7 @@ export function PortalShell({
         ref={dialog}
         id={menuId}
         aria-label="Navegación del portal"
-        className="portal-mobile-dialog"
+        className="portal-mobile-dialog portal-frame"
         onClose={(event) => {
           setMenuOpen(false);
           const focused = document.activeElement;
@@ -138,7 +138,7 @@ export function PortalShell({
           mobile
         />
       </dialog>
-      <header className="sticky top-0 z-40 flex min-h-16 items-center justify-between gap-2 border-b border-line bg-surface px-3 sm:gap-3 sm:px-8">
+      <header className="portal-frame sticky top-0 z-40 flex min-h-16 items-center justify-between gap-2 border-b border-line px-3 sm:gap-3 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -255,7 +255,7 @@ export function PortalShell({
         style={{
           gridTemplateColumns: `repeat(${mobileItems.length + 1}, minmax(0, 1fr))`,
         }}
-        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:hidden"
+        className="portal-frame fixed inset-x-0 bottom-0 z-30 grid border-t border-line px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:hidden"
       >
         {mobileItems.map((item) => (
           <Link

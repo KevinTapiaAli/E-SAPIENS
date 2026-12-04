@@ -89,8 +89,10 @@
 /*
  * Brand palette. Text/background pairs meet WCAG AA (4.5:1 text, 3:1 controls
  * and focus); green and orange fills carry deep-blue text (--on-tone).
+ * Popups opened from the blue portal frame reset to the page tokens.
  */
-:root {
+:root,
+.portal-frame :is(dialog, [role="dialog"]) {
   color-scheme: light;
   --sapien-blue: #1e6bd6;
   --global-green: #2eb87d;
@@ -138,7 +140,8 @@
   --shadow-card: 0 1px 2px rgb(15 42 74 / 6%), 0 8px 24px rgb(15 42 74 / 8%);
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:root[data-theme="dark"] .portal-frame :is(dialog, [role="dialog"]) {
   color-scheme: dark;
   --canvas: #0c1a2c;
   --surface: #13243b;
@@ -170,6 +173,29 @@
   --table-head: #1a3d6b;
   --table-zebra: #172b46;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 20%), 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+/* Deep-blue portal frame: sidebar, top bar, mobile menu and bottom bar. */
+.portal-frame {
+  --ink: var(--on-institutional);
+  --muted: var(--institutional-muted);
+  --brand: var(--brand-white);
+  --brand-soft: var(--brand-fill);
+  --on-brand: var(--institutional);
+  --surface: var(--institutional);
+  --surface-soft: var(--institutional-hover);
+  --line: var(--institutional-line);
+  --input: var(--institutional-muted);
+  --focus: var(--institutional-focus);
+  background-color: var(--institutional);
+  color: var(--ink);
+}
+.portal-frame .brand-lockup--monochrome {
+  --logo-space: 0.5rem;
+  width: 8rem;
+}
+.portal-frame .brand-lockup--icon {
+  background: var(--brand-white);
 }
 
 @theme inline {
