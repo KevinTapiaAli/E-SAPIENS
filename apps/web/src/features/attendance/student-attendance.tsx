@@ -14,8 +14,9 @@ import {
   attendanceAlertThreshold,
   attendanceStyles,
 } from "./attendance-ui";
+import { formatPercent } from "./attendance-rule";
 
-export { attendanceAlertThreshold };
+export { attendanceAlertThreshold, formatPercent };
 
 const counts = (
   c: StudentAttendanceCourse,
@@ -25,9 +26,6 @@ const counts = (
   ausente: c.absent,
   justificado: c.justified,
 });
-
-export const formatPercent = (value: number | null) =>
-  value === null ? "Sin clases aún" : `${value.toLocaleString("es-BO")} %`;
 
 function AttendanceRing({ course }: { course: StudentAttendanceCourse }) {
   const radius = 52;

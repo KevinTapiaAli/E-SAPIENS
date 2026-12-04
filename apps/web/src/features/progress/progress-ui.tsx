@@ -8,6 +8,7 @@ import { ProgressBar } from "@/shared/ui/progress-bar";
 import { StatePanel } from "@/shared/ui/state-panel";
 import { StatusBadge } from "@/features/portal/portal-ui";
 import { formatAccountDate } from "@/features/auth/format-date";
+import { attendanceSummary } from "@/features/attendance/attendance-rule";
 
 export const stageLabels: Record<LearningStage, string> = {
   sin_contenido: "Sin lecciones publicadas",
@@ -130,15 +131,12 @@ export function ProgressStudents({
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted">Asistencia confirmada</dt>
-              <dd className="mt-1 font-semibold">
-                {item.finishedClasses
-                  ? `${item.attendedClasses} de ${item.finishedClasses} clases finalizadas`
-                  : "Sin clases registradas"}
-              </dd>
-              <dd className="text-xs text-muted">
-                La falta de registro no confirma una ausencia.
-              </dd>
+              <dt className="text-xs text-muted">Asistencia</dt>
+              <AttendanceFacts
+                attended={item.attendedClasses}
+                finished={item.finishedClasses}
+                justified={item.justifiedClasses}
+              />
             </div>
           </dl>
           <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
@@ -160,5 +158,21 @@ export function ProgressStudents({
         </li>
       ))}
     </ul>
+  );
+}
+
+function AttendanceFacts(counts: {
+  attended: number;
+  finished: number;
+  justified: number;
+}) {
+  const { percent, detail } = attendanceSummary(counts);
+  return (
+    <>
+      <dd className="mt-1 font-semibold">{percent}</dd>
+      <dd className="text-xs text-muted">
+        {detail ?? "Aún no hay clases finalizadas que computar."}
+      </dd>
+    </>
   );
 }
