@@ -147,10 +147,16 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
     // Isolated, expiring Redis keys; exercise the real atomic limiter without FLUSHDB.
     const redis = moduleRef.get(RedisService);
     const consume = redis.consume.bind(redis);
+    const consumeWindow = redis.consumeWindow.bind(redis);
     jest
       .spyOn(redis, 'consume')
       .mockImplementation((key, seconds) =>
         consume(`${marker}:${key}`, seconds),
+      );
+    jest
+      .spyOn(redis, 'consumeWindow')
+      .mockImplementation((key, seconds) =>
+        consumeWindow(`${marker}:${key}`, seconds),
       );
     configureHttp(app);
     await app.init();
@@ -169,8 +175,8 @@ describe('Identidad, permisos y sesiones contra PostgreSQL/Redis (e2e)', () => {
   afterAll(async () => {
     try {
       if (db) {
-        await db.query('ROLLBACK');
-        await db.end();
+        // Close the client even if ROLLBACK fails: an open pg Client keeps Jest alive.
+        await db.query('ROLLBACK').finally(() => db.end());
       }
     } finally {
       if (app) await app.close();

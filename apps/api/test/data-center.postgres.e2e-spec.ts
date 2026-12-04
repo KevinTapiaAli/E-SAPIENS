@@ -185,8 +185,8 @@ describe('Centro de Datos: PostgreSQL fixtures isolated by ROLLBACK', () => {
   afterAll(async () => {
     try {
       if (db) {
-        await db.query('ROLLBACK');
-        await db.end();
+        // Close the client even if ROLLBACK fails: an open pg Client keeps Jest alive.
+        await db.query('ROLLBACK').finally(() => db.end());
       }
     } finally {
       await module?.close();

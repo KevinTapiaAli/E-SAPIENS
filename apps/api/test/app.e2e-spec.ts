@@ -25,7 +25,7 @@ describe('E-SAPIENS Health (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   it('GET /api/v1/health debe responder 200', async () => {
