@@ -300,7 +300,7 @@ export async function StudentAttendanceView({
         </div>
       )}
       <nav aria-label="Materias">
-        <ul className="card-grid">
+        <ul className="card-grid card-grid-fill">
           {data.courses.map((course) => {
             const alert =
               course.percent !== null &&
