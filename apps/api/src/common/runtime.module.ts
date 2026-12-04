@@ -18,9 +18,14 @@ import { normalizeRequestId } from './http/request-context';
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
+        const nodeEnv = configService.get<string>('NODE_ENV');
+        const appEnv = configService.get<string>('APP_ENV');
+        // pino-pretty runs in a worker thread; in tests it can keep Jest alive.
         const prettyLogging =
-          configService.get<string>('NODE_ENV') !== 'production' &&
-          configService.get<string>('APP_ENV') !== 'compose-demo';
+          nodeEnv !== 'production' &&
+          nodeEnv !== 'test' &&
+          appEnv !== 'compose-demo' &&
+          appEnv !== 'test';
 
         return {
           pinoHttp: {
