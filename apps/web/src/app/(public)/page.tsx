@@ -44,8 +44,11 @@ export default function Home() {
       <section className="border-b border-line bg-surface">
         <div className="page-shell grid items-center gap-8 py-10 sm:py-14 lg:grid-cols-[1.3fr_1fr] lg:gap-16 lg:py-16">
           <div>
-            <BrandLogo />
-            <h1 className="mt-5 max-w-2xl text-[2.25rem] font-semibold leading-[1.13] tracking-[-0.04em] sm:text-5xl lg:text-[3.25rem]">
+            {/* The header already shows the logo on phones. */}
+            <div className="hidden sm:block">
+              <BrandLogo />
+            </div>
+            <h1 className="sm:mt-5 max-w-2xl text-[2.25rem] font-semibold leading-[1.13] tracking-[-0.04em] sm:text-5xl lg:text-[3.25rem]">
               Conocimiento para dar{" "}
               <span className="text-brand">tu próximo paso.</span>
             </h1>
