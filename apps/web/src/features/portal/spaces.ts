@@ -27,7 +27,10 @@ export function currentPortalSpace(
   const [, section, ...rest] = pathname
     .replace(`/portal/${role}`, "")
     .split("/");
-  if (!section || section === "cuenta") return null;
+  if (section === "cuenta") return null;
+  // Inicio comparte espacio con Mis materias, el seguimiento y la asistencia
+  // para que el menú no cambie al abrir esas páginas.
+  if (!section) return role === "administrador" ? null : "aula";
   if (
     section === "aula" ||
     ["progreso", "asistencia", "seguimiento", "biblioteca", "agenda"].includes(
