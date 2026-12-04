@@ -4,6 +4,7 @@ import type {
   SessionUser,
   TeacherDeliveryReport,
 } from "@esapiens/contracts";
+import { TeacherAttendanceCard } from "@/features/attendance/teacher-attendance-card";
 import { readPrivateApi } from "@/features/auth/server";
 import { formatAccountDate } from "@/features/auth/format-date";
 import { isResourceId } from "@/features/classroom/server";
@@ -151,9 +152,12 @@ function Upcoming({
       icon="calendar"
     >
       {items?.length ? (
-        <ul className="divide-y divide-line">
+        <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
           {items.slice(0, 4).map((event) => (
-            <li key={`${event.kind}:${event.id}`} className="py-3.5">
+            <li
+              key={`${event.kind}:${event.id}`}
+              className="min-w-0 rounded-[var(--radius-control)] border border-line bg-surface-soft p-3.5"
+            >
               <p className="text-xs font-semibold text-brand">
                 {agendaLabels[event.kind]}
               </p>
@@ -186,7 +190,7 @@ function Upcoming({
       )}
       <Link
         href={`${base}/agenda`}
-        className="text-link inline-flex min-h-11 items-center gap-2 text-sm"
+        className="text-link mt-2 inline-flex min-h-11 items-center gap-2 text-sm"
       >
         Abrir mi agenda <Icon name="arrow" className="h-4 w-4" />
       </Link>
@@ -417,19 +421,47 @@ export async function TeacherDashboard({
   const tableHref = `${base}${query.size ? `?${query}` : ""}#seguimiento-entregas`;
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
           Hola, {user.firstName}
         </h1>
-        {user.permissions.includes("dashboard.teacher") && (
-          <ActionLink
-            href={`${base}/seguimiento${course ? `?courseId=${course.courseId}` : ""}`}
-            variant="secondary"
-          >
-            <Icon name="users" /> Mis estudiantes
+        <div className="grid gap-2 sm:flex sm:flex-wrap">
+          <ActionLink href={`${base}/cursos`} variant="secondary">
+            <Icon name="book" /> Mis materias
           </ActionLink>
-        )}
+          {user.permissions.includes("dashboard.teacher") && (
+            <ActionLink
+              href={`${base}/seguimiento${course ? `?courseId=${course.courseId}` : ""}`}
+              variant="secondary"
+            >
+              <Icon name="users" /> Mis estudiantes
+            </ActionLink>
+          )}
+        </div>
       </div>
+      {courseHref && (
+        <nav
+          aria-label={`Accesos de ${course?.course}`}
+          className="ui-card flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6"
+        >
+          <p className="min-w-0 font-semibold text-ink">{course?.course}</p>
+          <div className="grid gap-2 sm:flex sm:flex-wrap">
+            <ActionLink href={courseHref}>Abrir aula</ActionLink>
+            <ActionLink href={`${courseHref}/tareas`} variant="secondary">
+              Tareas
+            </ActionLink>
+            <ActionLink
+              href={`${courseHref}/materiales?nuevo=1#publicar-material`}
+              variant="secondary"
+            >
+              Publicar materiales
+            </ActionLink>
+            <ActionLink href={`${courseHref}/evaluaciones`} variant="secondary">
+              Evaluaciones
+            </ActionLink>
+          </div>
+        </nav>
+      )}
       <div
         className={`grid min-w-0 gap-4 ${canReviewRequests ? "sm:grid-cols-2" : ""}`}
       >
@@ -490,6 +522,9 @@ export async function TeacherDashboard({
           </DashboardPanel>
         )}
       </div>
+      {user.permissions.includes("teaching.manage") && (
+        <TeacherAttendanceCard base={base} />
+      )}
 
       {!report ? (
         <StatePanel
@@ -610,41 +645,7 @@ export async function TeacherDashboard({
           />
         </>
       )}
-      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2">
-        <DashboardPanel
-          id="teacher-actions"
-          title="Accesos de la materia"
-          tone="academic"
-          icon="book"
-        >
-          {courseHref && <p className="mt-3 font-semibold">{course?.course}</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <ActionLink href={courseHref ?? `${base}/cursos`}>
-              {courseHref ? "Abrir aula" : "Mis materias"}
-            </ActionLink>
-            {courseHref && (
-              <>
-                <ActionLink href={`${courseHref}/tareas`} variant="secondary">
-                  Tareas
-                </ActionLink>
-                <ActionLink
-                  href={`${courseHref}/materiales?nuevo=1#publicar-material`}
-                  variant="secondary"
-                >
-                  Publicar materiales
-                </ActionLink>
-                <ActionLink
-                  href={`${courseHref}/evaluaciones`}
-                  variant="secondary"
-                >
-                  Evaluaciones
-                </ActionLink>
-              </>
-            )}
-          </div>
-        </DashboardPanel>
-        <Upcoming items={agenda.data?.upcoming} timeZone={user.timeZone} />
-      </div>
+      <Upcoming items={agenda.data?.upcoming} timeZone={user.timeZone} />
     </div>
   );
 }

@@ -52,6 +52,8 @@ import {
   type EnrollmentFilters,
 } from "@/features/management/enrollment-registry";
 import { TeacherAttention } from "@/features/teaching/teacher-attention";
+import { StudentAttendanceView } from "@/features/attendance/student-attendance";
+import { TeacherAttendanceView } from "@/features/attendance/teacher-attendance";
 
 export default async function PortalSectionPage({
   params,
@@ -66,6 +68,8 @@ export default async function PortalSectionPage({
         alta?: string;
         accion?: string;
         asignar?: string;
+        materia?: string;
+        sesion?: string;
       }
   >;
 }) {
@@ -119,6 +123,22 @@ export default async function PortalSectionPage({
         params={Promise.resolve({ role })}
         filters={filters}
         section={section}
+      />
+    );
+  if (section === "asistencia" && role === "estudiante")
+    return (
+      <StudentAttendanceView
+        selected={filters.materia}
+        timeZone={user.timeZone}
+      />
+    );
+  if (section === "asistencia" && role === "docente")
+    return (
+      <TeacherAttendanceView
+        role="docente"
+        selected={filters.materia}
+        sessionId={filters.sesion}
+        timeZone={user.timeZone}
       />
     );
   if (

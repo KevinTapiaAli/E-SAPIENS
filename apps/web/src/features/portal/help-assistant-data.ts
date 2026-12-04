@@ -188,6 +188,37 @@ const topics: Record<WorkspaceRole, readonly HelpTopic[]> = {
         "En Mis materias, abre el aula de una materia para ver sus contenidos y actividades.",
       contexts: ["aula", "cursos"],
     },
+    {
+      id: "estudiante-asistencia",
+      action: "section:asistencia",
+      question: "¿Cómo veo mi asistencia?",
+      answer:
+        "En Mi asistencia ves tu porcentaje por materia y el estado de cada clase finalizada: Asistió, Llegó tarde, No asistió o Justificado.",
+      steps: [
+        "Abre Mi asistencia.",
+        "Elige la materia para ver el detalle de cada clase.",
+      ],
+      phrases: [
+        "ver mi asistencia",
+        "porcentaje de asistencia",
+        "mis faltas",
+        "cuantas faltas tengo",
+      ],
+      contexts: ["asistencia", "progreso"],
+    },
+    {
+      id: "estudiante-alerta-asistencia",
+      action: "section:asistencia",
+      question: "¿Por qué aparece una alerta de asistencia?",
+      answer:
+        "La alerta aparece cuando tu asistencia en una materia baja del 80 %. Se calcula como (clases en las que asististe o llegaste tarde) / (clases finalizadas − faltas justificadas); una clase finalizada sin registro cuenta como ausencia. Si tu falta tuvo un motivo, consúltalo con tu docente: solo el docente puede justificarla.",
+      phrases: [
+        "alerta de asistencia",
+        "asistencia baja",
+        "aviso de asistencia",
+      ],
+      contexts: ["asistencia"],
+    },
   ],
   docente: [
     {
@@ -338,6 +369,38 @@ const topics: Record<WorkspaceRole, readonly HelpTopic[]> = {
       answer:
         "En Mis materias, elige la que impartes para preparar materiales, revisar tareas o consultar sus estudiantes.",
       contexts: ["aula", "cursos"],
+    },
+    {
+      id: "docente-registrar-asistencia",
+      action: "section:asistencia",
+      question: "¿Cómo registro la asistencia de una clase?",
+      answer:
+        "Puedes registrar una clase en curso o finalizada; una clase cancelada o que todavía no empezó solo se puede ver.",
+      steps: [
+        "Abre Asistencia y elige la materia.",
+        "En la clase, pulsa Registrar (o Editar si ya tiene registro).",
+        "Marca Asistió, Llegó tarde, No asistió o Justificado para cada estudiante y pulsa Guardar asistencia.",
+      ],
+      phrases: [
+        "tomar asistencia",
+        "pasar lista",
+        "registrar asistencia",
+        "marcar asistencia",
+      ],
+      contexts: ["asistencia"],
+    },
+    {
+      id: "docente-justificar-falta",
+      action: "section:asistencia",
+      question: "¿Qué pasa si justifico una falta?",
+      answer:
+        "La falta justificada no penaliza al estudiante: esa clase se descuenta del total. El porcentaje es (asistió + llegó tarde) / (clases finalizadas − justificadas). Debes indicar el motivo, de 1 a 300 caracteres.",
+      phrases: [
+        "justificar una falta",
+        "falta justificada",
+        "justificar inasistencia",
+      ],
+      contexts: ["asistencia"],
     },
   ],
   administrador: [
