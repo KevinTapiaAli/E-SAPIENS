@@ -12,7 +12,8 @@ import { ProgressBar } from "@/shared/ui/progress-bar";
 import { StatePanel } from "@/shared/ui/state-panel";
 import dashboardStyles from "@/shared/ui/dashboard.module.css";
 import { dateInZone, validAgenda } from "./agenda-data";
-import { portalSectionLabels } from "./navigation";
+import { portalSectionLabels, sectionDescriptions } from "./navigation";
+import { PortalHeading } from "./portal-ui";
 import styles from "./student-dashboard.module.css";
 
 const base = "/portal/estudiante";
@@ -63,16 +64,15 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Hola, {user.firstName}
-          </h1>
-        </div>
-        <ActionLink href={`${base}/agenda`} variant="secondary">
-          <Icon name="calendar" /> Mi agenda
-        </ActionLink>
-      </div>
+      <PortalHeading
+        title={`Hola, ${user.firstName}`}
+        description={sectionDescriptions.resumen}
+        actions={
+          <ActionLink href={`${base}/agenda`} variant="secondary">
+            <Icon name="calendar" /> Mi agenda
+          </ActionLink>
+        }
+      />
 
       <div className={styles.grid}>
         <section

@@ -15,6 +15,8 @@ import {
   validAgenda,
 } from "@/features/portal/agenda-data";
 import { isAcademicOverview } from "@/features/portal/server";
+import { sectionDescriptions } from "@/features/portal/navigation";
+import { PortalHeading } from "@/features/portal/portal-ui";
 import { isRecord } from "@/shared/api/public-api";
 import { ActionLink } from "@/shared/ui/action-link";
 import { DashboardPanel } from "@/shared/ui/dashboard-panel";
@@ -420,24 +422,25 @@ export async function TeacherDashboard({
   const tableHref = `${base}${query.size ? `?${query}` : ""}#seguimiento-entregas`;
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Hola, {user.firstName}
-        </h1>
-        <div className="grid gap-2 sm:flex sm:flex-wrap">
-          <ActionLink href={`${base}/cursos`} variant="secondary">
-            <Icon name="book" /> Mis materias
-          </ActionLink>
-          {user.permissions.includes("dashboard.teacher") && (
-            <ActionLink
-              href={`${base}/seguimiento${course ? `?courseId=${course.courseId}` : ""}`}
-              variant="secondary"
-            >
-              <Icon name="users" /> Mis estudiantes
+      <PortalHeading
+        title={`Hola, ${user.firstName}`}
+        description={sectionDescriptions.resumen}
+        actions={
+          <>
+            <ActionLink href={`${base}/cursos`} variant="secondary">
+              <Icon name="book" /> Mis materias
             </ActionLink>
-          )}
-        </div>
-      </div>
+            {user.permissions.includes("dashboard.teacher") && (
+              <ActionLink
+                href={`${base}/seguimiento${course ? `?courseId=${course.courseId}` : ""}`}
+                variant="secondary"
+              >
+                <Icon name="users" /> Mis estudiantes
+              </ActionLink>
+            )}
+          </>
+        }
+      />
       {courseHref && (
         <nav
           aria-label={`Accesos de ${course?.course}`}

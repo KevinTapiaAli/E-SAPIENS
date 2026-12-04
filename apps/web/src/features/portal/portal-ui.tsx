@@ -6,27 +6,37 @@ import { StatePanel } from "@/shared/ui/state-panel";
 import { ProgressBar } from "@/shared/ui/progress-bar";
 import { statusLabels } from "./navigation";
 
+/** Page header: title and short description, actions on the right (below on phones). */
 export function PortalHeading({
   eyebrow,
   title,
   description,
+  actions,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
+  actions?: ReactNode;
 }) {
   return (
-    <div className="portal-heading mb-4 sm:mb-5">
-      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1
-        className={`break-words text-2xl font-semibold tracking-tight sm:text-3xl ${eyebrow ? "mt-1" : ""}`}
-      >
-        {title}
-      </h1>
-      {description && (
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
-          {description}
-        </p>
+    <div className="portal-heading mb-4 flex flex-col gap-3 sm:mb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <h1
+          className={`break-words text-2xl font-semibold tracking-tight sm:text-3xl ${eyebrow ? "mt-1" : ""}`}
+        >
+          {title}
+        </h1>
+        {description && (
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
+            {description}
+          </p>
+        )}
+      </div>
+      {actions && (
+        <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          {actions}
+        </div>
       )}
     </div>
   );
