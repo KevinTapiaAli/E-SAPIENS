@@ -87,6 +87,25 @@ export class RedisService implements OnApplicationShutdown {
     );
   }
 
+  /** Same fixed window as consume, plus the seconds left for Retry-After. */
+  async consumeWindow(
+    key: string,
+    seconds: number,
+  ): Promise<{ count: number; retryAfter: number }> {
+    await this.waitUntilReady();
+    const [count, ttl] = (await this.client.eval(
+      "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return {n, redis.call('TTL',KEYS[1])}",
+      1,
+      key,
+      seconds,
+    )) as [number, number];
+    const remaining = Number(ttl);
+    return {
+      count: Number(count),
+      retryAfter: remaining > 0 ? remaining : seconds,
+    };
+  }
+
   async onApplicationShutdown() {
     this.client.disconnect();
   }

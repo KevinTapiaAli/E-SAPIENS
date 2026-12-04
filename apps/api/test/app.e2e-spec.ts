@@ -25,7 +25,7 @@ describe('E-SAPIENS Health (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   it('GET /api/v1/health debe responder 200', async () => {
@@ -47,6 +47,7 @@ describe('E-SAPIENS Health (e2e)', () => {
 
     expect(response.body.dependencies.identity).toEqual({ status: 'up' });
     expect(response.body.dependencies.academic).toEqual({ status: 'up' });
+    expect(response.body.dependencies.payments).toEqual({ status: 'up' });
 
     expect(response.body.dependencies.redis).toEqual({
       status: 'up',

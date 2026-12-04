@@ -4,11 +4,27 @@ import ExcelJS from 'exceljs';
 export const spreadsheetType =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-function excelText(value: unknown): string | number {
+/** Valores que llegan de SQL o de los informes; Date usa su propio toString. */
+export type ExcelCell =
+  string | number | boolean | bigint | Date | null | undefined;
+
+/** C0 salvo tabulador, LF y CR, más DEL: no son válidos en celdas XLSX. */
+function isControlCharacter(code: number): boolean {
+  return (
+    code <= 0x08 ||
+    code === 0x0b ||
+    code === 0x0c ||
+    (code >= 0x0e && code <= 0x1f) ||
+    code === 0x7f
+  );
+}
+
+function excelText(value: ExcelCell): string | number {
   if (typeof value === 'number') return value;
-  const text = String(value ?? '')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
-    .slice(0, 32760);
+  let text = '';
+  for (const character of String(value ?? ''))
+    if (!isControlCharacter(character.charCodeAt(0))) text += character;
+  text = text.slice(0, 32760);
   return /^[\s\uFEFF]*[=+\-@]/u.test(text) ? `'${text}` : text;
 }
 
@@ -17,7 +33,7 @@ export async function sendWorkbook(
   filename: string,
   title: string,
   headers: string[],
-  rows: unknown[][],
+  rows: ExcelCell[][],
 ) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'E-SAPIENS';

@@ -137,6 +137,13 @@ services:
       <<: *session-environment
       PORT: "4004"
 
+  payments:
+    <<: *domain
+    command: ["node", "dist/payments-main.js"]
+    environment:
+      <<: *session-environment
+      PORT: "4005"
+
   gateway:
     <<: *api
     environment:
@@ -146,6 +153,7 @@ services:
       ANALYTICS_SERVICE_URL: http://analytics:4002
       IDENTITY_SERVICE_URL: http://identity:4003
       ACADEMIC_SERVICE_URL: http://academic:4004
+      PAYMENTS_SERVICE_URL: http://payments:4005
     ports:
       - "127.0.0.1:14100:4100"
     depends_on:
@@ -158,6 +166,8 @@ services:
       identity:
         condition: service_healthy
       academic:
+        condition: service_healthy
+      payments:
         condition: service_healthy
     healthcheck:
       test:
