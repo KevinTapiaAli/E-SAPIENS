@@ -68,6 +68,7 @@ Las pruebas de integración requieren PostgreSQL y Redis **locales/de prueba** c
 - [Recorrido de demostración](GUIA_DEMOSTRACION_FINAL.md).
 - [Manual técnico completo](MANUAL_TECNICO.md): instalación, API y operación.
 - [Servicio de pagos](docs/microservicio-pagos-y-arquitectura.md).
+- [Evidencias de pruebas](docs/EVIDENCIAS_PRUEBAS.md): seguridad y rendimiento en producción, carga, disponibilidad, respaldo, pruebas automatizadas y responsive sobre `93e2bdb`.
 
 Los pagos reales permanecen deshabilitados hasta recibir instrucciones bancarias oficiales. Los datos ficticios sirven para demostraciones; no certifican aptitud para operación empresarial con datos reales.
 
