@@ -319,7 +319,10 @@ export function PortalSearch({
   children?: ReactNode;
 }) {
   return (
-    <form method="get" className="mb-6 flex flex-wrap items-end gap-3">
+    <form
+      method="get"
+      className="filter-row mb-6 flex flex-wrap items-end gap-3"
+    >
       <label className="form-label min-w-0 grow">
         Buscar
         <input

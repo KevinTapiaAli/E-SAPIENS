@@ -555,6 +555,20 @@ summary::marker {
     justify-self: start;
     align-self: start;
   }
+  /* Filter rows: full width, the button aligned with the fields and full
+     width on phones. */
+  .portal-content form.filter-row {
+    max-width: none;
+  }
+  .portal-content form.filter-row > .button {
+    align-self: end;
+  }
+  @media (max-width: 639px) {
+    .portal-content form.filter-row > .button {
+      justify-self: stretch;
+      width: 100%;
+    }
+  }
   select.form-input {
     padding-inline-end: 2rem;
     text-overflow: ellipsis;

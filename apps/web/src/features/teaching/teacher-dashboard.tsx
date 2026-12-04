@@ -551,12 +551,12 @@ export async function TeacherDashboard({
               method="get"
               action={`${base}#teacher-chart`}
               aria-label="Filtrar entregas"
-              className="mt-3 grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"
+              className="filter-row mt-3 grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
             >
               {pendingOnly && (
                 <input type="hidden" name="state" value="pendiente" />
               )}
-              <label className="form-label min-w-0 sm:col-span-2">
+              <label className="form-label min-w-0 sm:col-span-2 lg:col-span-1">
                 Materia
                 <select
                   className="form-input w-full min-w-0"
@@ -593,8 +593,11 @@ export async function TeacherDashboard({
                   defaultValue={to}
                 />
               </label>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-4">
-                <button type="submit" className="button button-primary">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-1">
+                <button
+                  type="submit"
+                  className="button button-primary w-full sm:w-auto"
+                >
                   Aplicar filtros
                 </button>
                 {query.size > 0 && (
