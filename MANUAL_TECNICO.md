@@ -88,7 +88,7 @@ Si el login responde `403 ORIGIN_NOT_ALLOWED`, abre exactamente `http://localhos
 
 ### Explicación y demostración de microservicios
 
-> Tenemos un gateway y cuatro servicios HTTP: identidad, académico, contenido y analítica. Cada servicio tiene su proceso y puerto; el gateway no abre conexiones SQL. Las llamadas internas llevan una clave privada y las rutas privadas mantienen sus controles de sesión y permisos. PostgreSQL sigue compartido: la independencia de ejecución no implica independencia de datos.
+> Tenemos un gateway y cinco servicios de dominio: identidad, académico, contenido, analítica y pagos. Cada servicio tiene su proceso y puerto; el gateway no abre conexiones SQL. Las llamadas internas llevan una clave privada y las rutas privadas mantienen sus controles de sesión y permisos. PostgreSQL sigue compartido: la independencia de ejecución no implica independencia de datos.
 
 | Proceso                 | Qué hace                                                               | Qué mostrar durante la defensa                                                                                                       |
 | ----------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -134,7 +134,7 @@ Las líneas son referencias de esta revisión y pueden moverse con futuras edici
 
 ## Estado del avance y presentación
 
-E-SAPIENS es una **versión académica en desarrollo** con catálogo público, identidad, tres portales, gestión académica y cuatro servicios internos. Las funciones descritas a continuación están implementadas; requieren una instalación configurada, cuentas aprobadas y servicios disponibles. Este repositorio no contiene contraseñas de usuarios ni sustituye la preparación de la base de datos.
+E-SAPIENS es una **versión académica en desarrollo** con catálogo público, identidad, tres portales, gestión académica y cinco servicios de dominio (identidad, académico, contenido, analítica y pagos). Las funciones descritas a continuación están implementadas; requieren una instalación configurada, cuentas aprobadas y servicios disponibles. Este repositorio no contiene contraseñas de usuarios ni sustituye la preparación de la base de datos.
 
 | Área                               | Avance implementado                                                                                                                                                              | Dónde revisarlo                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -220,7 +220,7 @@ apps/
   api/src/
     modules/             Identidad, académico, catálogo, biblioteca y analítica
     infrastructure/      Conexiones con PostgreSQL y Redis
-    services/            Arranque y rutas internas de los cuatro servicios
+    services/            Arranque y rutas internas de los cinco servicios de dominio
     common/              Validación HTTP y tratamiento de errores
     cli/                 Creación autorizada de cuentas
   api/test/              Pruebas de integración
@@ -251,7 +251,7 @@ Los módulos de arranque están en `apps/api/src/services/`. Los clientes HTTP y
 
 ### Arranque y configuración
 
-Después de instalar dependencias, `pnpm.cmd dev` prepara el entorno y arranca la web y los cinco procesos de backend en la misma terminal. `Ctrl+C` detiene los procesos supervisados. El supervisor es `scripts/start-backends.mjs`; no crea servicios permanentes del sistema operativo. Si ya estaba ejecutándose, detenerlo y volver a iniciarlo para incorporar identidad y académico.
+Después de instalar dependencias, `pnpm.cmd dev` prepara el entorno y arranca la web y los seis procesos de backend (gateway y cinco servicios de dominio) en la misma terminal. `Ctrl+C` detiene los procesos supervisados. El supervisor es `scripts/start-backends.mjs`; no crea servicios permanentes del sistema operativo. Si ya estaba ejecutándose, detenerlo y volver a iniciarlo para incorporar identidad y académico.
 
 `setup:demo` continúa preparando solamente infraestructura y datos. Ambos comandos generan una clave aleatoria `INTERNAL_SERVICE_TOKEN` en `.env` cuando falta, sin imprimirla ni subirla a Git. Las instalaciones existentes también reciben esta clave al ejecutar el preparador. Las URLs omitidas usan los valores locales de la tabla siguiente.
 
@@ -281,7 +281,7 @@ Cada comando ocupa su terminal. No combinarlos con `pnpm.cmd dev`, que ya inicia
 ### Decisiones de eficiencia y alcance
 
 - **NestJS + TypeScript + HTTP:** se reutilizan DTO, contratos, validación y librerías existentes. No se añade un broker sin un trabajo asíncrono que lo necesite. Cada servicio tiene un punto de entrada y puede tener sus propias réplicas.
-- **PostgreSQL + pg:** se conservan transacciones e índices existentes. Con `DATABASE_POOL_MAX=10`, cuatro procesos con base pueden abrir hasta 40 conexiones por conjunto; las réplicas multiplican ese límite. El gateway usa cero conexiones SQL. Dimensionar con margen para migraciones y administración; aumentar conexiones no garantiza más rendimiento ([documentación PostgreSQL](https://www.postgresql.org/docs/current/runtime-config-connection.html)).
+- **PostgreSQL + pg:** se conservan transacciones e índices existentes. Con `DATABASE_POOL_MAX=10`, cinco procesos con base pueden abrir hasta 50 conexiones por conjunto; las réplicas multiplican ese límite. El gateway usa cero conexiones SQL. Dimensionar con margen para migraciones y administración; aumentar conexiones no garantiza más rendimiento ([documentación PostgreSQL](https://www.postgresql.org/docs/current/runtime-config-connection.html)).
 - **Redis + ioredis:** se reutilizan conexiones por proceso para límites distribuidos de solicitudes. Si Redis falla, el acceso falla de forma segura. No se almacenan permisos ni sesiones en una caché que retrase su revocación ([conexiones Redis](https://redis.io/docs/latest/develop/clients/pools-and-muxing/)).
 - **Transporte:** timeout de ocho segundos, sin seguir redirecciones ni reintentar escrituras automáticamente; errores de negocio y cookies se conservan. El token interno del navegador se descarta y el gateway añade el suyo.
 - **Swagger:** el gateway agrega las especificaciones reales de identidad y académico mediante `/internal/openapi`, protegido por clave interna. Conserva `/api/docs` y `/api/docs-json`; si esos servicios no están disponibles, el JSON responde 503. Solo la documentación se reutiliza durante 60 segundos, nunca datos de usuario.
@@ -411,7 +411,7 @@ Usar el nombre real del proyecto existente y mantener `DATABASE_URL` y `REDIS_UR
 
 ### Swagger de los microservicios
 
-Después de arrancar con `pnpm.cmd dev`, hay cinco documentos separados. El principal agrega las operaciones de identidad y académico:
+Después de arrancar con `pnpm.cmd dev`, hay seis documentos separados. El principal agrega las operaciones de identidad y académico:
 
 | API                                           | Swagger interactivo            | OpenAPI JSON                        |
 | --------------------------------------------- | ------------------------------ | ----------------------------------- |
@@ -420,8 +420,9 @@ Después de arrancar con `pnpm.cmd dev`, hay cinco documentos separados. El prin
 | Analítica: visitas e indicadores              | http://127.0.0.1:4002/api/docs | http://127.0.0.1:4002/api/docs-json |
 | Identidad: cuentas y sesiones                 | http://127.0.0.1:4003/api/docs | http://127.0.0.1:4003/api/docs-json |
 | Académico: gestión y aula                     | http://127.0.0.1:4004/api/docs | http://127.0.0.1:4004/api/docs-json |
+| Pagos: órdenes, comprobantes y revisión       | http://127.0.0.1:4005/api/docs | http://127.0.0.1:4005/api/docs-json |
 
-Los puertos corresponden a la configuración local predeterminada. Swagger de los cuatro servicios internos está habilitado para desarrollo y deshabilitado cuando `NODE_ENV=production`. Consultar su documentación local no requiere una sesión de usuario; ejecutar sus endpoints requiere la clave interna y, en las rutas privadas de identidad y académico, también una sesión autorizada. Las escrituras conservan la comprobación de origen.
+Los puertos corresponden a la configuración local predeterminada. Swagger de los cinco servicios internos está habilitado para desarrollo y deshabilitado cuando `NODE_ENV=production`. Consultar su documentación local no requiere una sesión de usuario; ejecutar sus endpoints requiere la clave interna y, en las rutas privadas de identidad y académico, también una sesión autorizada. Las escrituras conservan la comprobación de origen.
 
 1. Abrir `.env` en la raíz y localizar `INTERNAL_SERVICE_TOKEN`. El preparador `pnpm.cmd dev` o `pnpm.cmd setup:demo` genera esta clave si falta.
 2. Abrir Swagger de contenido o analítica y pulsar **Authorize**.
@@ -584,7 +585,7 @@ Esta guía describe **un despliegue nuevo**, no ejecutado por esta revisión. Ut
 
 4. **Preparar la base.** Crear el usuario SQL `esapiens` con contraseña y una base vacía `esapiens` de su propiedad. Desde la raíz del proyecto, importar el esquema inicial **una sola vez** con `psql -h 127.0.0.1 -U esapiens -d esapiens -v ON_ERROR_STOP=1 -f database/migrations/0001_initial_schema.sql`; la herramienta solicita la contraseña. Luego ejecutar `pnpm db:migrate`. En una base existente, hacer una copia de seguridad y aplicar únicamente las migraciones pendientes. `db:init`, `setup:demo` y las semillas están restringidos a entornos locales/de prueba: no desactivar esa protección para publicar.
 
-5. **Crear la primera cuenta y compilar.** En una terminal interactiva, ejecutar `pnpm account:create administrador_general`; la contraseña se solicita con entrada oculta. Crear las demás cuentas necesarias con el flujo autorizado. Ejecutar `pnpm build`. Esto compila Next.js y los cinco puntos de entrada NestJS; no los inicia. Una instalación nueva no contiene las cuentas ni los datos de tu computadora.
+5. **Crear la primera cuenta y compilar.** En una terminal interactiva, ejecutar `pnpm account:create administrador_general`; la contraseña se solicita con entrada oculta. Crear las demás cuentas necesarias con el flujo autorizado. Ejecutar `pnpm build`. Esto compila Next.js y los seis puntos de entrada NestJS; no los inicia. Una instalación nueva no contiene las cuentas ni los datos de tu computadora.
 
 6. **Mantener los backends activos con systemd.** Como administrador del servidor, guardar esta unidad en `/etc/systemd/system/esapiens@.service`. El ejemplo supone Node en `/usr/bin/node`; sustituir esa ruta por la instalación real de Node 24 si es distinta.
 
@@ -606,7 +607,7 @@ Esta guía describe **un despliegue nuevo**, no ejecutado por esta revisión. Ut
    WantedBy=multi-user.target
    ```
 
-   Activar las cinco instancias: `sudo systemctl daemon-reload` y `sudo systemctl enable --now esapiens@content-main esapiens@analytics-main esapiens@identity-main esapiens@academic-main esapiens@main`. Los nombres corresponden a los cinco archivos compilados. No ejecutar simultáneamente `start:services`, porque duplicaría esos procesos.
+   Activar las seis instancias: `sudo systemctl daemon-reload` y `sudo systemctl enable --now esapiens@content-main esapiens@analytics-main esapiens@identity-main esapiens@academic-main esapiens@payments-main esapiens@main`. Los nombres corresponden a los seis archivos compilados. No ejecutar simultáneamente `start:services`, porque duplicaría esos procesos.
 
 7. **Mantener la web activa.** Crear `/etc/systemd/system/esapiens-web.service` con la misma estructura, cambiando `Description` a `E-SAPIENS web`, `WorkingDirectory` a `/srv/esapiens/app/apps/web` y `ExecStart` a `/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000`. Conservar `User`, `EnvironmentFile`, reinicio y sección `Install`. Ejecutar `sudo systemctl daemon-reload` y `sudo systemctl enable --now esapiens-web`.
 
@@ -645,7 +646,7 @@ Esta guía describe **un despliegue nuevo**, no ejecutado por esta revisión. Ut
 
 Importar el repositorio y seleccionar `apps/web` como directorio raíz, con acceso al workspace compartido, Node 24 y las variables de servidor `APP_URL=https://tu-dominio-web` y `API_URL=https://tu-api`. Configurarlas en el entorno correspondiente y desplegar la versión revisada; no usar prefijos `NEXT_PUBLIC_` para secretos. La configuración de proyectos por directorio está descrita en la [guía oficial de monorepos de Vercel](https://vercel.com/docs/monorepos).
 
-El backend, PostgreSQL, Redis y los cuatro servicios internos deben desplegarse por separado: importar solamente `apps/web` no los publica. Para la API principal, `APP_URL` debe coincidir con la web de Vercel. Si Swagger se abre desde otro dominio, su login y escrituras serán rechazados por la protección de origen; las cookies host-only tampoco se comparten entre dominios. Para ofrecer Swagger interactivo autenticado en esa variante se necesita configurar un proxy del mismo origen para `/api/docs...` y `/api/v1/...`, que conserve las cabeceras y cookies. **Esta variante de frontend aislado requiere su propio proxy. El despliegue conjunto de `vercel.json` sí incluye el gateway y los cuatro servicios internos; consultar Infraestructura de producción.** No resolverlo desactivando verificaciones ni cambiando `APP_URL` al dominio de Swagger. La receta completa del servidor anterior evita esa diferencia de origen.
+El backend, PostgreSQL, Redis y los cinco servicios internos deben desplegarse por separado: importar solamente `apps/web` no los publica. Para la API principal, `APP_URL` debe coincidir con la web de Vercel. Si Swagger se abre desde otro dominio, su login y escrituras serán rechazados por la protección de origen; las cookies host-only tampoco se comparten entre dominios. Para ofrecer Swagger interactivo autenticado en esa variante se necesita configurar un proxy del mismo origen para `/api/docs...` y `/api/v1/...`, que conserve las cabeceras y cookies. **Esta variante de frontend aislado requiere su propio proxy. El despliegue conjunto de `vercel.json` sí incluye el gateway y los cinco servicios internos; consultar Infraestructura de producción.** No resolverlo desactivando verificaciones ni cambiando `APP_URL` al dominio de Swagger. La receta completa del servidor anterior evita esa diferencia de origen.
 
 ## Comandos disponibles
 
@@ -657,7 +658,7 @@ Todos se ejecutan desde la raíz con `pnpm.cmd <comando>`.
 | `dev:apps`                           | Iniciar solo web/API cuando la infraestructura ya está preparada.                                              |
 | `setup:demo`                         | Preparar una instalación local con materias, biblioteca y lecturas ficticias.                                  |
 | `demo:seed`                          | Preparar las 20 cuentas y cinco materias completas en la base demo aislada; guardar credenciales fuera de Git. |
-| `demo:start`                         | Ejecutar la web y los cinco backend compilados con el supervisor local.                                        |
+| `demo:start`                         | Ejecutar la web y los seis backend compilados con el supervisor local.                                         |
 | `infra:up`                           | Iniciar PostgreSQL y Redis y esperar su disponibilidad.                                                        |
 | `db:prepare`                         | Crear el esquema si falta y aplicar migraciones pendientes.                                                    |
 | `db:migrate`                         | Aplicar solo migraciones incrementales y verificar sus checksums.                                              |
@@ -1003,7 +1004,7 @@ En Swagger aparecen **Marketplace y pagos manuales**, **Evaluaciones** y **Bibli
 
 La población de una ciudad no equivale a usuarios simultáneos. Esta versión agrega límites y consultas acotadas, pero **no tiene una capacidad de concurrencia certificada** ni garantiza ausencia de caídas.
 
-- Dimensionar PostgreSQL sumando `DATABASE_POOL_MAX × procesos × réplicas`, dejando conexiones libres para administración, migraciones y otros clientes. Con cuatro servicios con SQL y pool 10, un conjunto puede usar hasta 40 conexiones; el gateway no abre conexiones SQL.
+- Dimensionar PostgreSQL sumando `DATABASE_POOL_MAX × procesos × réplicas`, dejando conexiones libres para administración, migraciones y otros clientes. Con cinco servicios con SQL y pool 10, un conjunto puede usar hasta 50 conexiones; el gateway no abre conexiones SQL.
 - Mantener PostgreSQL y Redis privados; usar HTTPS para servicios remotos, proxy de entrada y secretos fuera de Git.
 - Los listados nuevos usan cursores y tamaños máximos. El límite Redis se comparte entre réplicas; aumentar réplicas no lo reinicia.
 - Antes de abrir el servicio a gran escala, comprobar restauración de backups, monitoreo, límites del proveedor y carga representativa en un entorno separado. Los archivos personales existentes también requieren almacenamiento compartido si se distribuyen las réplicas.
@@ -1015,7 +1016,7 @@ La prueba SQL local pasó con las migraciones nuevas presentes; en cada entorno 
 
 En Vercel, configurar `NODE_OPTIONS=--experimental-require-module`: NestJS 12 publica paquetes ESM y el backend compilado usa CommonJS. Esta variable permite cargarlos en el runtime de Node 24. La base de producción contiene las **74 tablas originales** y **10 tablas adicionales** de las migraciones (84 en total); no se eliminan tablas para reducir el conteo.
 
-`vercel.json`, en la raíz del repositorio, configura Vercel Services (beta): web Next.js, gateway y cuatro servicios NestJS (identidad, gestión académica, contenido y analítica). Los servicios se compilan por separado y se publican juntos. Cada carpeta `apps/service-*` contiene únicamente su entrada de despliegue; la lógica permanece en `apps/api/src`. Los enlaces privados proporcionan `API_URL` y las cuatro variables `*_SERVICE_URL`; no deben sustituirse por direcciones locales.
+`vercel.json`, en la raíz del repositorio, configura Vercel Services (beta): web Next.js, gateway y cinco servicios NestJS (identidad, gestión académica, contenido, analítica y pagos). Los servicios se compilan por separado y se publican juntos. Cada carpeta `apps/service-*` contiene únicamente su entrada de despliegue; la lógica permanece en `apps/api/src`. Los enlaces privados proporcionan `API_URL` y las cinco variables `*_SERVICE_URL`; no deben sustituirse por direcciones locales.
 
 PostgreSQL Neon y Redis Upstash están vinculados al entorno **Production** de `e-sapiens-web`, con planes gratuitos. Se instaló el esquema inicial y se aplicaron las migraciones `0002` a `0010`. `DATABASE_URL` y `REDIS_URL` proceden de las integraciones; `INTERNAL_SERVICE_TOKEN` es secreto y `DATABASE_POOL_MAX=2` limita las conexiones por proceso. No se incluyen credenciales en Git.
 
@@ -1042,7 +1043,7 @@ La rama `feat/final-stabilization-ux` parte de `origin/main` (`d0cb345`), conser
 
 Usuarios y docentes permiten combinar búsqueda literal y estado de cuenta; usuarios también permite filtrar el perfil. La paginación conserva esos filtros. El Aula virtual muestra avance de lecciones y diferencia matrículas de solicitudes pendientes. El registro administrativo de materias lleva a la gestión de temarios. Las evaluaciones muestran duración, intentos restantes del estudiante, estado del último intento, plazo vigente y fechas de entrega por estudiante. La API sigue imponiendo acceso, vencimiento y cálculo de notas; las respuestas correctas no forman parte de esas consultas.
 
-Para rutas locales, usar los puertos 3000 (web), 4000 (gateway), 4001 (contenido), 4002 (analítica), 4003 (identidad) y 4004 (académico), salvo configuración explícita. En producción, la web usa `API_URL` del servidor y el gateway usa los cuatro enlaces privados `*_SERVICE_URL`; el navegador no recibe la clave ni las URLs internas. `/api/v1/health/ready` comprueba Redis y los cuatro servicios, que verifican PostgreSQL.
+Para rutas locales, usar los puertos 3000 (web), 4000 (gateway), 4001 (contenido), 4002 (analítica), 4003 (identidad), 4004 (académico) y 4005 (pagos), salvo configuración explícita. En producción, la web usa `API_URL` del servidor y el gateway usa los cinco enlaces privados `*_SERVICE_URL`; el navegador no recibe la clave ni las URLs internas. `/api/v1/health/ready` comprueba Redis y los cinco servicios, que verifican PostgreSQL.
 
 Antes de desplegar: ejecutar las comprobaciones de calidad y `pnpm deploy:check -- --production` con las variables del entorno de destino, sin copiarlas al repositorio. Revisar el preview y promover solo tras comprobar login, catálogo, biblioteca y disponibilidad. Para recuperar una versión, volver al despliegue anterior desde Vercel, conservar la base y sus migraciones, y comprobar disponibilidad antes de promoverlo. No borrar tablas, reinicializar PostgreSQL ni eliminar volúmenes. Esta integración no incluye migraciones nuevas.
 
