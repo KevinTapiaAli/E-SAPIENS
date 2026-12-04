@@ -73,11 +73,18 @@
     @apply block min-w-0 text-sm font-semibold text-ink;
   }
   .form-input {
-    @apply mt-1.5 block min-h-11 w-full min-w-0 rounded-lg border border-input bg-surface px-3 py-2 text-base font-normal text-ink placeholder:text-muted;
+    @apply mt-1.5 block min-h-11 w-full min-w-0 rounded-lg border border-input bg-field px-3 py-2 text-base font-normal text-ink placeholder:text-muted;
   }
   .form-input:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  .form-input:hover:not(:disabled) {
+    border-color: var(--brand);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--brand-fill);
   }
 }
 
@@ -116,6 +123,8 @@
   --tone-progress: var(--global-green);
   --tone-alert: var(--circuit-orange);
   --on-tone: var(--deep-blue);
+  --tone-progress-hover: #4fc690;
+  --tone-alert-hover: #e07b17;
   --line: #c3d2e6;
   --input: #6b7f99;
   --focus: #1554ad;
@@ -157,6 +166,8 @@
   --accent-soft: #143a2c;
   --progress-fill: var(--global-green);
   --on-tone: #0c1a2c;
+  --tone-progress-hover: #49c890;
+  --tone-alert-hover: #f59e45;
   --line: #2a4366;
   --input: #7189ab;
   --focus: #8fbcff;
@@ -372,12 +383,28 @@ summary::marker {
   }
   .button-secondary {
     background: var(--surface);
-    border-color: var(--input);
-    color: var(--ink);
+    border-color: var(--brand);
+    color: var(--brand);
   }
   .button-secondary:hover {
-    background: var(--surface-soft);
-    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+  /* Exact brand green and orange need deep-blue text to reach AA. */
+  .button-success {
+    background: var(--tone-progress);
+    border-color: var(--tone-progress);
+    color: var(--on-tone);
+  }
+  .button-success:hover {
+    background: var(--tone-progress-hover);
+  }
+  .button-warning {
+    background: var(--tone-alert);
+    border-color: var(--tone-alert);
+    color: var(--on-tone);
+  }
+  .button-warning:hover {
+    background: var(--tone-alert-hover);
   }
   .icon-button {
     display: inline-flex;
@@ -552,15 +579,6 @@ summary::marker {
   border-color: var(--brand-hover);
   box-shadow: 0 2px 4px rgb(15 42 74 / 14%);
 }
-.portal-content .button-secondary {
-  background: var(--brand-soft);
-  color: var(--brand);
-  border-color: var(--brand);
-}
-.portal-content .button-secondary:hover {
-  background: var(--brand);
-  color: var(--on-brand);
-}
 .portal-content .form-input {
   border-color: var(--input);
 }
@@ -603,6 +621,21 @@ summary::marker {
     scroll-behavior: auto;
     transition: none !important;
   }
+}
+/* Disabled controls keep their shape and text; they lose color, not legibility. */
+.button:disabled,
+.button[aria-disabled="true"],
+.button:disabled:hover {
+  background: var(--disabled-bg);
+  border-color: var(--disabled-bg);
+  color: var(--disabled-ink);
+  box-shadow: none;
+  opacity: 1;
+}
+.form-input:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  opacity: 1;
 }
 /* On the gradient: white primary action, outlined secondary actions. */
 .admin-hero .button-primary {

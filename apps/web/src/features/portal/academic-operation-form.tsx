@@ -310,7 +310,7 @@ export function AcademicOperationForm({
             </label>
           )}
           <button
-            className="button button-primary disabled:opacity-60"
+            className={`button ${enroll ? "button-success" : "button-primary"} disabled:opacity-60`}
             disabled={pending}
           >
             {pending
