@@ -645,6 +645,20 @@ summary::marker {
     transition: none !important;
   }
 }
+/* Public header: tinted surface with a decorative brand line. */
+.site-header::after {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--sapien-blue) 0 60%,
+    var(--global-green) 60% 85%,
+    var(--circuit-orange) 85% 100%
+  );
+  content: "";
+  pointer-events: none;
+}
 /* Tables: brand-colored header, soft alternating rows. */
 thead {
   --ink: var(--brand-white);
