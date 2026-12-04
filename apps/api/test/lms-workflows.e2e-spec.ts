@@ -17,6 +17,7 @@ import { CourseManagementService } from '../src/modules/academic/course-manageme
 import { ProgressService } from '../src/modules/academic/progress.service';
 import { TeacherDeliveriesService } from '../src/modules/academic/teacher-deliveries.service';
 import { EnrollmentService } from '../src/modules/academic/enrollment.service';
+import { ClassroomService } from '../src/modules/academic/classroom.service';
 import { EnrollmentRequestsQuery } from '../src/modules/academic/enrollment.dto';
 import { testSessionJwt } from './session-fixture';
 
@@ -30,6 +31,7 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
   let progress: ProgressService;
   let deliveries: TeacherDeliveriesService;
   let enrollment: EnrollmentService;
+  let classroom: ClassroomService;
   const course = randomUUID(),
     moduleId = randomUUID(),
     category = randomUUID();
@@ -99,6 +101,7 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
     progress = new ProgressService(db, identity);
     deliveries = new TeacherDeliveriesService(db, identity);
     enrollment = new EnrollmentService(db, identity);
+    classroom = new ClassroomService(db, identity);
     management = new CourseManagementService(db, identity);
     commerce = new CommerceService(
       db,
@@ -972,10 +975,15 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
         attempt: 1,
       }),
     ).rejects.toBeInstanceOf(ConflictException);
-    await enrollment.review(teacher, original.id, {
-      decision: 'aprobar',
-      reason: 'Revisada al volver a solicitar',
-      attempt: 2,
+    await expect(
+      enrollment.review(teacher, original.id, {
+        decision: 'aprobar',
+        reason: 'Revisada al volver a solicitar',
+        attempt: 2,
+      }),
+    ).resolves.toEqual({
+      message:
+        'Matrícula creada. El acceso a los módulos se habilita con el pago verificado o la autorización de la administración.',
     });
     const history = await client.query(
       'SELECT intento,estado,motivo FROM lms.decisiones_solicitud_inscripcion WHERE solicitud_id=$1 ORDER BY intento',
@@ -989,6 +997,54 @@ describe('LMS contra PostgreSQL: transacción aislada, sin HTTP ni cobros', () =
         motivo: 'Revisada al volver a solicitar',
       },
     ]);
+  });
+
+  it('explica al recién inscrito qué módulo espera pago o autorización y conserva la regla secuencial', async () => {
+    const pending =
+      'Tu matrícula está activa. Este módulo se habilita cuando la administración verifique tu pago o lo autorice.';
+    const fresh = await classroom.course(outsider, course);
+    expect(fresh.enrollmentStatus).toBe('activa');
+    expect(fresh.modules).toEqual([
+      expect.objectContaining({
+        id: moduleId,
+        available: false,
+        accessReason: pending,
+      }),
+    ]);
+    await expect(
+      teaching.materials(outsider, course, {
+        role: 'estudiante',
+        limit: 24,
+      }),
+    ).resolves.toMatchObject({ items: [] });
+    await client.query('SAVEPOINT recien_inscrito');
+    try {
+      const next = randomUUID();
+      await client.query(
+        "INSERT INTO lms.modulos(id,curso_id,titulo,descripcion,orden,publicado) VALUES($1,$2,'Módulo siguiente','Prueba',2,true)",
+        [next, course],
+      );
+      await client.query(
+        `INSERT INTO lms.accesos_modulo(inscripcion_id,curso_id,modulo_id,autorizado_por,motivo,desde,hasta)
+         SELECT i.id,i.curso_id,m.id,$3,'Prueba de acceso',now()-interval '1 minute',now()+interval '1 day'
+         FROM lms.inscripciones i JOIN lms.modulos m ON m.curso_id=i.curso_id
+         WHERE i.estudiante_id=$1 AND i.curso_id=$2`,
+        [outsider.id, course, admin.id],
+      );
+      const granted = await classroom.course(outsider, course);
+      expect(granted.modules).toEqual([
+        expect.objectContaining({ id: moduleId, available: true }),
+        expect.objectContaining({
+          id: next,
+          available: false,
+          accessReason:
+            'Completa los módulos anteriores y sus requisitos académicos para continuar.',
+        }),
+      ]);
+    } finally {
+      await client.query('ROLLBACK TO SAVEPOINT recien_inscrito');
+      await client.query('RELEASE SAVEPOINT recien_inscrito');
+    }
   });
 
   it('comparte material y tarea sólo con la matrícula elegida y mantiene el plazo', async () => {
