@@ -210,23 +210,20 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
         >
           {courses?.length ? (
             <ul className="divide-y divide-line">
-              {courses.map((course) => (
-                <li key={course.courseId} className="py-3.5">
+              {courses.slice(0, 4).map((course) => (
+                <li key={course.courseId} className="py-2.5">
                   <Link
                     href={courseHref(course.courseId)}
-                    className="group -mx-1 flex min-h-11 items-center justify-between gap-2 rounded-lg px-1 text-ink hover:text-brand"
+                    className="group -mx-1 flex min-h-11 items-center justify-between gap-3 rounded-lg px-1 text-ink hover:text-brand"
                   >
                     <h3 className="min-w-0 text-base font-semibold">
                       {course.course}
                     </h3>
-                    <Icon
-                      name="arrow"
-                      className="h-4 w-4 shrink-0 text-brand"
-                    />
+                    <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
+                      {stageLabel[course.stage]}
+                      <Icon name="arrow" className="h-4 w-4 text-brand" />
+                    </span>
                   </Link>
-                  <p className="mb-1 text-sm text-muted">
-                    {stageLabel[course.stage]}
-                  </p>
                   {course.percent === null ? (
                     <p className="text-sm text-muted tabular-nums">
                       0 de 0 lecciones completadas
@@ -259,6 +256,11 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
                 }
               />
             </div>
+          )}
+          {courses && courses.length > 4 && (
+            <p className="mt-2 text-xs text-muted">
+              Se muestran 4 de {courses.length} materias.
+            </p>
           )}
           <Link
             href={`${base}/cursos`}
