@@ -36,6 +36,10 @@
     gap: 1rem;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   }
+  /* Variant that stretches the cards when there are fewer than one row. */
+  .card-grid-fill {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  }
   /* KPI tiles: rows fill the width (5 per row at 1440 px). */
   .kpi-grid {
     display: grid;

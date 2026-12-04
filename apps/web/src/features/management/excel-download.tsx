@@ -12,6 +12,7 @@ export function ExcelDownload({
   to,
   filterQuery,
   label,
+  className = "my-4",
 }: {
   kind: "docentes" | "estudiantes" | "entregas" | "matriculas";
   role?: "administrador" | "docente";
@@ -23,6 +24,7 @@ export function ExcelDownload({
   to?: string;
   filterQuery?: string;
   label?: string;
+  className?: string;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -66,7 +68,7 @@ export function ExcelDownload({
     }
   }
   return (
-    <div className="my-4">
+    <div className={className}>
       <button
         type="button"
         className="button button-secondary"

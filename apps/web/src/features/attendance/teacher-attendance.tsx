@@ -111,7 +111,7 @@ export async function TeacherAttendanceView({
     <>
       {heading}
       <nav aria-label="Materias">
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="card-grid card-grid-fill">
           {courses.data.items.map((c) => {
             const active = c.id === course.id;
             return (

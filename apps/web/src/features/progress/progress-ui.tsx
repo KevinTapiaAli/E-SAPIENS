@@ -75,17 +75,20 @@ export function ProgressStudents({
                 Estudiante · matrícula{" "}
                 <StatusBadge status={item.enrollmentStatus} />
               </p>
-              <h2 className="text-lg font-semibold break-words">
-                <Link
-                  href={`/portal/${role}/seguimiento/${item.id}`}
-                  className="text-link"
-                >
-                  {item.student}
-                </Link>
-              </h2>
-              <p className="mt-1 text-sm text-muted break-words">
-                {item.course}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <h2 className="text-lg font-semibold break-words">
+                  <Link
+                    href={`/portal/${role}/seguimiento/${item.id}`}
+                    className="text-link"
+                  >
+                    {item.student}
+                  </Link>
+                </h2>
+                <p className="max-w-full rounded-full bg-brand-soft px-3 py-1 text-sm font-medium break-words text-brand">
+                  <span className="sr-only">Materia: </span>
+                  {item.course}
+                </p>
+              </div>
               {item.accountStatus !== "aprobado" && (
                 <p className="mt-2 text-sm text-warning">
                   Cuenta sin acceso aprobado
