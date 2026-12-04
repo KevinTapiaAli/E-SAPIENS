@@ -1,6 +1,7 @@
 // El ámbito se aplica antes de agregar o paginar. Nunca se filtran permisos en el navegador.
 // $1 actor, $2 rol verificado, $3 materia, $4 búsqueda, $5 estado, $6 matrícula.
 import { taskPublishedForSubmission } from './resource-access';
+import { attendedSql, justifiedSql } from './attendance-rule';
 
 export const progressCte = `WITH scoped AS (
   SELECT i.id,i.estudiante_id,i.curso_id,i.estado,i.inscrito_en,
@@ -33,10 +34,11 @@ export const progressCte = `WITH scoped AS (
   FROM latest_grades GROUP BY inscripcion_id
 ), attendance AS (
   SELECT s.id,count(*)::int AS finished,
-    count(*) FILTER(WHERE EXISTS(SELECT 1 FROM lms.asistencias a
-      WHERE a.sesion_id=sc.id AND a.usuario_id=s.estudiante_id AND (a.verificado_por IS NOT NULL OR a.fuente::text IN ('meet','zoom'))))::int AS attended
+    count(*) FILTER(WHERE ${attendedSql('a')})::int AS attended,
+    count(*) FILTER(WHERE ${justifiedSql('a')})::int AS justified
   FROM scoped s JOIN lms.sesiones_clase sc ON sc.curso_id=s.curso_id
     AND sc.estado='finalizada' AND sc.inicia_en>=s.inscrito_en
+  LEFT JOIN lms.asistencias a ON a.sesion_id=sc.id AND a.usuario_id=s.estudiante_id
   GROUP BY s.id
 ), measures AS (
   SELECT s.id,s.estudiante_id,s.student,s.curso_id AS "courseId",s.course,s.estado AS "enrollmentStatus",
@@ -44,6 +46,7 @@ export const progressCte = `WITH scoped AS (
     coalesce(l.total,0) AS "totalLessons",coalesce(p.completed,0) AS "completedLessons",p.last_activity AS "lastActivityAt",
     grades.average AS "taskAverage",coalesce(grades.graded,0) AS "gradedTasks",coalesce(grades.submitted,0) AS "submittedTasks",
     coalesce(attendance.attended,0) AS "attendedClasses",coalesce(attendance.finished,0) AS "finishedClasses",
+    coalesce(attendance.justified,0) AS "justifiedClasses",
     EXISTS(SELECT 1 FROM lms.accesos_modulo a JOIN lms.modulos m ON m.id=a.modulo_id
       WHERE a.inscripcion_id=s.id AND m.publicado AND a.revocado_en IS NULL AND now()>=a.desde AND now()<a.hasta) AS "hasCoverage"
   FROM scoped s LEFT JOIN lesson_counts l ON l.curso_id=s.curso_id LEFT JOIN completions p ON p.inscripcion_id=s.id

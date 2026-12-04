@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { actionFeedback } from "@/features/auth/action-feedback";
 
-export function useAcademicAction(path: string, refreshOnSuccess = true) {
+export function useAcademicAction(
+  path: string,
+  refreshOnSuccess = true,
+  method: "POST" | "PUT" = "POST",
+) {
   const router = useRouter();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
@@ -20,7 +24,7 @@ export function useAcademicAction(path: string, refreshOnSuccess = true) {
     setFeedback(null);
     try {
       const response = await fetch(`/api/academic/${path}`, {
-        method: "POST",
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });

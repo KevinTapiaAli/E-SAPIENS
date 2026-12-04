@@ -79,15 +79,17 @@ async function proxy(
             `^management/courses/${uuid}/modules/${uuid}/lessons(?:/${uuid})?$`,
           ),
         ];
-  if (
-    !routes.includes(path) &&
-    !dynamicRoutes.some((route) => route.test(path))
-  )
-    return problemResponse(404, "Ruta no disponible.");
+  // PUT is only open for the batch attendance save.
+  const allowed =
+    request.method === "PUT"
+      ? new RegExp(`^teaching/${uuid}/attendance/sessions/${uuid}$`).test(path)
+      : routes.includes(path) ||
+        dynamicRoutes.some((route) => route.test(path));
+  if (!allowed) return problemResponse(404, "Ruta no disponible.");
   try {
     const { api, origin } = identityConfig();
     let body: string | undefined;
-    if (request.method === "POST") {
+    if (request.method !== "GET") {
       const result = await readProxyBody(
         request,
         origin,
@@ -101,7 +103,7 @@ async function proxy(
       body = result.body;
     }
     const response = await fetch(
-      `${api}/api/v1/academic/${path}${request.method === "GET" || /^agenda(?:\/|$)/.test(path) ? request.nextUrl.search : ""}`,
+      `${api}/api/v1/academic/${path}${request.method === "GET" || request.method === "PUT" || /^agenda(?:\/|$)/.test(path) ? request.nextUrl.search : ""}`,
       {
         method: request.method,
         body,
@@ -148,3 +150,4 @@ async function proxy(
 }
 export const GET = proxy;
 export const POST = proxy;
+export const PUT = proxy;

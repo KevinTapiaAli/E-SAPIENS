@@ -14,11 +14,12 @@ import { IdentityService } from '../identity/identity.service';
 import { ProgressQuery, ReportQuery } from './progress.dto';
 
 import { progressCte, progressStageCondition } from './progress.queries';
+import { attendancePercentSql, attendedSql } from './attendance-rule';
 import { studentHomeQuery } from './student-home.query';
 
 const progressColumns = `id,student,"courseId",course,"enrollmentStatus","accountStatus","enrolledAt",
  "totalLessons","completedLessons","lastActivityAt","hasCoverage",percent,stage,inactive,
- "taskAverage","gradedTasks","submittedTasks","attendedClasses","finishedClasses"`;
+ "taskAverage","gradedTasks","submittedTasks","attendedClasses","finishedClasses","justifiedClasses"`;
 
 @Injectable()
 export class ProgressService {
@@ -96,13 +97,17 @@ export class ProgressService {
     const metric = {
       avance: 'percent',
       tareas: '"taskAverage"',
-      asistencia: '100.0*"attendedClasses"/nullif("finishedClasses",0)',
+      asistencia: attendancePercentSql(
+        '"attendedClasses"',
+        '"finishedClasses"',
+        '"justifiedClasses"',
+      ),
       acceso: 'CASE WHEN "hasCoverage" THEN 100 ELSE 0 END',
     }[query.topic];
     const activity = {
       avance: `SELECT p.completado_en AS at FROM lms.progreso_lecciones p JOIN scoped s ON s.id=p.inscripcion_id JOIN lms.lecciones l ON l.id=p.leccion_id JOIN lms.modulos m ON m.id=l.modulo_id WHERE p.completado_en IS NOT NULL AND l.publicada AND m.publicado`,
       tareas: `SELECT e.calificado_en AS at FROM lms.entregas_tarea e JOIN scoped s ON s.id=e.inscripcion_id JOIN lms.tareas t ON t.id=e.tarea_id WHERE e.nota IS NOT NULL AND ${taskPublishedForSubmission}`,
-      asistencia: `SELECT sc.inicia_en AS at FROM lms.asistencias a JOIN lms.sesiones_clase sc ON sc.id=a.sesion_id JOIN scoped s ON s.curso_id=sc.curso_id AND s.estudiante_id=a.usuario_id WHERE sc.estado='finalizada' AND sc.inicia_en>=s.inscrito_en AND (a.verificado_por IS NOT NULL OR a.fuente::text IN ('meet','zoom'))`,
+      asistencia: `SELECT sc.inicia_en AS at FROM lms.asistencias a JOIN lms.sesiones_clase sc ON sc.id=a.sesion_id JOIN scoped s ON s.curso_id=sc.curso_id AND s.estudiante_id=a.usuario_id WHERE sc.estado='finalizada' AND sc.inicia_en>=s.inscrito_en AND ${attendedSql('a')}`,
       acceso: `SELECT inscrito_en AS at FROM scoped`,
     }[query.topic];
     const result = await this.db.query<AcademicReport>(

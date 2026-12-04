@@ -1,3 +1,5 @@
+import { attendedSql } from '../academic/attendance-rule';
+
 // Ambas vistas comprueban una asignación con una cuenta docente aprobada.
 export const withoutEnabledTeacher = `NOT EXISTS(
   SELECT 1 FROM lms.curso_docentes d JOIN lms.usuarios u ON u.id=d.docente_id
@@ -5,7 +7,7 @@ export const withoutEnabledTeacher = `NOT EXISTS(
     SELECT 1 FROM lms.usuario_roles ur JOIN lms.roles r ON r.id=ur.rol_id
     WHERE ur.usuario_id=u.id AND r.codigo='docente'))`;
 
-// Shared recorded activity: lessons, submissions and confirmed class attendance.
+// Shared recorded activity: lessons, submissions and attended classes (present or late).
 export const studentActivitySql = `
   SELECT i.id AS enrollment_id,i.curso_id AS course_id,i.estudiante_id AS id,p.iniciado_en AS at
   FROM lms.progreso_lecciones p JOIN lms.inscripciones i ON i.id=p.inscripcion_id
@@ -19,7 +21,7 @@ export const studentActivitySql = `
   SELECT i.id,i.curso_id,a.usuario_id,sc.inicia_en
   FROM lms.asistencias a JOIN lms.sesiones_clase sc ON sc.id=a.sesion_id
   JOIN lms.inscripciones i ON i.estudiante_id=a.usuario_id AND i.curso_id=sc.curso_id
-  WHERE a.tipo='estudiante' AND (a.verificado_por IS NOT NULL OR a.fuente IN ('meet','zoom'))
+  WHERE a.tipo='estudiante' AND ${attendedSql('a')}
     AND sc.estado IN ('en_curso','finalizada') AND sc.inicia_en>=i.inscrito_en`;
 
 // All values are bound parameters. Keep cohort definitions beside their queries.
