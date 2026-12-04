@@ -86,8 +86,8 @@ export function CourseChoice({
         {required ? "1. Elige una materia" : "Materia"}
       </legend>
       <input type="hidden" name="courseId" value={selected} />
-      <div className="flex flex-wrap gap-2">
-        <label className="min-w-40 flex-1">
+      <div className="flex gap-2">
+        <label className="min-w-0 flex-1">
           <span className="sr-only">Buscar materia</span>
           <input
             className="form-input"
@@ -106,7 +106,7 @@ export function CourseChoice({
         <button
           type="button"
           disabled={busy}
-          className="button button-secondary"
+          className="button button-secondary shrink-0"
           onClick={() => void find()}
         >
           {busy ? "Buscando…" : "Buscar materia"}

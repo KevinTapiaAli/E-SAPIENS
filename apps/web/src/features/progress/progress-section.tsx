@@ -91,24 +91,32 @@ export async function ProgressSection({
             ? "Identifica quién necesita acompañamiento y consulta su avance en las materias a tu cargo."
             : "Consulta el avance de cada matrícula y resuelve las incidencias de acceso desde un mismo lugar."
         }
+        actions={
+          role === "docente" && (
+            <>
+              {result.data && (
+                <div id="exportar-estudiantes" className="grid scroll-mt-24">
+                  <ExcelDownload
+                    kind="estudiantes"
+                    role="docente"
+                    q={q}
+                    state={state}
+                    stage={stage}
+                    courseId={courseId}
+                    label="Exportar estudiantes a Excel"
+                    className="grid"
+                  />
+                </div>
+              )}
+              <DashboardRefresh compact />
+            </>
+          )
+        }
       />
-      <DashboardRefresh />
-      {role === "docente" && result.data && (
-        <div id="exportar-estudiantes" className="scroll-mt-24">
-          <ExcelDownload
-            kind="estudiantes"
-            role="docente"
-            q={q}
-            state={state}
-            stage={stage}
-            courseId={courseId}
-            label="Exportar estudiantes a Excel"
-          />
-        </div>
-      )}
+      {role !== "docente" && <DashboardRefresh />}
       <form
         method="get"
-        className="ui-card mb-6 grid items-end gap-4 p-5 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto]"
+        className="ui-card filter-row mb-6 grid items-end gap-4 p-5 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto]"
       >
         <div className="sm:col-span-2 xl:col-span-4">
           <CourseChoice
