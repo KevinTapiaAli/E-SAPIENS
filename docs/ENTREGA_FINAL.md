@@ -257,6 +257,8 @@ Preparar y sembrar la demo nueva una vez. Después, usar `demo:start` y consulta
 
 ## Resultados de validación
 
+Las mediciones más recientes, sobre `93e2bdb`, están en [Evidencias de pruebas](EVIDENCIAS_PRUEBAS.md): 467 pruebas de API y 74 web, cobertura de líneas de 86,01 %, seguridad y latencia en producción, carga de 50 usuarios, disponibilidad con servicios detenidos y respaldo y restauración. Las cifras de esta sección son anteriores y se conservan como historial.
+
 La validación de 9C (`4240c553dc097221da0bb911bbb9826761dc30d7`) pasó formato, tipos, lint, build de Next.js y NestJS, los cinco builds NestJS de Vercel y el preflight con valores ficticios. Pasaron **323 pruebas** (90 web y 233 API en 23 suites unitarias y E2E). Lint tuvo dos avisos previos en Excel. El alcance de API y su esquema se conservan en la entrega. [Configuración de cobertura](../apps/api/jest.coverage.config.cjs)
 
 La cobertura vigente se midió en `83d9cd8` (PR #29) con 438 pruebas de API, tras ampliar las pruebas de ramas y funciones en `646f00a`.
