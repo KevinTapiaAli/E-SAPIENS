@@ -655,6 +655,16 @@ summary::marker {
   content: "";
   pointer-events: none;
 }
+/* Edge cells keep text off the filled header and zebra rows. In the base
+   layer, so any cell that sets its own padding with a utility keeps it. */
+@layer base {
+  table :is(th, td):first-child {
+    padding-left: 0.75rem;
+  }
+  table :is(th, td):last-child {
+    padding-right: 0.75rem;
+  }
+}
 /* Tables: brand-colored header, soft alternating rows. */
 thead {
   --ink: var(--brand-white);
