@@ -24,38 +24,33 @@
 }
 
 .admin-hero {
-  background:
-    radial-gradient(circle at 95% 0%, #8b5cf680, transparent 45%),
-    linear-gradient(120deg, #123e7b, #3348b8 60%, #6d28b0);
-  box-shadow: 0 18px 48px #4338ca20;
+  --focus: var(--institutional-focus);
+  background: linear-gradient(120deg, var(--deep-blue), var(--sapien-blue));
+  box-shadow: 0 18px 48px rgb(15 42 74 / 18%);
 }
 .admin-stat {
-  border-top: 3px solid var(--brand);
+  border-top: 3px solid var(--tone-academic);
 }
 .admin-stat-icon {
-  color: #2563eb;
-  background: #dbeafe;
+  color: var(--brand);
+  background: var(--brand-soft);
 }
 .admin-stat-violet {
-  border-top-color: #8b5cf6;
-}
-.admin-stat-violet .admin-stat-icon {
-  color: #6d28d9;
-  background: #ede9fe;
+  border-top-color: var(--deep-blue);
 }
 .admin-stat-green {
-  border-top-color: #22a06b;
+  border-top-color: var(--tone-progress);
 }
 .admin-stat-green .admin-stat-icon {
-  color: #15803d;
-  background: #dcfce7;
+  color: var(--success);
+  background: var(--success-soft);
 }
 .admin-stat-amber {
-  border-top-color: #e9a322;
+  border-top-color: var(--tone-alert);
 }
 .admin-stat-amber .admin-stat-icon {
-  color: #92400e;
-  background: #fef3c7;
+  color: var(--warning);
+  background: var(--warning-soft);
 }
 
 @layer components {
@@ -100,9 +95,12 @@
   --deep-blue: #0f2a4a;
   --neutral-grey: #4a4a4a;
   --brand-white: #ffffff;
-  --canvas: #eaf1fa;
+  --canvas: #e4edf8;
   --surface: #f1f6fd;
   --surface-soft: #dde7f5;
+  --field: #f8fbff;
+  --disabled-bg: #d3dce8;
+  --disabled-ink: #4f6078;
   --ink: var(--deep-blue);
   --muted: #42566f;
   --brand: #1a5bbf;
@@ -118,7 +116,7 @@
   --tone-progress: var(--global-green);
   --tone-alert: var(--circuit-orange);
   --on-tone: var(--deep-blue);
-  --line: #c9d7e8;
+  --line: #c3d2e6;
   --input: #6b7f99;
   --focus: #1554ad;
   --success: #1b6b47;
@@ -146,6 +144,9 @@
   --canvas: #0c1a2c;
   --surface: #13243b;
   --surface-soft: #1a3050;
+  --field: #0e1d31;
+  --disabled-bg: #24364f;
+  --disabled-ink: #9aabc2;
   --ink: #e8f0fa;
   --muted: #adbdd2;
   --brand: #8fbcff;
@@ -202,6 +203,7 @@
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-soft: var(--surface-soft);
+  --color-field: var(--field);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-brand: var(--brand);
@@ -601,4 +603,22 @@ summary::marker {
     scroll-behavior: auto;
     transition: none !important;
   }
+}
+/* On the gradient: white primary action, outlined secondary actions. */
+.admin-hero .button-primary {
+  background: var(--brand-white);
+  border-color: var(--brand-white);
+  color: var(--deep-blue);
+}
+.admin-hero .button-primary:hover {
+  background: #dce9fb;
+}
+.admin-hero .button-secondary {
+  background: transparent;
+  border-color: rgb(255 255 255 / 75%);
+  color: var(--brand-white);
+}
+.admin-hero .button-secondary:hover {
+  background: rgb(255 255 255 / 14%);
+  color: var(--brand-white);
 }
