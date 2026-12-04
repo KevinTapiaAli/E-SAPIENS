@@ -3,6 +3,8 @@ import type {
   AttendanceState,
   StudentAttendance,
   StudentAttendanceCourse,
+  TeacherAttendanceSession,
+  TeacherAttendanceSessionDetail,
 } from "@esapiens/contracts";
 import { isRecord } from "@/shared/api/public-api";
 import { isResourceId } from "@/features/classroom/server";
@@ -62,5 +64,46 @@ export function isStudentAttendance(
     count(value.overall.finished) &&
     Array.isArray(value.courses) &&
     value.courses.every(isCourse)
+  );
+}
+
+function isTeacherSession(value: unknown): value is TeacherAttendanceSession {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    isResourceId(value.id) &&
+    typeof value.title === "string" &&
+    instant(value.startsAt) &&
+    instant(value.endsAt) &&
+    typeof value.status === "string" &&
+    count(value.enrolled) &&
+    count(value.recorded) &&
+    typeof value.pendingRegistration === "boolean" &&
+    typeof value.editable === "boolean" &&
+    isSummary(value)
+  );
+}
+
+export const isTeacherAttendanceSessions = (
+  value: unknown,
+): value is TeacherAttendanceSession[] =>
+  Array.isArray(value) && value.every(isTeacherSession);
+
+export function isTeacherAttendanceDetail(
+  value: unknown,
+): value is TeacherAttendanceSessionDetail {
+  return (
+    isRecord(value) &&
+    isTeacherSession(value.session) &&
+    Array.isArray(value.students) &&
+    value.students.every(
+      (s: unknown) =>
+        isRecord(s) &&
+        typeof s.studentId === "string" &&
+        typeof s.name === "string" &&
+        typeof s.email === "string" &&
+        (s.state === null || isState(s.state)) &&
+        (s.justification === null || typeof s.justification === "string"),
+    )
   );
 }

@@ -4,6 +4,7 @@ import type {
   SessionUser,
   TeacherDeliveryReport,
 } from "@esapiens/contracts";
+import { TeacherAttendanceCard } from "@/features/attendance/teacher-attendance-card";
 import { readPrivateApi } from "@/features/auth/server";
 import { formatAccountDate } from "@/features/auth/format-date";
 import { isResourceId } from "@/features/classroom/server";
@@ -490,6 +491,9 @@ export async function TeacherDashboard({
           </DashboardPanel>
         )}
       </div>
+      {user.permissions.includes("teaching.manage") && (
+        <TeacherAttendanceCard base={base} />
+      )}
 
       {!report ? (
         <StatePanel

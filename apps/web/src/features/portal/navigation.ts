@@ -49,7 +49,7 @@ export const portalSectionLabels = {
 
 export const portalLandingSections: Record<WorkspaceRole, PortalSection[]> = {
   estudiante: ["resumen", "oferta", "progreso", "asistencia"],
-  docente: ["resumen", "cursos", "seguimiento"],
+  docente: ["resumen", "cursos", "seguimiento", "asistencia"],
   administrador: ["resumen", "datos", "direccion"],
 };
 
@@ -73,7 +73,7 @@ export const sectionDescriptions: Record<PortalSection, string> = {
   inscripciones: "Consulta las solicitudes de inscripción y su estado.",
   oferta: "Explora las materias disponibles y solicita tu inscripción.",
   progreso: "Consulta tus calificaciones y el avance en tus materias.",
-  asistencia: "Consulta tu asistencia por materia y el detalle de cada clase.",
+  asistencia: "Asistencia por materia y detalle de cada clase finalizada.",
   seguimiento: "Consulta avances y detecta quién necesita acompañamiento.",
   cuenta: "Actualiza tus datos, fotografía y preferencias.",
 };
@@ -216,6 +216,7 @@ export function portalNavigation(
           label: "Mis estudiantes",
           icon: "users",
         },
+        { section: "asistencia", label: "Asistencia", icon: "check" },
       );
     if (role === "estudiante")
       items.push(
