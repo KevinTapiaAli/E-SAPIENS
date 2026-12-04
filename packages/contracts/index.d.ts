@@ -596,3 +596,66 @@ export interface PublicLibrarySection {
 export interface PublicLibraryDetail extends PublicLibraryItem {
   sections: PublicLibrarySection[];
 }
+
+export type AttendanceState = "presente" | "tarde" | "ausente" | "justificado";
+export type ClassSessionStatus =
+  "programada" | "en_curso" | "finalizada" | "cancelada";
+
+/** Counts and percent under the single rule: (presente + tarde) / (total − justificado). */
+export interface AttendanceSummary {
+  present: number;
+  late: number;
+  absent: number;
+  justified: number;
+  /** Null when nothing is countable ("sin clases aún"). */
+  percent: number | null;
+}
+
+export interface TeacherAttendanceSession extends AttendanceSummary {
+  id: string;
+  title: string;
+  platform: "meet" | "zoom";
+  startsAt: string;
+  endsAt: string;
+  status: ClassSessionStatus;
+  /** Students with an active enrollment in the course. */
+  enrolled: number;
+  /** Students with a valid record; the rest count as absent. */
+  recorded: number;
+  /** Finished session without any valid record. */
+  pendingRegistration: boolean;
+  editable: boolean;
+}
+
+export interface TeacherAttendanceSessionDetail {
+  session: TeacherAttendanceSession;
+  students: {
+    studentId: string;
+    name: string;
+    email: string;
+    state: AttendanceState | null;
+    justification: string | null;
+    source: "manual" | "meet" | "zoom" | null;
+  }[];
+}
+
+export interface StudentAttendanceCourse extends AttendanceSummary {
+  courseId: string;
+  course: string;
+  finished: number;
+  sessions: {
+    id: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    state: AttendanceState;
+    /** False when the finished session has no valid record (counted as absent). */
+    recorded: boolean;
+    justification: string | null;
+  }[];
+}
+
+export interface StudentAttendance {
+  overall: AttendanceSummary & { finished: number };
+  courses: StudentAttendanceCourse[];
+}

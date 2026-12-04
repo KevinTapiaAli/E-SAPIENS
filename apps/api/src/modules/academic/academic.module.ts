@@ -12,6 +12,8 @@ import { ProgressService } from './progress.service';
 import { ProgressController } from './progress.controller';
 import { TeachingService } from './teaching.service';
 import { TeachingController } from './teaching.controller';
+import { AttendanceService } from './attendance.service';
+import { AttendanceController } from './attendance.controller';
 import { AgendaController } from './agenda.controller';
 import { AgendaService } from './agenda.service';
 import { AgendaHolidaysService } from './agenda-holidays.service';
@@ -41,6 +43,7 @@ import { TeacherDeliveriesService } from './teacher-deliveries.service';
     CourseManagementService,
     ProgressService,
     TeachingService,
+    AttendanceService,
     TeacherDeliveriesService,
   ],
   controllers: [
@@ -56,6 +59,7 @@ import { TeacherDeliveriesService } from './teacher-deliveries.service';
     ProgressController,
     TeacherDeliveriesController,
     TeachingController,
+    AttendanceController,
   ],
 })
 export class AcademicModule {}
