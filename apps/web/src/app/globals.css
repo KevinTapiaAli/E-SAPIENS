@@ -86,6 +86,10 @@
   }
 }
 
+/*
+ * Brand palette. Text/background pairs meet WCAG AA (4.5:1 text, 3:1 controls
+ * and focus); green and orange fills carry deep-blue text (--on-tone).
+ */
 :root {
   color-scheme: light;
   --sapien-blue: #1e6bd6;
@@ -94,58 +98,78 @@
   --deep-blue: #0f2a4a;
   --neutral-grey: #4a4a4a;
   --brand-white: #ffffff;
-  --canvas: #f6f7fb;
-  --surface: var(--brand-white);
-  --surface-soft: #eef1f7;
+  --canvas: #eaf1fa;
+  --surface: #f1f6fd;
+  --surface-soft: #dde7f5;
   --ink: var(--deep-blue);
-  --muted: var(--neutral-grey);
-  --brand: var(--sapien-blue);
+  --muted: #42566f;
+  --brand: #1a5bbf;
+  --brand-fill: var(--sapien-blue);
+  --on-brand-fill: var(--brand-white);
   --brand-hover: #1857ae;
-  --brand-soft: #eaf2ff;
+  --brand-soft: #dce9fb;
   --on-brand: var(--brand-white);
-  --accent: #187449;
-  --accent-soft: #e8f7ef;
-  --progress-fill: var(--accent);
-  --line: #dce2ec;
-  --input: #78869d;
-  --focus: #1e6bd6;
-  --success: #236249;
-  --success-soft: #eaf5ef;
-  --warning: #855615;
-  --warning-soft: #fff4db;
+  --accent: #1b6b47;
+  --accent-soft: #dff3e8;
+  --progress-fill: #1d8456;
+  --tone-academic: var(--sapien-blue);
+  --tone-progress: var(--global-green);
+  --tone-alert: var(--circuit-orange);
+  --on-tone: var(--deep-blue);
+  --line: #c9d7e8;
+  --input: #6b7f99;
+  --focus: #1554ad;
+  --success: #1b6b47;
+  --success-soft: #dff3e8;
+  --warning: #8a4b00;
+  --warning-soft: #fdebd3;
   --danger: #b42335;
-  --danger-soft: #fff0f1;
+  --danger-soft: #fde8ea;
   --institutional: var(--deep-blue);
-  --on-institutional: #f6f7fb;
+  --on-institutional: #f3f7fc;
+  --institutional-muted: #b8cbe2;
+  --institutional-hover: #1b3c66;
+  --institutional-line: #2b4c78;
+  --institutional-focus: #8fbcff;
+  --table-head: #1d4f91;
+  --table-zebra: #e6eefa;
   --radius-card: 1rem;
   --radius-control: 0.625rem;
-  --shadow-card: 0 6px 24px rgb(24 41 67 / 5%);
+  --shadow-card: 0 1px 2px rgb(15 42 74 / 6%), 0 8px 24px rgb(15 42 74 / 8%);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #101826;
-  --surface: #172336;
-  --surface-soft: #1e2d42;
-  --ink: #ecf0f6;
-  --muted: #b5c0d0;
-  --brand: #9ac4ff;
-  --brand-hover: #bedaff;
-  --brand-soft: #153557;
-  --on-brand: #0f2a4a;
-  --accent: #90d0dc;
-  --accent-soft: #16333f;
+  --canvas: #0c1a2c;
+  --surface: #13243b;
+  --surface-soft: #1a3050;
+  --ink: #e8f0fa;
+  --muted: #adbdd2;
+  --brand: #8fbcff;
+  --brand-hover: #1a5fc2;
+  --brand-soft: #16345a;
+  --on-brand: #0c1a2c;
+  --accent: #8fdcb4;
+  --accent-soft: #143a2c;
   --progress-fill: var(--global-green);
-  --line: #33445d;
-  --input: #7a8da8;
-  --focus: #9ac4ff;
-  --success: #93d9b3;
-  --success-soft: #173b30;
-  --warning: #f0cf91;
-  --warning-soft: #3a3020;
+  --on-tone: #0c1a2c;
+  --line: #2a4366;
+  --input: #7189ab;
+  --focus: #8fbcff;
+  --success: #8fdcb4;
+  --success-soft: #143a2c;
+  --warning: #f7c58a;
+  --warning-soft: #3b2a14;
   --danger: #ffb3bb;
   --danger-soft: #432633;
-  --shadow-card: 0 6px 24px rgb(0 0 0 / 12%);
+  --institutional: #081424;
+  --on-institutional: #eef4fb;
+  --institutional-muted: #a9bdd6;
+  --institutional-hover: #16304f;
+  --institutional-line: #1f3657;
+  --table-head: #1a3d6b;
+  --table-zebra: #172b46;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 20%), 0 8px 24px rgb(0 0 0 / 18%);
 }
 
 @theme inline {
@@ -155,9 +179,17 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-brand: var(--brand);
+  --color-brand-fill: var(--brand-fill);
+  --color-on-brand-fill: var(--on-brand-fill);
   --color-brand-hover: var(--brand-hover);
   --color-brand-soft: var(--brand-soft);
   --color-on-brand: var(--on-brand);
+  --color-tone-academic: var(--tone-academic);
+  --color-tone-progress: var(--tone-progress);
+  --color-tone-alert: var(--tone-alert);
+  --color-on-tone: var(--on-tone);
+  --color-table-head: var(--table-head);
+  --color-table-zebra: var(--table-zebra);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-line: var(--line);
@@ -170,6 +202,9 @@
   --color-danger-soft: var(--danger-soft);
   --color-institutional: var(--institutional);
   --color-on-institutional: var(--on-institutional);
+  --color-institutional-muted: var(--institutional-muted);
+  --color-institutional-hover: var(--institutional-hover);
+  --color-institutional-line: var(--institutional-line);
   --font-sans: var(--font-inter), Arial, sans-serif;
   --font-heading: var(--font-montserrat), Arial, sans-serif;
   --font-mono:
@@ -301,8 +336,8 @@ summary::marker {
       border-color 160ms ease;
   }
   .button-primary {
-    background: var(--brand);
-    color: var(--on-brand);
+    background: var(--brand-fill);
+    color: var(--on-brand-fill);
   }
   .button-primary:hover {
     background: var(--brand-hover);
@@ -480,16 +515,7 @@ summary::marker {
   }
 }
 
-/* Shared hierarchy for the four portal profiles; keep public pages unchanged. */
-:root:not([data-theme="dark"]) .portal-shell {
-  --canvas: #edf3f9;
-  --surface-soft: #f0f5fa;
-  --line: #c7d5e4;
-  --brand: #1554ad;
-  --brand-hover: #103f84;
-  --brand-soft: #e7effc;
-  --muted: #465970;
-}
+/* Shared hierarchy for the four portal profiles. */
 .portal-content {
   max-width: 90rem;
   margin-inline: auto;
