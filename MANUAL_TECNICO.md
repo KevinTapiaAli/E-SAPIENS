@@ -255,15 +255,16 @@ Después de instalar dependencias, `pnpm.cmd dev` prepara el entorno y arranca l
 
 `setup:demo` continúa preparando solamente infraestructura y datos. Ambos comandos generan una clave aleatoria `INTERNAL_SERVICE_TOKEN` en `.env` cuando falta, sin imprimirla ni subirla a Git. Las instalaciones existentes también reciben esta clave al ejecutar el preparador. Las URLs omitidas usan los valores locales de la tabla siguiente.
 
-| Variable                                          | Valor local / función                                                                         |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `CONTENT_SERVICE_URL`                             | `http://127.0.0.1:4001`; destino de las consultas públicas.                                   |
-| `ANALYTICS_SERVICE_URL`                           | `http://127.0.0.1:4002`; destino de la analítica.                                             |
-| `IDENTITY_SERVICE_URL` / `IDENTITY_SERVICE_PORT`  | `http://127.0.0.1:4003` / `4003`; sesiones y cuentas.                                         |
-| `ACADEMIC_SERVICE_URL` / `ACADEMIC_SERVICE_PORT`  | `http://127.0.0.1:4004` / `4004`; gestión académica y pagos.                                  |
-| `CONTENT_SERVICE_PORT` / `ANALYTICS_SERVICE_PORT` | `4001` / `4002`; puertos de escucha de cada servicio.                                         |
-| `INTERNAL_SERVICE_TOKEN`                          | Secreto compartido de al menos 32 caracteres, generado automáticamente para desarrollo local. |
-| `SERVICE_BIND_HOST`                               | `127.0.0.1`; los cuatro servicios internos escuchan solo en la máquina local por defecto.     |
+| Variable                                          | Valor local / función                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `CONTENT_SERVICE_URL`                             | `http://127.0.0.1:4001`; destino de las consultas públicas.                                                              |
+| `ANALYTICS_SERVICE_URL`                           | `http://127.0.0.1:4002`; destino de la analítica.                                                                        |
+| `IDENTITY_SERVICE_URL` / `IDENTITY_SERVICE_PORT`  | `http://127.0.0.1:4003` / `4003`; sesiones y cuentas.                                                                    |
+| `ACADEMIC_SERVICE_URL` / `ACADEMIC_SERVICE_PORT`  | `http://127.0.0.1:4004` / `4004`; gestión académica, planes y compras.                                                   |
+| `PAYMENTS_SERVICE_URL` / `PAYMENTS_SERVICE_PORT`  | `http://127.0.0.1:4005` / `4005`; órdenes, comprobantes y revisión de pagos. En Vercel la define el binding del gateway. |
+| `CONTENT_SERVICE_PORT` / `ANALYTICS_SERVICE_PORT` | `4001` / `4002`; puertos de escucha de cada servicio.                                                                    |
+| `INTERNAL_SERVICE_TOKEN`                          | Secreto compartido de al menos 32 caracteres, generado automáticamente para desarrollo local.                            |
+| `SERVICE_BIND_HOST`                               | `127.0.0.1`; los cinco servicios internos escuchan solo en la máquina local por defecto.                                 |
 
 Para ejecutar cada backend por separado, preparar primero el entorno y abrir una terminal por comando, desde la raíz:
 
@@ -293,7 +294,7 @@ Swagger interno de identidad: `http://127.0.0.1:4003/api/docs`; académico: `htt
 - La web conserva `API_URL=http://localhost:4000` y las rutas `/api/v1/courses`, `/api/v1/library` y `/api/v1/analytics`. Swagger público permanece en `http://localhost:4000/api/docs`.
 - Los servicios internos exigen la cabecera privada `x-internal-service-token`, incluso en su ruta de disponibilidad. Esa clave se mantiene en el servidor, se oculta en los registros y no se incluye en la web ni en los documentos OpenAPI. Para usar Swagger interno local, el operador debe introducirla manualmente. No hay rutas de login ni administración en los dos servicios nuevos.
 - El cliente HTTP aplica un límite de ocho segundos, no sigue redirecciones ni reintenta escrituras automáticamente. Las conexiones remotas requieren HTTPS. Un servicio caído produce `503` en sus operaciones, sin ejecutar silenciosamente la lógica en la API principal.
-- `GET /api/v1/health/ready` en el puerto 4000 incluye Redis y los cuatro servicios, que comprueban sus dependencias. Devuelve `503` si alguna dependencia no está lista. Esperar a que los cinco procesos indiquen que arrancaron antes de usar el sistema.
+- `GET /api/v1/health/ready` en el puerto 4000 incluye Redis y los cinco servicios internos (contenido, analítica, identidad, académico y pagos), que comprueban sus dependencias. Devuelve `503` si alguna dependencia no está lista. Esperar a que los seis procesos indiquen que arrancaron antes de usar el sistema.
 - PostgreSQL y sus migraciones siguen siendo compartidos: las escrituras académicas pertenecen al núcleo, el contenido público realiza lecturas y analítica registra visitas y lee los indicadores. No se duplican cuentas ni se trasladan datos. Cada proceso utiliza un pool de hasta 10 conexiones; dimensionar PostgreSQL para el conjunto de procesos y réplicas.
 - Los servicios se pueden ejecutar y desplegar por separado utilizando el mismo artefacto compilado. Esta entrega comparte código, esquema y credenciales de base de datos; el aislamiento de datos por servicio, usuarios SQL específicos, colas y despliegue distribuido quedan como trabajo posterior.
 - Las pruebas unitarias de transporte y autenticación interna simulan HTTP sin abrir servidores. Las pruebas de catálogo importan `RuntimeModule`, `CatalogModule` y `LibraryModule` directamente y conservan el override de `DatabaseService` para su transacción aislada; no dependen de `GatewayModule`. La suite de salud simula los servicios internos. Estas comprobaciones no equivalen a una prueba distribuida completa.

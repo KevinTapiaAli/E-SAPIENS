@@ -33,6 +33,24 @@ describe('Problem Details at the gateway', () => {
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => app.close());
 
+  it.each(['/api/v1/identity/login', '/api/v1/payments/orders'])(
+    'hides the JSON parser message for malformed bodies on %s',
+    async (path) => {
+      const response = await request(app.getHttpServer())
+        .post(path)
+        .set('Content-Type', 'application/json')
+        .send('{"email":')
+        .expect(400)
+        .expect('Content-Type', problemType);
+      expect(response.body).toMatchObject({
+        status: 400,
+        code: 'INVALID_JSON',
+        detail: 'La solicitud contiene un JSON inválido.',
+      });
+      expect(response.text).not.toMatch(/Unexpected|JSON input|position/i);
+    },
+  );
+
   it('correlates simultaneous typed and proxied failures with their own requests', async () => {
     const calls = jest
       .spyOn(globalThis, 'fetch')

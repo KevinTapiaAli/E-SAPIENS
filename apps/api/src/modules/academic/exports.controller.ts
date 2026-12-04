@@ -22,7 +22,7 @@ import type { Request, Response } from 'express';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { IdentityService } from '../identity/identity.service';
 import { IdentitySecurityService } from '../identity/identity-security.service';
-import { sendWorkbook, spreadsheetType } from './excel';
+import { type ExcelCell, sendWorkbook, spreadsheetType } from './excel';
 import { progressStages } from './progress.dto';
 import { progressCte, progressStageCondition } from './progress.queries';
 import type { AcademicEnrollment } from '@esapiens/contracts';
@@ -168,7 +168,7 @@ export class ExportsController {
         throw new NotFoundException('Materia no disponible para este docente.');
     }
     let headers: string[];
-    let rows: Record<string, unknown>[];
+    let rows: Record<string, ExcelCell>[];
     const params = [user.id, query.q, query.state, query.courseId ?? null];
     if (query.role === 'docente') {
       headers = [

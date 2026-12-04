@@ -26,7 +26,7 @@ export class HealthController {
   @Get('ready')
   @ApiOperation({
     summary:
-      'Comprobar gateway, PostgreSQL, Redis, contenido, analítica, identidad y académico',
+      'Comprobar gateway, PostgreSQL, Redis, contenido, analítica, identidad, académico y pagos',
   })
   async readiness() {
     const [
@@ -35,12 +35,14 @@ export class HealthController {
       redisResult,
       contentResult,
       analyticsResult,
+      paymentsResult,
     ] = await Promise.allSettled([
       this.services.request<{ status: string }>('identity', 'health/ready'),
       this.services.request<{ status: string }>('academic', 'health/ready'),
       this.redisService.readiness(),
       this.services.request<{ status: string }>('content', 'health/ready'),
       this.services.request<{ status: string }>('analytics', 'health/ready'),
+      this.services.request<{ status: string }>('payments', 'health/ready'),
     ]);
 
     const identityUp =
@@ -58,8 +60,16 @@ export class HealthController {
     const analyticsUp =
       analyticsResult.status === 'fulfilled' &&
       analyticsResult.value.status === 'ok';
+    const paymentsUp =
+      paymentsResult.status === 'fulfilled' &&
+      paymentsResult.value.status === 'ok';
     const ready =
-      identityUp && academicUp && redisUp && contentUp && analyticsUp;
+      identityUp &&
+      academicUp &&
+      redisUp &&
+      contentUp &&
+      analyticsUp &&
+      paymentsUp;
 
     const response = {
       status: ready ? 'ok' : 'error',
@@ -69,6 +79,7 @@ export class HealthController {
         analytics: { status: analyticsUp ? 'up' : 'down' },
         identity: { status: identityUp ? 'up' : 'down' },
         academic: { status: academicUp ? 'up' : 'down' },
+        payments: { status: paymentsUp ? 'up' : 'down' },
         redis: {
           status: redisUp ? 'up' : 'down',
         },

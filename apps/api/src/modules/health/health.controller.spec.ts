@@ -61,6 +61,26 @@ describe('HealthController', () => {
         ServiceUnavailableException,
       );
     });
+    it('devuelve 503 con pagos en down si el servicio de pagos no responde', async () => {
+      redisServiceMock.readiness.mockResolvedValue('PONG');
+      servicesMock.request.mockImplementation((service: string) =>
+        service === 'payments'
+          ? Promise.reject(new Error('Unavailable'))
+          : Promise.resolve({ status: 'ok' }),
+      );
+      const error = await controller.readiness().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect(
+        (error as ServiceUnavailableException).getResponse(),
+      ).toMatchObject({
+        code: 'DEPENDENCY_UNAVAILABLE',
+        dependencies: {
+          payments: { status: 'down' },
+          identity: { status: 'up' },
+          redis: { status: 'up' },
+        },
+      });
+    });
     it('debe indicar PostgreSQL y Redis disponibles', async () => {
       databaseServiceMock.ping.mockResolvedValue({
         database: 'esapiens',
@@ -74,6 +94,11 @@ describe('HealthController', () => {
 
       expect(result.dependencies.identity).toEqual({ status: 'up' });
       expect(result.dependencies.academic).toEqual({ status: 'up' });
+      expect(result.dependencies.payments).toEqual({ status: 'up' });
+      expect(servicesMock.request).toHaveBeenCalledWith(
+        'payments',
+        'health/ready',
+      );
 
       expect(result.dependencies.redis).toEqual({
         status: 'up',

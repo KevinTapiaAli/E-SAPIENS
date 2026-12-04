@@ -284,13 +284,22 @@ describe('LMS: autorización, cobros e intentos', () => {
   });
   it('el límite distribuido rechaza exceso y falla cerrado sin Redis', async () => {
     const redis = {
-      consume: jest
+      consumeWindow: jest
         .fn()
-        .mockResolvedValueOnce(31)
+        .mockResolvedValueOnce({ count: 30, retryAfter: 59 })
+        .mockResolvedValueOnce({ count: 31, retryAfter: 42 })
         .mockRejectedValueOnce(new Error('offline')),
     };
     const limiter = new AcademicWriteLimiter(redis as unknown as RedisService);
-    await expect(limiter.check(user.id)).rejects.toMatchObject({ status: 429 });
+    await expect(limiter.check(user.id)).resolves.toBeUndefined();
+    await expect(limiter.check(user.id)).rejects.toMatchObject({
+      status: 429,
+      retryAfterSeconds: 42,
+    });
+    expect(redis.consumeWindow).toHaveBeenCalledWith(
+      `academic:write:${user.id}`,
+      60,
+    );
     await expect(limiter.check(user.id)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );

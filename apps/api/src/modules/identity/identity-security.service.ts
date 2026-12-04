@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import {
   ForbiddenException,
-  HttpException,
   Injectable,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
+import { RateLimitedException } from '../../common/http/rate-limited.exception';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import {
   isSessionToken,
@@ -130,15 +130,15 @@ export class IdentitySecurityService {
     purpose: 'login' | 'register',
     email: string,
   ): Promise<void> {
-    let accountCount: number;
-    let addressCount: number;
+    let account: { count: number; retryAfter: number };
+    let address: { count: number; retryAfter: number };
     try {
-      [accountCount, addressCount] = await Promise.all([
-        this.redis.consume(
+      [account, address] = await Promise.all([
+        this.redis.consumeWindow(
           `identity:${purpose}:account:${tokenDigest(email)}`,
           900,
         ),
-        this.redis.consume(
+        this.redis.consumeWindow(
           `identity:${purpose}:address:${tokenDigest((request as TrustedRequest)[internalClientIp] ?? request.ip ?? 'unknown')}`,
           900,
         ),
@@ -161,17 +161,18 @@ export class IdentitySecurityService {
           'El servicio de inicio de sesión no está disponible. Intenta de nuevo en unos momentos; si continúa, avisa a la administración.',
       });
     }
-    if (
-      accountCount > (purpose === 'login' ? 10 : 3) ||
-      addressCount > (purpose === 'login' ? 100 : 30)
-    ) {
-      throw new HttpException(
+    const retryAfter = Math.max(
+      account.count > (purpose === 'login' ? 10 : 3) ? account.retryAfter : 0,
+      address.count > (purpose === 'login' ? 100 : 30) ? address.retryAfter : 0,
+    );
+    if (retryAfter > 0) {
+      throw new RateLimitedException(
         {
           code: 'AUTH_RATE_LIMITED',
           message:
             'Demasiados intentos. Espera 15 minutos antes de intentar nuevamente.',
         },
-        429,
+        retryAfter,
       );
     }
   }
