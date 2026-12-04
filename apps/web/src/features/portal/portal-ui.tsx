@@ -148,7 +148,7 @@ export function CourseCards({
       />
     );
   return (
-    <ul className="grid min-w-0 gap-4 md:grid-cols-2">
+    <ul className="card-grid min-w-0">
       {courses.map((course) => (
         <li key={course.id} className="ui-card min-w-0 overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-soft px-5 py-4">

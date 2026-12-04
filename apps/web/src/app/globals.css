@@ -30,6 +30,12 @@
 }
 
 @layer components {
+  /* Card grids: 1 to 4 columns depending on the available width. */
+  .card-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  }
   .portal-mobile-dialog {
     margin: 0;
     width: min(300px, 90vw);
