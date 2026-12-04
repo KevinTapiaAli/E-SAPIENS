@@ -2,7 +2,7 @@
 
 LMS para estudiantes, docentes, dirección académica y administración general. Incluye materias, tareas, evaluaciones, calificaciones, inscripciones, calendario y reportes con permisos por perfil.
 
-**Web:** https://e-sapiens-web.vercel.app · **Acceso:** https://e-sapiens-web.vercel.app/login · **Swagger:** https://e-sapiens-web.vercel.app/api/docs
+**Web:** https://e-sapiens-web.vercel.app · **Acceso:** https://e-sapiens-web.vercel.app/login · **Swagger:** https://e-sapiens-web.vercel.app/api/docs · [Video demo (5-10 min)](https://drive.google.com/file/d/1aYFc-boiCR80VcOu_0DvrFgph5wojF2P/view?usp=drive_link)
 
 ## Arquitectura
 
@@ -10,6 +10,29 @@ LMS para estudiantes, docentes, dirección académica y administración general.
 - **Backend:** NestJS; un gateway y cinco servicios de dominio: identidad, académico, contenido, analítica y pagos.
 - **Datos:** PostgreSQL en Neon y Redis. Migraciones versionadas; el gateway no consulta SQL directamente.
 - **Despliegue:** Vercel Services y GitHub Actions. Sesión JWT en cookie HttpOnly, revocación en base de datos y permisos por recurso.
+
+## Alcance de esta entrega
+
+**Implementado y operativo**
+
+- Catálogo y biblioteca públicos, sin cuenta.
+- Identidad con cuatro perfiles con cuenta (estudiante, docente, director académico y administrador general), además del visitante sin cuenta.
+- Aula virtual: lecciones, tareas y evaluaciones de opción múltiple calificadas en el servidor.
+- Asistencia con cuatro estados: presente, tarde, ausente y justificado.
+- Planes y órdenes de pago con verificación manual de comprobantes.
+- Centro de Datos con exportación.
+- Agenda exportable en `.ics`, con feriados.
+- Asistente de ayuda por perfil.
+
+**Fuera del alcance de esta entrega** (previsto en el modelo de datos o como próximo paso)
+
+- Cobro real en línea: los pagos reales están deshabilitados hasta tener instrucciones bancarias oficiales.
+- Certificados.
+- Notificaciones por correo o mensajería.
+- Videoconferencia propia: las clases enlazan a Meet o Zoom.
+- Subida de archivos de materiales: se usan enlaces.
+- Base de datos separada por servicio.
+- Monitoreo con alertas.
 
 ## Instalación en otra computadora
 
