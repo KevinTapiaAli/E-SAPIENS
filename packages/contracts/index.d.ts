@@ -204,6 +204,8 @@ export interface StudentProgress {
   submittedTasks: number;
   attendedClasses: number;
   finishedClasses: number;
+  /** Valid justified absences; they are removed from the attendance denominator. */
+  justifiedClasses: number;
   id: string;
   student: string;
   courseId: string;
