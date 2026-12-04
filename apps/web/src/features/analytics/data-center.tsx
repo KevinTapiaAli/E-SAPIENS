@@ -65,16 +65,16 @@ function Metric({
   detail: string;
 }) {
   return (
-    <article className="ui-card p-5">
-      <h2 className="text-sm font-medium text-muted">{label}</h2>
-      <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">
+    <article className="ui-card flex flex-col p-4 sm:p-5">
+      <h2 className="text-sm leading-5 font-semibold text-ink">{label}</h2>
+      <p className="mt-2 text-[2rem] leading-tight font-bold tracking-tight text-brand tabular-nums">
         {value === null
           ? "—"
           : typeof value === "number"
             ? number.format(value)
             : value}
       </p>
-      <p className="mt-3 text-xs leading-6 text-muted">{detail}</p>
+      <p className="mt-2 text-xs leading-5 text-muted">{detail}</p>
     </article>
   );
 }
@@ -185,8 +185,8 @@ function ResultsTable({
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   return (
     <section className="mt-6" aria-labelledby="data-results">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
           <h2 id="data-results" className="text-xl font-semibold">
             {indicators[data.indicator]}
           </h2>
@@ -535,7 +535,7 @@ export async function DataCenter({
           {tableFirst && <ResultsTable data={data} user={user} query={query} />}
           {view === "overview" && s && (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="kpi-grid">
                 <Metric
                   label="Usuarios registrados"
                   value={s.users}
@@ -613,7 +613,7 @@ export async function DataCenter({
           )}
           {view === "students" && s && (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="kpi-grid">
                 <Metric
                   label="Estudiantes inscritos únicos"
                   value={s.enrolledStudents}
@@ -753,7 +753,7 @@ export async function DataCenter({
           )}
           {view === "traffic" && (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="kpi-grid">
                 <Metric
                   label="Visitantes únicos estimados"
                   value={measuredTraffic ? data.traffic.visitors : null}

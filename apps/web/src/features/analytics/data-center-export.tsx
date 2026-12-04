@@ -46,7 +46,10 @@ export function DataCenterExportButton({ query }: { query: string }) {
     }
   }
   return (
-    <div id="exportar-csv" className="scroll-mt-24">
+    <div
+      id="exportar-csv"
+      className="flex scroll-mt-24 flex-col items-start sm:items-end"
+    >
       <button
         type="button"
         className="button button-primary"
@@ -55,7 +58,10 @@ export function DataCenterExportButton({ query }: { query: string }) {
       >
         {pending ? "Generando CSV…" : "Descargar CSV"}
       </button>
-      <p className="mt-2 max-w-lg text-xs text-muted" role="status">
+      <p
+        className="mt-2 max-w-sm text-xs text-muted sm:text-right"
+        role="status"
+      >
         {message ||
           "Exporta todas las páginas con estos filtros, hasta 5000 filas. Fechas ISO UTC y celdas protegidas para Excel."}
       </p>

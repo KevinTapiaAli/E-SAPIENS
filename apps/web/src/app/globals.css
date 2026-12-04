@@ -36,6 +36,12 @@
     gap: 1rem;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   }
+  /* KPI tiles: rows fill the width (5 per row at 1440 px). */
+  .kpi-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
   /* Secondary actions of a card: one compact row of outlined buttons. */
   .course-actions {
     display: flex;
