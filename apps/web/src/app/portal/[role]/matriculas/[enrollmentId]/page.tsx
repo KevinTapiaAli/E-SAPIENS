@@ -109,6 +109,7 @@ export default async function EnrollmentAccessPage({
                         <AcademicAction
                           path={`enrollments/${enrollment.id}/access/${grant.id}/revoke`}
                           label="Confirmar revocación"
+                          variant="warning"
                           reason
                         />
                       </details>

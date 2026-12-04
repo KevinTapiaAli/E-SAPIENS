@@ -37,7 +37,7 @@ export function SiteHeader() {
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-50 border-b border-line bg-surface"
+      className="site-header sticky top-0 z-50 border-b border-line bg-surface"
       onKeyDown={(event) => {
         if (event.key === "Escape" && menuOpen) {
           setMenuOpen(false);

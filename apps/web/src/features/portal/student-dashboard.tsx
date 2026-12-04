@@ -146,6 +146,7 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
         <DashboardPanel
           id="student-deliveries"
           title="Próximas entregas"
+          tone="alert"
           icon="clipboard"
         >
           {tasks?.length ? (
@@ -204,6 +205,7 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
         <DashboardPanel
           id="student-courses"
           title="Materias activas"
+          tone="academic"
           icon="book"
         >
           {courses?.length ? (
@@ -270,6 +272,7 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
         <DashboardPanel
           id="student-grades"
           title="Notas recientes"
+          tone="progress"
           icon="chart"
         >
           <StudentGrades grades={grades} timeZone={user.timeZone} />

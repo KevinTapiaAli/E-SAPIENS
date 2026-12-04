@@ -316,7 +316,9 @@ export function UserStateControl({
   }
   return (
     <details className="min-w-44">
-      <summary className="cursor-pointer py-3 text-sm font-medium text-brand">
+      <summary
+        className={`cursor-pointer py-3 text-sm font-medium ${next === "suspendido" ? "text-warning" : "text-success"}`}
+      >
         {next === "suspendido" ? "Suspender cuenta" : "Aprobar cuenta"}
       </summary>
       <form onSubmit={submit} className="mt-3 space-y-3">
@@ -331,7 +333,11 @@ export function UserStateControl({
             className="form-input"
           />
         </label>
-        <SaveButton pending={action.pending} label="Confirmar" />
+        <SaveButton
+          pending={action.pending}
+          label="Confirmar"
+          variant={next === "suspendido" ? "warning" : "success"}
+        />
         <ActionFeedback feedback={action.feedback} />
       </form>
     </details>

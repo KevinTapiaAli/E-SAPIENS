@@ -86,7 +86,7 @@ export function AcademicAction({
   payload?: Record<string, unknown>;
   reason?: boolean;
   review?: boolean;
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "success" | "warning";
 }) {
   const action = useAcademicAction(path);
   function submit(event: FormEvent<HTMLFormElement>) {

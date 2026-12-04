@@ -41,9 +41,9 @@ export function StatusBadge({ status }: { status: string }) {
     "calificada",
     "completado",
   ].includes(status)
-    ? "bg-success-soft text-success"
+    ? "border-success/40 bg-success-soft text-success"
     : ["pendiente", "revision", "reportado", "sin_calificar"].includes(status)
-      ? "bg-warning-soft text-warning"
+      ? "border-warning/40 bg-warning-soft text-warning"
       : [
             "rechazado",
             "rechazada",
@@ -52,11 +52,11 @@ export function StatusBadge({ status }: { status: string }) {
             "cancelada",
             "vencida",
           ].includes(status)
-        ? "bg-danger-soft text-danger"
-        : "bg-surface-soft text-muted";
+        ? "border-danger/40 bg-danger-soft text-danger"
+        : "border-line bg-surface-soft text-muted";
   return (
     <span
-      className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${color}`}
+      className={`inline-flex rounded-[var(--radius-control)] border px-2.5 py-1 text-xs font-semibold ${color}`}
     >
       {statusLabels[status] ?? status}
     </span>

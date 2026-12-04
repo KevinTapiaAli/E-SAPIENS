@@ -30,13 +30,15 @@ export function ReasonField() {
 export function SaveButton({
   pending,
   label = "Guardar cambios",
+  variant = "primary",
 }: {
   pending: boolean;
   label?: string;
+  variant?: "primary" | "success" | "warning";
 }) {
   return (
     <button
-      className="button button-primary disabled:opacity-60"
+      className={`button button-${variant} disabled:opacity-60`}
       disabled={pending}
     >
       {pending ? "Guardando…" : label}
