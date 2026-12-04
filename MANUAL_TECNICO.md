@@ -976,7 +976,7 @@ Los tonos de texto y del modo oscuro se adaptan para mantener contraste. Se cons
 
 ### Demostración de evaluaciones
 
-1. Un docente asignado abre **Mis cursos → materia → Evaluaciones** y publica preguntas con dos o tres opciones desde la pantalla (la API admite hasta seis), una respuesta correcta, nota mínima, duración e intentos.
+1. Un docente asignado abre **Mis cursos → materia → Evaluaciones** y publica preguntas de 2 a 6 opciones por pregunta desde la pantalla, una respuesta correcta, nota mínima, duración e intentos.
 2. Un estudiante con matrícula activa y acceso vigente al módulo comienza el intento. La API entrega enunciados y opciones; **nunca la clave correcta**.
 3. El reloj y los límites se comprueban en el servidor. Un intento vigente se puede recuperar; las respuestas sin enviar no se guardan al recargar. Un intento vencido consume una oportunidad.
 4. Al entregar, PostgreSQL calcula la nota. Las preguntas omitidas valen cero; el cliente no puede proporcionar una calificación.
