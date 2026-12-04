@@ -168,7 +168,7 @@ function CourseDetail({
       </div>
       {course.sessions.length ? (
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+          <table className="stack-table w-full min-w-[40rem] border-collapse text-left text-sm">
             <caption className="sr-only">
               Historial de asistencia de {course.course}
             </caption>
@@ -192,20 +192,26 @@ function CourseDetail({
             <tbody>
               {course.sessions.map((session, index) => (
                 <tr key={session.id} className="border-b border-line">
-                  <td className="px-3 py-3 text-muted">{index + 1}</td>
-                  <td className="px-3 py-3">
+                  <td data-label="No." className="px-3 py-3 text-muted">
+                    {index + 1}
+                  </td>
+                  <td data-label="Fecha" className="px-3 py-3">
                     {day.format(new Date(session.startsAt))}
                   </td>
-                  <td className="px-3 py-3">
+                  <td data-label="Hora de inicio" className="px-3 py-3">
                     {time.format(new Date(session.startsAt))}
                   </td>
-                  <td className="px-3 py-3">
+                  <td data-label="Hora de fin" className="px-3 py-3">
                     {time.format(new Date(session.endsAt))}
                   </td>
-                  <th scope="row" className="px-3 py-3 font-medium text-ink">
+                  <th
+                    data-label="Clase"
+                    scope="row"
+                    className="px-3 py-3 font-medium text-ink"
+                  >
                     {session.title}
                   </th>
-                  <td className="px-3 py-3">
+                  <td data-label="Asistencia" className="px-3 py-3">
                     <AttendanceStateLabel state={session.state} />
                     {!session.recorded && (
                       <span className="mt-1 block text-xs text-muted">
@@ -213,7 +219,10 @@ function CourseDetail({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-muted">
+                  <td
+                    data-label="Justificación"
+                    className="px-3 py-3 text-muted"
+                  >
                     {session.justification ?? "Sin justificación"}
                   </td>
                 </tr>

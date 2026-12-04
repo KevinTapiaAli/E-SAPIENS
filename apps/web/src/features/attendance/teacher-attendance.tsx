@@ -150,7 +150,7 @@ export async function TeacherAttendanceView({
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
+            <table className="stack-table w-full min-w-[44rem] border-collapse text-left text-sm">
               <caption className="sr-only">
                 Clases y asistencia de {course.title}
               </caption>
@@ -181,29 +181,33 @@ export async function TeacherAttendanceView({
                       className="border-b border-line"
                       aria-current={s.id === sessionId ? "true" : undefined}
                     >
-                      <td className="px-3 py-3">
+                      <td data-label="Fecha" className="px-3 py-3">
                         {day.format(new Date(s.startsAt))}
                       </td>
-                      <td className="px-3 py-3">{hours(s)}</td>
+                      <td data-label="Horario" className="px-3 py-3">
+                        {hours(s)}
+                      </td>
                       <th
+                        data-label="Clase"
                         scope="row"
                         className="px-3 py-3 font-medium text-ink"
                       >
                         {s.title}
                       </th>
-                      <td className="px-3 py-3">
+                      <td data-label="Registrados" className="px-3 py-3">
                         {s.recorded}/{s.enrolled}
                       </td>
                       <td
+                        data-label="Asistencia"
                         className={`px-3 py-3 font-semibold ${low ? "text-warning" : "text-ink"}`}
                       >
                         {percentText(s)}
                         {low ? " · Baja" : ""}
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="Estado" className="px-3 py-3">
                         <SessionStatus session={s} />
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="Acción" className="px-3 py-3">
                         <Link
                           href={`?materia=${course.id}&sesion=${s.id}#registro-asistencia`}
                           className="text-link inline-flex min-h-11 items-center"
