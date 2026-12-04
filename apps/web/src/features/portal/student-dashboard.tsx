@@ -14,7 +14,8 @@ import { ProgressBar } from "@/shared/ui/progress-bar";
 import { StatePanel } from "@/shared/ui/state-panel";
 import dashboardStyles from "@/shared/ui/dashboard.module.css";
 import { dateInZone, validAgenda } from "./agenda-data";
-import { portalSectionLabels } from "./navigation";
+import { portalSectionLabels, sectionDescriptions } from "./navigation";
+import { PortalHeading } from "./portal-ui";
 import styles from "./student-dashboard.module.css";
 
 const base = "/portal/estudiante";
@@ -66,16 +67,15 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Hola, {user.firstName}
-          </h1>
-        </div>
-        <ActionLink href={`${base}/agenda`} variant="secondary">
-          <Icon name="calendar" /> Mi agenda
-        </ActionLink>
-      </div>
+      <PortalHeading
+        title={`Hola, ${user.firstName}`}
+        description={sectionDescriptions.resumen}
+        actions={
+          <ActionLink href={`${base}/agenda`} variant="secondary">
+            <Icon name="calendar" /> Mi agenda
+          </ActionLink>
+        }
+      />
 
       <div className={styles.grid}>
         <section
@@ -213,23 +213,20 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
         >
           {courses?.length ? (
             <ul className="divide-y divide-line">
-              {courses.map((course) => (
-                <li key={course.courseId} className="py-3.5">
+              {courses.slice(0, 4).map((course) => (
+                <li key={course.courseId} className="py-2.5">
                   <Link
                     href={courseHref(course.courseId)}
-                    className="group -mx-1 flex min-h-11 items-center justify-between gap-2 rounded-lg px-1 text-ink hover:text-brand"
+                    className="group -mx-1 flex min-h-11 items-center justify-between gap-3 rounded-lg px-1 text-ink hover:text-brand"
                   >
                     <h3 className="min-w-0 text-base font-semibold">
                       {course.course}
                     </h3>
-                    <Icon
-                      name="arrow"
-                      className="h-4 w-4 shrink-0 text-brand"
-                    />
+                    <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
+                      {stageLabel[course.stage]}
+                      <Icon name="arrow" className="h-4 w-4 text-brand" />
+                    </span>
                   </Link>
-                  <p className="mb-1 text-sm text-muted">
-                    {stageLabel[course.stage]}
-                  </p>
                   {course.percent === null ? (
                     <p className="text-sm text-muted tabular-nums">
                       0 de 0 lecciones completadas
@@ -262,6 +259,11 @@ export async function StudentDashboard({ user }: { user: SessionUser }) {
                 }
               />
             </div>
+          )}
+          {courses && courses.length > 4 && (
+            <p className="mt-2 text-xs text-muted">
+              Se muestran 4 de {courses.length} materias.
+            </p>
           )}
           <Link
             href={`${base}/cursos`}

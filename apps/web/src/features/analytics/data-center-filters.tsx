@@ -201,7 +201,7 @@ export function DataCenterFilters({
       action={base}
       method="get"
       aria-label="Filtros del Centro de Datos"
-      className="ui-card mb-5 scroll-mt-24 space-y-3 p-4"
+      className="filter-row ui-card mb-5 scroll-mt-24 space-y-3 p-4"
     >
       <input type="hidden" name="view" value={view} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

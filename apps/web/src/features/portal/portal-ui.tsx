@@ -6,27 +6,37 @@ import { StatePanel } from "@/shared/ui/state-panel";
 import { ProgressBar } from "@/shared/ui/progress-bar";
 import { statusLabels } from "./navigation";
 
+/** Page header: title and short description, actions on the right (below on phones). */
 export function PortalHeading({
   eyebrow,
   title,
   description,
+  actions,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
+  actions?: ReactNode;
 }) {
   return (
-    <div className="portal-heading mb-4 sm:mb-5">
-      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1
-        className={`break-words text-2xl font-semibold tracking-tight sm:text-3xl ${eyebrow ? "mt-1" : ""}`}
-      >
-        {title}
-      </h1>
-      {description && (
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
-          {description}
-        </p>
+    <div className="portal-heading mb-4 flex flex-col gap-3 sm:mb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <h1
+          className={`break-words text-2xl font-semibold tracking-tight sm:text-3xl ${eyebrow ? "mt-1" : ""}`}
+        >
+          {title}
+        </h1>
+        {description && (
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
+            {description}
+          </p>
+        )}
+      </div>
+      {actions && (
+        <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          {actions}
+        </div>
       )}
     </div>
   );
@@ -65,17 +75,26 @@ export function StatusBadge({ status }: { status: string }) {
 export function TeacherCourseActions({
   courseId,
   includeAccess = false,
+  progressHref,
 }: {
   courseId: string;
   includeAccess?: boolean;
+  progressHref?: string;
 }) {
   const course = `/portal/docente/cursos/${courseId}`;
   return (
     <div className="grid gap-2">
-      <Link href={course} className="button button-primary justify-self-start">
-        Abrir aula <Icon name="arrow" />
-      </Link>
-      <div className="flex flex-wrap gap-2">
+      <div className="course-actions">
+        <Link href={course} className="button button-primary">
+          Abrir aula <Icon name="arrow" />
+        </Link>
+        {progressHref && (
+          <Link href={progressHref} className="button button-secondary">
+            Ver estudiantes y avance <Icon name="arrow" />
+          </Link>
+        )}
+      </div>
+      <div className="course-actions">
         {includeAccess && (
           <Link
             href={`${course}/acceso`}
@@ -148,9 +167,12 @@ export function CourseCards({
       />
     );
   return (
-    <ul className="grid min-w-0 gap-4 md:grid-cols-2">
+    <ul className="card-grid min-w-0">
       {courses.map((course) => (
-        <li key={course.id} className="ui-card min-w-0 overflow-hidden">
+        <li
+          key={course.id}
+          className="ui-card flex min-w-0 flex-col overflow-hidden"
+        >
           <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-soft px-5 py-4">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-brand">
               <Icon name="book" />
@@ -198,71 +220,66 @@ export function CourseCards({
               )}
             </div>
           </div>
-          {role === "estudiante" && (
-            <div className="px-5 pb-5">
+          <div className="mt-auto grid gap-2 px-5 pb-5">
+            {role === "estudiante" && (
               <Link
                 href={`/portal/estudiante/cursos/${course.id}`}
                 className="button button-primary w-full"
               >
                 Ver materia y acceso <Icon name="arrow" />
               </Link>
-            </div>
-          )}
-          {role === "estudiante" &&
-            course.enrollmentStatus === "activa" &&
-            course.status === "publicado" && (
-              <div className="grid grid-cols-2 gap-2 px-5 pb-5">
-                <Link
-                  prefetch={false}
-                  className="button button-secondary text-sm"
-                  href={`/portal/estudiante/cursos/${course.id}/materiales`}
-                >
-                  Materiales
-                </Link>
-                <Link
-                  prefetch={false}
-                  className="button button-secondary text-sm"
-                  href={`/portal/estudiante/cursos/${course.id}/tareas`}
-                >
-                  Tareas
-                </Link>
-                <Link
-                  prefetch={false}
-                  className="button button-secondary col-span-2 text-sm"
-                  href={`/portal/estudiante/cursos/${course.id}/evaluaciones`}
-                >
-                  Evaluaciones y resultados
-                </Link>
-              </div>
             )}
-          {role === "administrador" && (
-            <div className="px-5 pb-5">
-              <Link
-                className="button button-secondary w-full"
-                href={`/portal/administrador/cursos/${course.id}`}
-              >
-                Gestionar materia <Icon name="arrow" />
-              </Link>
-            </div>
-          )}
-          {role === "docente" && (
-            <div className="px-5 pb-4">
+            {role === "estudiante" &&
+              course.enrollmentStatus === "activa" &&
+              course.status === "publicado" && (
+                <div className="course-actions">
+                  <Link
+                    prefetch={false}
+                    className="button button-secondary"
+                    href={`/portal/estudiante/cursos/${course.id}/materiales`}
+                  >
+                    Materiales
+                  </Link>
+                  <Link
+                    prefetch={false}
+                    className="button button-secondary"
+                    href={`/portal/estudiante/cursos/${course.id}/tareas`}
+                  >
+                    Tareas
+                  </Link>
+                  <Link
+                    prefetch={false}
+                    className="button button-secondary"
+                    href={`/portal/estudiante/cursos/${course.id}/evaluaciones`}
+                  >
+                    Evaluaciones y resultados
+                  </Link>
+                </div>
+              )}
+            {role === "administrador" && (
+              <>
+                <Link
+                  className="button button-secondary w-full"
+                  href={`/portal/administrador/cursos/${course.id}`}
+                >
+                  Gestionar materia <Icon name="arrow" />
+                </Link>
+                <Link
+                  className="button button-secondary w-full"
+                  href={`/portal/administrador/seguimiento?courseId=${course.id}`}
+                >
+                  Ver estudiantes y avance <Icon name="arrow" />
+                </Link>
+              </>
+            )}
+            {role === "docente" && (
               <TeacherCourseActions
                 courseId={course.id}
                 includeAccess={teacherAccess}
+                progressHref={`/portal/docente/seguimiento?courseId=${course.id}`}
               />
-            </div>
-          )}
-          {role !== "estudiante" && (
-            <div className="px-5 pb-5">
-              <Link
-                className="button button-secondary w-full"
-                href={`/portal/${role}/seguimiento?courseId=${course.id}`}
-              >
-                Ver estudiantes y avance <Icon name="arrow" />
-              </Link>
-            </div>
-          )}
+            )}
+          </div>
         </li>
       ))}
     </ul>
@@ -319,7 +336,10 @@ export function PortalSearch({
   children?: ReactNode;
 }) {
   return (
-    <form method="get" className="mb-6 flex flex-wrap items-end gap-3">
+    <form
+      method="get"
+      className="filter-row mb-6 flex flex-wrap items-end gap-3"
+    >
       <label className="form-label min-w-0 grow">
         Buscar
         <input

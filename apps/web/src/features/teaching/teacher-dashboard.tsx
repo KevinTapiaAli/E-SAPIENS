@@ -16,6 +16,8 @@ import {
   validAgenda,
 } from "@/features/portal/agenda-data";
 import { isAcademicOverview } from "@/features/portal/server";
+import { sectionDescriptions } from "@/features/portal/navigation";
+import { PortalHeading } from "@/features/portal/portal-ui";
 import { isRecord } from "@/shared/api/public-api";
 import { ActionLink } from "@/shared/ui/action-link";
 import { DashboardPanel } from "@/shared/ui/dashboard-panel";
@@ -393,6 +395,7 @@ export async function TeacherDashboard({
     month: today.slice(0, 7),
   });
   const canReviewRequests = user.permissions.includes("teaching.enroll");
+  const canRecordAttendance = user.permissions.includes("teaching.manage");
   const [result, agenda, overview] = await Promise.all([
     readPrivateApi(
       `academic/teaching/report/deliveries?${reportQuery}`,
@@ -421,24 +424,25 @@ export async function TeacherDashboard({
   const tableHref = `${base}${query.size ? `?${query}` : ""}#seguimiento-entregas`;
   return (
     <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Hola, {user.firstName}
-        </h1>
-        <div className="grid gap-2 sm:flex sm:flex-wrap">
-          <ActionLink href={`${base}/cursos`} variant="secondary">
-            <Icon name="book" /> Mis materias
-          </ActionLink>
-          {user.permissions.includes("dashboard.teacher") && (
-            <ActionLink
-              href={`${base}/seguimiento${course ? `?courseId=${course.courseId}` : ""}`}
-              variant="secondary"
-            >
-              <Icon name="users" /> Mis estudiantes
+      <PortalHeading
+        title={`Hola, ${user.firstName}`}
+        description={sectionDescriptions.resumen}
+        actions={
+          <>
+            <ActionLink href={`${base}/cursos`} variant="secondary">
+              <Icon name="book" /> Mis materias
             </ActionLink>
-          )}
-        </div>
-      </div>
+            {user.permissions.includes("dashboard.teacher") && (
+              <ActionLink
+                href={`${base}/seguimiento${course ? `?courseId=${course.courseId}` : ""}`}
+                variant="secondary"
+              >
+                <Icon name="users" /> Mis estudiantes
+              </ActionLink>
+            )}
+          </>
+        }
+      />
       {courseHref && (
         <nav
           aria-label={`Accesos de ${course?.course}`}
@@ -463,7 +467,7 @@ export async function TeacherDashboard({
         </nav>
       )}
       <div
-        className={`grid min-w-0 gap-4 ${canReviewRequests ? "sm:grid-cols-2" : ""}`}
+        className={`grid min-w-0 gap-4 ${canReviewRequests || canRecordAttendance ? "sm:grid-cols-2" : ""} ${canReviewRequests && canRecordAttendance ? "xl:grid-cols-3" : ""}`}
       >
         <section aria-labelledby="teacher-pending" className={styles.hero}>
           <h2 id="teacher-pending" className="text-lg font-semibold">
@@ -521,10 +525,14 @@ export async function TeacherDashboard({
             </div>
           </DashboardPanel>
         )}
+        {canRecordAttendance && (
+          <div
+            className={`grid min-w-0 ${canReviewRequests ? "sm:col-span-2 xl:col-span-1" : ""}`}
+          >
+            <TeacherAttendanceCard base={base} />
+          </div>
+        )}
       </div>
-      {user.permissions.includes("teaching.manage") && (
-        <TeacherAttendanceCard base={base} />
-      )}
 
       {!report ? (
         <StatePanel
@@ -555,12 +563,12 @@ export async function TeacherDashboard({
               method="get"
               action={`${base}#teacher-chart`}
               aria-label="Filtrar entregas"
-              className="mt-3 grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"
+              className="filter-row mt-3 grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
             >
               {pendingOnly && (
                 <input type="hidden" name="state" value="pendiente" />
               )}
-              <label className="form-label min-w-0 sm:col-span-2">
+              <label className="form-label min-w-0 sm:col-span-2 lg:col-span-1">
                 Materia
                 <select
                   className="form-input w-full min-w-0"
@@ -597,8 +605,11 @@ export async function TeacherDashboard({
                   defaultValue={to}
                 />
               </label>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-4">
-                <button type="submit" className="button button-primary">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-1">
+                <button
+                  type="submit"
+                  className="button button-primary w-full sm:w-auto"
+                >
                   Aplicar filtros
                 </button>
                 {query.size > 0 && (

@@ -386,7 +386,7 @@ export async function AdminDashboard({
         method="get"
         action={base}
         aria-label="Filtrar gráficos de matrículas"
-        className="ui-card grid items-end gap-4 p-4 sm:grid-cols-[1fr_1fr_auto] sm:p-5"
+        className="filter-row ui-card grid items-end gap-4 p-4 sm:grid-cols-[1fr_1fr_auto] sm:p-5"
       >
         <label className="form-label">
           Período de matrículas

@@ -219,23 +219,31 @@ export function PortalShell({
       </header>
       <nav
         aria-label="Cambiar de espacio"
-        className="flex flex-wrap gap-2 border-b border-line bg-surface px-3 py-2 sm:px-8"
+        className="flex items-center gap-3 border-b border-line bg-surface px-3 py-1.5 sm:px-8"
       >
-        {(["gestion", "aula"] as const).map((option) => (
-          <Link
-            key={option}
-            href={`${base}/${option}`}
-            prefetch={false}
-            aria-current={space === option ? "true" : undefined}
-            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold sm:flex-none sm:px-4 ${space === option ? "bg-brand text-on-brand" : "bg-surface-soft text-muted hover:text-brand"}`}
-          >
-            <Icon
-              name={portalSpaces[option].icon}
-              className="h-5 w-5 shrink-0"
-            />
-            {portalSpaces[option].title}
-          </Link>
-        ))}
+        <span
+          aria-hidden="true"
+          className="hidden text-xs font-semibold tracking-wide text-muted uppercase sm:inline"
+        >
+          Espacio
+        </span>
+        <div className="flex min-w-0 flex-1 gap-1 rounded-xl border border-line bg-surface-soft p-1 sm:flex-none">
+          {(["gestion", "aula"] as const).map((option) => (
+            <Link
+              key={option}
+              href={`${base}/${option}`}
+              prefetch={false}
+              aria-current={space === option ? "true" : undefined}
+              className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-center text-[0.8125rem] whitespace-nowrap transition-colors sm:flex-none sm:gap-2 sm:px-4 sm:text-sm ${space === option ? "bg-surface font-semibold text-brand shadow-[inset_0_-3px_0_var(--brand),0_1px_2px_rgb(0_0_0/0.08)]" : "font-medium text-ink hover:bg-surface hover:text-brand"}`}
+            >
+              <Icon
+                name={portalSpaces[option].icon}
+                className="h-4 w-4 shrink-0 sm:h-5 sm:w-5"
+              />
+              {portalSpaces[option].title}
+            </Link>
+          ))}
+        </div>
       </nav>
       <main
         id="main-content"

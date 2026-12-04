@@ -94,7 +94,7 @@ export async function StudentOfferings({
                   </Link>
                 )}
               </div>
-              <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+              <div className="card-grid">
                 {result
                   .data!.items.filter((c) => c.category === category)
                   .map((course) => (

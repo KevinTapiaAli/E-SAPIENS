@@ -128,7 +128,7 @@ export async function SpaceCourses({
               )}
             </div>
           )}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="card-grid">
             {result.data.items.map((course) => (
               <article key={course.id} className="ui-card p-5">
                 <div className="mb-3 flex flex-wrap gap-2">

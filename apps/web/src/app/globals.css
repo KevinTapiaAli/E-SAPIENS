@@ -30,6 +30,36 @@
 }
 
 @layer components {
+  /* Card grids: 1 to 4 columns depending on the available width. */
+  .card-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  }
+  /* KPI tiles: rows fill the width (5 per row at 1440 px). */
+  .kpi-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+  /* Secondary actions of a card: one compact row of outlined buttons. */
+  .course-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .course-actions > .button {
+    flex: 1 1 0;
+    min-width: min-content;
+    padding-inline: 0.625rem;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    overflow-wrap: normal;
+  }
+  .course-actions > .button-primary {
+    flex: 0 1 auto;
+    font-size: 0.875rem;
+  }
   .portal-mobile-dialog {
     margin: 0;
     width: min(300px, 90vw);
@@ -588,6 +618,20 @@ summary::marker {
     justify-self: start;
     align-self: start;
   }
+  /* Filter rows: full width, the button aligned with the fields and full
+     width on phones. */
+  .portal-content form.filter-row {
+    max-width: none;
+  }
+  .portal-content form.filter-row > .button {
+    align-self: end;
+  }
+  @media (max-width: 639px) {
+    .portal-content form.filter-row > .button {
+      justify-self: stretch;
+      width: 100%;
+    }
+  }
   select.form-input {
     padding-inline-end: 2rem;
     text-overflow: ellipsis;
@@ -673,6 +717,16 @@ summary::marker {
   );
   content: "";
   pointer-events: none;
+}
+/* Edge cells keep text off the filled header and zebra rows. In the base
+   layer, so any cell that sets its own padding with a utility keeps it. */
+@layer base {
+  table :is(th, td):first-child {
+    padding-left: 0.75rem;
+  }
+  table :is(th, td):last-child {
+    padding-right: 0.75rem;
+  }
 }
 /* Tables: brand-colored header, soft alternating rows. */
 thead {
