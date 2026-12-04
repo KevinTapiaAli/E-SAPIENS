@@ -31,6 +31,7 @@ export type PortalSection =
   | "inscripciones"
   | "oferta"
   | "progreso"
+  | "asistencia"
   | "seguimiento"
   | "cuenta";
 
@@ -47,7 +48,7 @@ export const portalSectionLabels = {
 } as const;
 
 export const portalLandingSections: Record<WorkspaceRole, PortalSection[]> = {
-  estudiante: ["resumen", "oferta", "progreso"],
+  estudiante: ["resumen", "oferta", "progreso", "asistencia"],
   docente: ["resumen", "cursos", "seguimiento"],
   administrador: ["resumen", "datos", "direccion"],
 };
@@ -72,6 +73,7 @@ export const sectionDescriptions: Record<PortalSection, string> = {
   inscripciones: "Consulta las solicitudes de inscripción y su estado.",
   oferta: "Explora las materias disponibles y solicita tu inscripción.",
   progreso: "Consulta tus calificaciones y el avance en tus materias.",
+  asistencia: "Consulta tu asistencia por materia y el detalle de cada clase.",
   seguimiento: "Consulta avances y detecta quién necesita acompañamiento.",
   cuenta: "Actualiza tus datos, fotografía y preferencias.",
 };
@@ -227,6 +229,7 @@ export function portalNavigation(
           label: portalSectionLabels.progress,
           icon: "chart",
         },
+        { section: "asistencia", label: "Mi asistencia", icon: "check" },
       );
   }
   if (
@@ -284,7 +287,7 @@ export function portalSectionGroup(
     return "Materias e inscripciones";
   if (section === "cuenta") return "Mi cuenta";
   if (section === "informes") return "Historial e informes";
-  if (["datos", "seguimiento", "progreso"].includes(section))
+  if (["datos", "seguimiento", "progreso", "asistencia"].includes(section))
     return "Consultas y seguimiento";
   if (
     role === "administrador" &&
