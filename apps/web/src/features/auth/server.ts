@@ -83,7 +83,9 @@ export function isSessionUser(value: unknown): value is SessionUser {
     Array.isArray(value.roles) &&
     value.roles.every((r) => typeof r === "string") &&
     Array.isArray(value.permissions) &&
-    value.permissions.every((p) => typeof p === "string")
+    value.permissions.every((p) => typeof p === "string") &&
+    (value.mustChangePassword === undefined ||
+      typeof value.mustChangePassword === "boolean")
   );
 }
 

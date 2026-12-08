@@ -15,8 +15,8 @@ export async function POST(
 ) {
   const path = (await context.params).path.join("/");
   if (
-    !["login", "logout", "register", "avatar"].includes(path) &&
-    !/^accounts\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/review$/i.test(
+    !["login", "logout", "register", "avatar", "password"].includes(path) &&
+    !/^accounts\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:review|password-reset)$/i.test(
       path,
     )
   ) {
