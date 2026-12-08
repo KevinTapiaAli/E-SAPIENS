@@ -125,17 +125,18 @@ export class IdentitySecurityService {
     });
   }
 
+  /** subject: correo (login, registro) o id de usuario (cambio de contraseña). */
   async limit(
     request: Request,
-    purpose: 'login' | 'register',
-    email: string,
+    purpose: 'login' | 'register' | 'password',
+    subject: string,
   ): Promise<void> {
     let account: { count: number; retryAfter: number };
     let address: { count: number; retryAfter: number };
     try {
       [account, address] = await Promise.all([
         this.redis.consumeWindow(
-          `identity:${purpose}:account:${tokenDigest(email)}`,
+          `identity:${purpose}:account:${tokenDigest(subject)}`,
           900,
         ),
         this.redis.consumeWindow(
@@ -162,8 +163,12 @@ export class IdentitySecurityService {
       });
     }
     const retryAfter = Math.max(
-      account.count > (purpose === 'login' ? 10 : 3) ? account.retryAfter : 0,
-      address.count > (purpose === 'login' ? 100 : 30) ? address.retryAfter : 0,
+      account.count > (purpose === 'register' ? 3 : 10)
+        ? account.retryAfter
+        : 0,
+      address.count > (purpose === 'register' ? 30 : 100)
+        ? address.retryAfter
+        : 0,
     );
     if (retryAfter > 0) {
       throw new RateLimitedException(

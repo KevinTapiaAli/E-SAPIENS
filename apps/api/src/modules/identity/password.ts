@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import { compare } from 'bcryptjs';
 
@@ -33,3 +33,19 @@ export async function verifyPassword(
 // Equal-cost verification for an unknown account, without a hardcoded password.
 export const dummyPasswordHash = () =>
   hashPassword(randomBytes(32).toString('hex'));
+
+/** Sin caracteres ambiguos: excluye 0/O/o y 1/l/I. */
+export const TEMPORARY_PASSWORD_ALPHABET =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+export const TEMPORARY_PASSWORD_LENGTH = 18;
+
+/** Contraseña temporal generada en el servidor con un CSPRNG, sin sesgo de módulo. */
+export function generateTemporaryPassword(): string {
+  let value = '';
+  for (let i = 0; i < TEMPORARY_PASSWORD_LENGTH; i++)
+    value +=
+      TEMPORARY_PASSWORD_ALPHABET[
+        randomInt(TEMPORARY_PASSWORD_ALPHABET.length)
+      ];
+  return value;
+}

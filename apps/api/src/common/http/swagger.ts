@@ -43,7 +43,7 @@ export function createApiDocument(app: INestApplication) {
         };
         operation.responses['403'] ??= {
           description:
-            'Rol, permiso, estado o acceso al recurso no autorizado.',
+            'Rol, permiso, estado o acceso al recurso no autorizado. PASSWORD_CHANGE_REQUIRED si la cuenta debe cambiar su contraseña.',
         };
       }
       if (method !== 'get') {

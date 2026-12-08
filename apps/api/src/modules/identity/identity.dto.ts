@@ -95,3 +95,28 @@ export class ReviewAccountDto {
   @Length(5, 500)
   reason: string;
 }
+
+export class ChangePasswordDto {
+  @ApiProperty({
+    format: 'password',
+    minLength: 15,
+    maxLength: 128,
+    writeOnly: true,
+    description:
+      'Contraseña actual (o la temporal entregada por la administración).',
+  })
+  @IsString()
+  @Length(15, 128)
+  currentPassword: string;
+
+  @ApiProperty({
+    format: 'password',
+    minLength: 15,
+    maxLength: 128,
+    writeOnly: true,
+    description: 'Nueva contraseña; debe ser distinta de la actual.',
+  })
+  @IsString()
+  @Length(15, 128)
+  newPassword: string;
+}

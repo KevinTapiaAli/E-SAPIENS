@@ -9,6 +9,7 @@ const example: SessionUser = {
   timeZone: 'America/La_Paz',
   roles: ['estudiante'],
   permissions: ['classroom.study'],
+  mustChangePassword: false,
 };
 
 export const sessionUserSchema: SchemaObject = {
@@ -23,6 +24,7 @@ export const sessionUserSchema: SchemaObject = {
     'timeZone',
     'roles',
     'permissions',
+    'mustChangePassword',
   ],
   properties: {
     id: { type: 'string', format: 'uuid' },
@@ -32,6 +34,33 @@ export const sessionUserSchema: SchemaObject = {
     timeZone: { type: 'string' },
     roles: { type: 'array', items: { type: 'string' } },
     permissions: { type: 'array', items: { type: 'string' } },
+    mustChangePassword: {
+      type: 'boolean',
+      description:
+        'true tras un restablecimiento: solo se permite cambiar la contraseña o cerrar sesión.',
+    },
   },
   example,
+};
+
+export const temporaryPasswordSchema: SchemaObject = {
+  type: 'object',
+  required: ['temporaryPassword'],
+  properties: {
+    temporaryPassword: {
+      type: 'string',
+      minLength: 16,
+      maxLength: 20,
+      description:
+        'Se muestra una sola vez. Alfabeto sin caracteres ambiguos (sin 0/O, 1/l/I). Entrégala por un canal seguro.',
+    },
+  },
+  example: { temporaryPassword: 'EjemploFicticio234' },
+};
+
+export const retryAfterHeader = {
+  'Retry-After': {
+    description: 'Segundos que faltan para volver a intentarlo.',
+    schema: { type: 'integer' as const, minimum: 1 },
+  },
 };

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccessForm } from "@/features/auth/access-form";
 import { isSessionUser, readIdentity } from "@/features/auth/server";
+import { loginDestination } from "@/features/auth/password-rules";
 import { Icon } from "@/shared/ui/icon";
 import { BrandLogo } from "@/shared/ui/brand-logo";
 
 export const metadata: Metadata = { title: "Iniciar sesión" };
 export default async function LoginPage() {
   const session = await readIdentity("me", isSessionUser);
-  if (isSessionUser(session.data)) redirect("/portal");
+  if (isSessionUser(session.data)) redirect(loginDestination(session.data));
   return (
     <main
       id="main-content"
@@ -68,8 +69,12 @@ export default async function LoginPage() {
         <AccessForm />
         <div className="mt-6 border-t border-line pt-5 text-sm text-muted">
           <p>
-            Si tu cuenta aún no fue aprobada o necesitas ayuda con tu
-            contraseña, contacta con la administración de E-SAPIENS.
+            ¿Olvidaste tu contraseña? Comunícate con la administración de
+            E-SAPIENS para restablecerla.
+          </p>
+          <p className="mt-2">
+            Si tu cuenta aún no fue aprobada, la administración también puede
+            ayudarte.
           </p>
           <Link
             href="/cursos"

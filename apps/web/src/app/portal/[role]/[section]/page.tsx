@@ -6,6 +6,8 @@ import {
   CreateAccount,
   UserStateControl,
 } from "@/features/management/account-controls";
+import { PasswordResetControl } from "@/features/management/password-reset-control";
+import { ChangePasswordForm } from "@/features/auth/change-password-form";
 import {
   isWorkspaceRole,
   portalNavigation,
@@ -227,6 +229,20 @@ export default async function PortalSectionPage({
             <LogoutButton />
           </div>
         </section>
+        <section
+          className="ui-card mt-6 max-w-3xl p-6 sm:p-8"
+          aria-labelledby="seguridad-title"
+        >
+          <h2 id="seguridad-title" className="text-xl font-semibold">
+            Seguridad
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Al cambiar tu contraseña cerraremos tus demás sesiones abiertas en
+            otros dispositivos.
+          </p>
+          <h3 className="mt-6 font-semibold">Cambiar contraseña</h3>
+          <ChangePasswordForm />
+        </section>
       </>
     );
   if (section === "solicitudes") {
@@ -371,6 +387,10 @@ export default async function PortalSectionPage({
                               generalAdmin={user.roles.includes(
                                 "administrador_general",
                               )}
+                            />
+                            <PasswordResetControl
+                              person={person}
+                              actor={user}
                             />
                           </td>
                         )}

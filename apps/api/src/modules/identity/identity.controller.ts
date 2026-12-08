@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
+  ApiNoContentResponse,
   ApiOperation,
   ApiOkResponse,
   ApiPropertyOptional,
@@ -25,9 +26,20 @@ import type { Request, Response } from 'express';
 import { IsOptional, IsUUID } from 'class-validator';
 import { IdentityService } from './identity.service';
 import { IdentitySecurityService } from './identity-security.service';
-import { LoginDto, RegisterDto, ReviewAccountDto } from './identity.dto';
+import {
+  ChangePasswordDto,
+  LoginDto,
+  RegisterDto,
+  ReviewAccountDto,
+} from './identity.dto';
 import { visitorDigest } from '../analytics/visitor';
-import { sessionUserSchema } from './identity.openapi';
+import {
+  retryAfterHeader,
+  sessionUserSchema,
+  temporaryPasswordSchema,
+} from './identity.openapi';
+import { UserManagementService } from './user-management.service';
+import { PasswordResetDto } from './user-management.dto';
 
 class PendingQuery {
   @ApiPropertyOptional({
@@ -50,7 +62,13 @@ export class IdentityController {
   constructor(
     private readonly identity: IdentityService,
     private readonly security: IdentitySecurityService,
+    private readonly people: UserManagementService,
   ) {}
+
+  /** Sesión de cualquier ruta protegida: aplica el cambio obligatorio. */
+  private session(request: Request) {
+    return this.identity.authenticate(this.security.token(request));
+  }
 
   @Post('login')
   @HttpCode(200)
@@ -67,6 +85,7 @@ export class IdentityController {
   @ApiResponse({
     status: 429,
     description: 'Demasiados intentos. Esperar 15 minutos.',
+    headers: retryAfterHeader,
   })
   @ApiResponse({
     status: 403,
@@ -122,9 +141,60 @@ export class IdentityController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'Consultar identidad, roles y permisos de la sesión',
+    description:
+      'Responde también si mustChangePassword es true. Mientras lo sea, las demás rutas protegidas responden 403 PASSWORD_CHANGE_REQUIRED, salvo POST /identity/password y POST /identity/logout.',
   })
   me(@Req() request: Request) {
-    return this.identity.authenticate(this.security.token(request));
+    return this.identity.authenticate(this.security.token(request), {
+      allowPasswordChange: true,
+    });
+  }
+
+  @Post('password')
+  @ApiCookieAuth()
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Cambiar la contraseña propia y cerrar las demás sesiones',
+    description:
+      'Verifica la contraseña actual, guarda la nueva con Argon2id, desactiva el cambio obligatorio y revoca todas las demás sesiones; la sesión actual sigue activa. Máximo 10 intentos cada 15 minutos por cuenta.',
+  })
+  @ApiNoContentResponse({
+    description:
+      'Contraseña cambiada. Las demás sesiones quedaron cerradas; la actual sigue activa.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'VALIDATION_ERROR (15 a 128 caracteres), PASSWORD_UNCHANGED (la nueva es igual a la actual) o CURRENT_PASSWORD_INVALID (la contraseña actual no es correcta).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Sesión ausente, vencida o revocada.',
+  })
+  @ApiResponse({ status: 403, description: 'ORIGIN_NOT_ALLOWED.' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'PASSWORD_CHANGED: la contraseña cambió mientras se procesaba la solicitud.',
+  })
+  @ApiResponse({
+    status: 429,
+    description:
+      'AUTH_RATE_LIMITED: más de 10 intentos en 15 minutos. Esperar los segundos de Retry-After.',
+    headers: retryAfterHeader,
+  })
+  async changePassword(
+    @Body() dto: ChangePasswordDto,
+    @Req() request: Request,
+  ): Promise<void> {
+    this.security.checkOrigin(request);
+    const token = this.security.token(request);
+    const user = await this.identity.authenticate(token, {
+      allowPasswordChange: true,
+    });
+    await this.security.limit(request, 'password', user.id);
+    await this.identity.changePassword(user, token!, dto);
   }
 
   @Get('dashboard/:role')
@@ -139,7 +209,7 @@ export class IdentityController {
     @Param('role', new ParseEnumPipe(Role)) role: Role,
     @Req() request: Request,
   ) {
-    return this.identity.dashboard(await this.me(request), role);
+    return this.identity.dashboard(await this.session(request), role);
   }
 
   @Get('pending')
@@ -149,7 +219,7 @@ export class IdentityController {
     summary: 'Administración: listar hasta 20 solicitudes por página',
   })
   async pending(@Query() query: PendingQuery, @Req() request: Request) {
-    return this.identity.pending(await this.me(request), query.cursor);
+    return this.identity.pending(await this.session(request), query.cursor);
   }
 
   @Post('accounts/:id/review')
@@ -166,6 +236,55 @@ export class IdentityController {
     @Req() request: Request,
   ) {
     this.security.checkOrigin(request);
-    return this.identity.review(await this.me(request), id, dto);
+    return this.identity.review(await this.session(request), id, dto);
+  }
+
+  @Post('accounts/:id/password-reset')
+  @ApiCookieAuth()
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({
+    name: 'id',
+    format: 'uuid',
+    description: 'Cuenta a restablecer.',
+  })
+  @ApiOperation({
+    summary: 'Administración: restablecer la contraseña de una cuenta aprobada',
+    description:
+      'Requiere identity.manage y la misma jerarquía que el cambio de estado: nadie restablece al administrador general y solo él restablece a un director académico. Genera una contraseña temporal en el servidor, la devuelve una sola vez, obliga a cambiarla al entrar, revoca todas las sesiones de la cuenta y registra quién la restableció y el motivo (nunca la contraseña ni su hash).',
+  })
+  @ApiOkResponse({
+    description:
+      'Contraseña temporal, visible una sola vez. Cache-Control: no-store.',
+    schema: temporaryPasswordSchema,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'VALIDATION_ERROR: motivo de 3 a 300 caracteres.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Sesión ausente, vencida o revocada.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'INSUFFICIENT_PERMISSION, ACCOUNT_PROTECTED (jerarquía), OWN_PASSWORD_RESET_FORBIDDEN (la propia cuenta), ORIGIN_NOT_ALLOWED o PASSWORD_CHANGE_REQUIRED.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'ACCOUNT_NOT_FOUND: la cuenta no existe.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'ACCOUNT_NOT_APPROVED: la cuenta no está aprobada.',
+  })
+  async resetPassword(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: PasswordResetDto,
+    @Req() request: Request,
+  ) {
+    this.security.checkOrigin(request);
+    return this.people.resetPassword(await this.session(request), id, dto);
   }
 }

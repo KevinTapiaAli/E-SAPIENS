@@ -10,6 +10,7 @@ import type {
 } from "@esapiens/contracts";
 import { isRecord, isPublicPage } from "@/shared/api/public-api";
 import { readIdentity, isSessionUser } from "@/features/auth/server";
+import { passwordGate } from "@/features/auth/password-rules";
 import { isProgressSummary } from "@/features/progress/server";
 
 // Una referencia temporal estable por solicitud para los estados del portal.
@@ -20,6 +21,9 @@ export const portalSession = cache(async () => {
   const result = await readIdentity("me", isSessionUser);
   if (result.status === 401) redirect("/login");
   if (!result.data) throw new Error("No se pudo consultar la sesión.");
+  // Punto central del portal: con cambio obligatorio no se renderiza ninguna vista.
+  const destination = passwordGate(result.data, "portal");
+  if (destination) redirect(destination);
   return result.data;
 });
 

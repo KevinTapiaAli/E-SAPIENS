@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { actionFeedback } from "./action-feedback";
+import { loginDestination } from "./password-rules";
 
 export function AccessForm({ register = false }: { register?: boolean }) {
   const router = useRouter();
@@ -49,10 +50,8 @@ export function AccessForm({ register = false }: { register?: boolean }) {
           }),
         },
       );
-      const data = actionFeedback(
-        (await response.json().catch(() => null)) as unknown,
-        response.ok,
-      );
+      const body = (await response.json().catch(() => null)) as unknown;
+      const data = actionFeedback(body, response.ok);
       const requestId = response.headers.get("X-Request-Id");
       if (!response.ok) {
         setFeedback({
@@ -72,7 +71,7 @@ export function AccessForm({ register = false }: { register?: boolean }) {
       } else if (register) {
         setFeedback({ error: false, message: data.message });
       } else {
-        router.replace("/portal");
+        router.replace(loginDestination(body));
         router.refresh();
       }
     } catch {

@@ -91,3 +91,18 @@ export class TeacherProfileReviewDto {
   @Min(0)
   revision: number;
 }
+export class PasswordResetDto {
+  @ApiProperty({
+    minLength: 3,
+    maxLength: 300,
+    example: 'La persona olvidó su contraseña y lo confirmó en persona.',
+    description:
+      'Motivo del restablecimiento. Se recortan los espacios sobrantes.',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value,
+  )
+  @IsString()
+  @Length(3, 300)
+  reason: string;
+}
