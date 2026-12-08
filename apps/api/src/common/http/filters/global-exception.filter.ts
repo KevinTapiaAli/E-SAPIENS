@@ -5,8 +5,12 @@ import {
   HttpException,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import {
+  DATABASE_RETRY_AFTER_SECONDS,
+  isDatabaseUnavailable,
+} from '../../../infrastructure/database/database-errors';
 import { makeProblem, sendProblem } from '../problem-details';
-import { RateLimitedException } from '../rate-limited.exception';
+import { RetryAfterException } from '../rate-limited.exception';
 import { normalizeRequestId } from '../request-context';
 
 const parserProblems: Readonly<
@@ -50,11 +54,22 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         : undefined;
 
     if (exception instanceof HttpException) {
-      if (exception instanceof RateLimitedException)
+      if (exception instanceof RetryAfterException)
         response.setHeader('Retry-After', String(exception.retryAfterSeconds));
       sendProblem(
         response,
         makeProblem(exception.getStatus(), requestId, exception.getResponse()),
+      );
+    } else if (isDatabaseUnavailable(exception)) {
+      // Sin host, SQL ni mensaje del driver: solo un código estable y la espera.
+      response.setHeader('Retry-After', String(DATABASE_RETRY_AFTER_SECONDS));
+      sendProblem(
+        response,
+        makeProblem(503, requestId, {
+          code: 'DATABASE_UNAVAILABLE',
+          message:
+            'La base de datos no está disponible en este momento. Intenta nuevamente en unos segundos.',
+        }),
       );
     } else {
       sendProblem(

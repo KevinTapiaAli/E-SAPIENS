@@ -143,6 +143,40 @@ describe('Problem Details at the gateway', () => {
     expect(result.text).not.toMatch(/private|database|PRIVATE_CODE/);
   });
 
+  it('propaga 503 DATABASE_UNAVAILABLE y Retry-After de un servicio, sin convertirlo en 500', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            type: 'about:blank',
+            title: 'Service Unavailable',
+            status: 503,
+            detail: 'La base de datos no está disponible en este momento.',
+            code: 'DATABASE_UNAVAILABLE',
+          }),
+          {
+            status: 503,
+            headers: {
+              'content-type': 'application/problem+json',
+              'retry-after': '30',
+            },
+          },
+        ),
+    );
+    // Catálogo (ServiceClient.request) y dominio proxificado (DomainProxyController).
+    for (const path of ['/api/v1/courses', '/api/v1/academic/courses']) {
+      const result = await request(app.getHttpServer())
+        .get(path)
+        .expect('Content-Type', problemType)
+        .expect(503);
+      expect(result.headers['retry-after']).toBe('30');
+      expect(result.body).toMatchObject({
+        status: 503,
+        code: 'DATABASE_UNAVAILABLE',
+      });
+    }
+  });
+
   it('returns problem responses for unavailable services and for the aggregated document', async () => {
     jest
       .spyOn(globalThis, 'fetch')
@@ -162,8 +196,12 @@ describe('Problem Details at the gateway', () => {
       });
       expect(result.text).not.toContain('private connection details');
       if (path.endsWith('/ready'))
-        expect(result.body.dependencies).toMatchObject({
+        expect(result.body.dependencies).toEqual({
+          content: { status: 'down' },
+          analytics: { status: 'down' },
           identity: { status: 'down' },
+          academic: { status: 'down' },
+          payments: { status: 'down' },
           redis: { status: 'up' },
         });
     }

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { readUpstreamProblem } from '../../common/http/problem-details';
+import { RetryAfterException } from '../../common/http/rate-limited.exception';
 import {
   currentRequestId,
   normalizeRequestId,
@@ -41,10 +42,16 @@ export class ServiceClient {
       const id =
         currentRequestId() ??
         normalizeRequestId(response.headers.get('x-request-id'));
-      throw new HttpException(
-        await readUpstreamProblem(response, id),
-        response.status,
-      );
+      const problem = await readUpstreamProblem(response, id);
+      // Conserva Retry-After del servicio (429 o 503 DATABASE_UNAVAILABLE).
+      const retryAfter = Number(response.headers.get('retry-after'));
+      if (Number.isFinite(retryAfter) && retryAfter > 0)
+        throw new RetryAfterException(
+          problem as unknown as Record<string, unknown>,
+          response.status,
+          retryAfter,
+        );
+      throw new HttpException(problem, response.status);
     }
     try {
       return (await response.json()) as T;

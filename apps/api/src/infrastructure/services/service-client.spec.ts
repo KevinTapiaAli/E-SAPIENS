@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { HttpException, ServiceUnavailableException } from '@nestjs/common';
 import { ServiceClient } from './service-client';
+import { RetryAfterException } from '../../common/http/rate-limited.exception';
 
 describe('ServiceClient transport (no network)', () => {
   const token = 'a'.repeat(64);
@@ -48,6 +49,35 @@ describe('ServiceClient transport (no network)', () => {
         code: 'COURSE_NOT_FOUND',
       });
     }
+  });
+
+  it('propaga el 503 DATABASE_UNAVAILABLE de un servicio con su Retry-After', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          type: 'about:blank',
+          status: 503,
+          code: 'DATABASE_UNAVAILABLE',
+          detail: 'La base de datos no está disponible.',
+        }),
+        {
+          status: 503,
+          headers: {
+            'content-type': 'application/problem+json',
+            'retry-after': '30',
+          },
+        },
+      ),
+    );
+    const error = await client
+      .request('content', 'courses?limit=3')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RetryAfterException);
+    expect((error as RetryAfterException).getStatus()).toBe(503);
+    expect((error as RetryAfterException).retryAfterSeconds).toBe(30);
+    expect((error as RetryAfterException).getResponse()).toMatchObject({
+      code: 'DATABASE_UNAVAILABLE',
+    });
   });
 
   it('returns 503 without retrying a failed write or leaking upstream details', async () => {
