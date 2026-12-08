@@ -4,6 +4,16 @@ import type { Response as ExpressResponse } from 'express';
 
 export const PROBLEM_JSON = 'application/problem+json';
 
+/** Dependencias que informa GET /health/ready, también en su 503. */
+export const READINESS_DEPENDENCIES = [
+  'content',
+  'analytics',
+  'identity',
+  'academic',
+  'payments',
+  'redis',
+] as const;
+
 const codes: Partial<Record<number, string>> = {
   400: 'BAD_REQUEST',
   401: 'UNAUTHORIZED',
@@ -83,13 +93,7 @@ export function makeProblem(
     );
     if (dependencies) {
       problem.dependencies = {};
-      for (const name of [
-        'content',
-        'analytics',
-        'identity',
-        'academic',
-        'redis',
-      ]) {
+      for (const name of READINESS_DEPENDENCIES) {
         const state = record(dependencies[name])?.status;
         if (state === 'up' || state === 'down')
           problem.dependencies[name] = { status: state };

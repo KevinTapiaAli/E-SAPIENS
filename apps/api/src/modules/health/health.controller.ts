@@ -2,6 +2,12 @@ import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { ServiceClient } from '../../infrastructure/services/service-client';
+import type { READINESS_DEPENDENCIES } from '../../common/http/problem-details';
+
+type Readiness = Record<
+  (typeof READINESS_DEPENDENCIES)[number],
+  { status: 'up' | 'down' }
+>;
 
 @ApiTags('Health')
 @Controller('health')
@@ -83,7 +89,7 @@ export class HealthController {
         redis: {
           status: redisUp ? 'up' : 'down',
         },
-      },
+      } satisfies Readiness,
       timestamp: new Date().toISOString(),
     };
 
