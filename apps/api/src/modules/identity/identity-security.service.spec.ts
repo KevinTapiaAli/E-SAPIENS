@@ -146,7 +146,7 @@ describe('Política de seguridad de identidad', () => {
     };
     const attempt = (
       security: IdentitySecurityService,
-      purpose: 'login' | 'register' = 'login',
+      purpose: 'login' | 'register' | 'password' = 'login',
     ) =>
       security.limit(
         { ip: '203.0.113.7' } as Request,
@@ -190,6 +190,27 @@ describe('Política de seguridad de identidad', () => {
       await expect(attempt(security)).rejects.toMatchObject({
         retryAfterSeconds: 870,
       });
+    });
+
+    it('aplica al cambio de contraseña el límite del login (10 cada 900 s)', async () => {
+      const allowed = limiter(
+        { count: 10, retryAfter: 600 },
+        { count: 1, retryAfter: 900 },
+      );
+      await expect(attempt(allowed.security, 'password')).resolves.toBe(
+        undefined,
+      );
+      expect(allowed.consumeWindow).toHaveBeenCalledWith(
+        expect.stringMatching(/^identity:password:account:[a-f0-9]{64}$/),
+        900,
+      );
+      const blocked = limiter(
+        { count: 11, retryAfter: 432 },
+        { count: 11, retryAfter: 900 },
+      );
+      await expect(attempt(blocked.security, 'password')).rejects.toMatchObject(
+        { status: 429, retryAfterSeconds: 432 },
+      );
     });
 
     it('aplica límites más estrictos al registro', async () => {
