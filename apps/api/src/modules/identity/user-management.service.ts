@@ -8,12 +8,35 @@ import {
 import type { SessionUser } from '@esapiens/contracts';
 import { DatabaseService } from '../../infrastructure/database/database.service';
 import { IdentityService } from './identity.service';
-import { hashPassword } from './password';
+import { generateTemporaryPassword, hashPassword } from './password';
 import {
   CreateManagedUserDto,
   ManagedUserStateDto,
+  PasswordResetDto,
   TeacherProfileReviewDto,
 } from './user-management.dto';
+
+/**
+ * Jerarquía administrativa común a cambiar el estado y restablecer la
+ * contraseña: nadie gestiona al administrador general ni a una cuenta sin
+ * perfil, y solo el administrador general gestiona a los directores.
+ */
+export function assertManageableAccount(
+  actor: SessionUser,
+  targetRoles: readonly string[],
+): void {
+  if (
+    !targetRoles.length ||
+    targetRoles.includes('administrador_general') ||
+    (targetRoles.includes('administrador') &&
+      !actor.roles.includes('administrador_general'))
+  )
+    throw new ForbiddenException({
+      code: 'ACCOUNT_PROTECTED',
+      message:
+        'Este perfil requiere gestión por un administrador general u operador autorizado.',
+    });
+}
 
 @Injectable()
 export class UserManagementService {
@@ -175,17 +198,10 @@ export class UserManagementService {
         'SELECT r.codigo FROM lms.usuario_roles ur JOIN lms.roles r ON r.id=ur.rol_id WHERE ur.usuario_id=$1',
         [id],
       );
-      if (
-        !roles.rowCount ||
-        roles.rows.some((r) => r.codigo === 'administrador_general') ||
-        (roles.rows.some((r) => r.codigo === 'administrador') &&
-          !user.roles.includes('administrador_general'))
-      )
-        throw new ForbiddenException({
-          code: 'ACCOUNT_PROTECTED',
-          message:
-            'Este perfil requiere gestión por un administrador general u operador autorizado.',
-        });
+      assertManageableAccount(
+        user,
+        roles.rows.map((r) => r.codigo),
+      );
       if (result.rows[0].estado !== dto.expectedStatus)
         throw new ConflictException({
           code: 'ACCOUNT_CHANGED',
@@ -216,5 +232,65 @@ export class UserManagementService {
             : 'Cuenta aprobada. Debe iniciar sesión nuevamente.',
       };
     });
+  }
+  /**
+   * Restablece la contraseña de otra cuenta aprobada. Devuelve la contraseña
+   * temporal una sola vez; nunca se registra en logs, errores ni auditoría.
+   */
+  async resetPassword(
+    user: SessionUser,
+    id: string,
+    dto: PasswordResetDto,
+  ): Promise<{ temporaryPassword: string }> {
+    this.identity.authorize(user, 'administrador', 'identity.manage');
+    if (id === user.id)
+      throw new ForbiddenException({
+        code: 'OWN_PASSWORD_RESET_FORBIDDEN',
+        message:
+          'No puedes restablecer tu propia contraseña aquí. Cámbiala desde Mi cuenta > Seguridad.',
+      });
+    const temporaryPassword = generateTemporaryPassword();
+    const hash = await hashPassword(temporaryPassword);
+    await this.db.transaction(async (client) => {
+      const result = await client.query<{ estado: string }>(
+        'SELECT estado FROM lms.usuarios WHERE id=$1 FOR UPDATE',
+        [id],
+      );
+      if (!result.rows[0])
+        throw new NotFoundException({
+          code: 'ACCOUNT_NOT_FOUND',
+          message: 'La cuenta no existe.',
+        });
+      const roles = await client.query<{ codigo: string }>(
+        'SELECT r.codigo FROM lms.usuario_roles ur JOIN lms.roles r ON r.id=ur.rol_id WHERE ur.usuario_id=$1',
+        [id],
+      );
+      assertManageableAccount(
+        user,
+        roles.rows.map((r) => r.codigo),
+      );
+      if (result.rows[0].estado !== 'aprobado')
+        throw new ConflictException({
+          code: 'ACCOUNT_NOT_APPROVED',
+          message:
+            'Solo se puede restablecer la contraseña de una cuenta aprobada.',
+        });
+      await client.query("SELECT set_config('app.actor_id',$1,true)", [
+        user.id,
+      ]);
+      await client.query(
+        'UPDATE lms.usuarios SET password_hash=$2,debe_cambiar_contrasena=true,contrasena_actualizada_en=now() WHERE id=$1',
+        [id, hash],
+      );
+      await client.query(
+        'UPDATE lms.sesiones SET revocada_en=now() WHERE usuario_id=$1 AND revocada_en IS NULL',
+        [id],
+      );
+      await client.query(
+        'INSERT INTO lms.restablecimientos_contrasena(usuario_id,responsable_id,motivo) VALUES($1,$2,$3)',
+        [id, user.id, dto.reason],
+      );
+    });
+    return { temporaryPassword };
   }
 }

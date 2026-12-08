@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -13,14 +14,41 @@ import type {
   WorkspaceRole,
 } from '@esapiens/contracts';
 import { DatabaseService } from '../../infrastructure/database/database.service';
-import { LoginDto, RegisterDto, ReviewAccountDto } from './identity.dto';
+import {
+  ChangePasswordDto,
+  LoginDto,
+  RegisterDto,
+  ReviewAccountDto,
+} from './identity.dto';
 import { dummyPasswordHash, hashPassword, verifyPassword } from './password';
 import { tokenDigest } from './identity-security.service';
 import { SessionJwtService } from './session-jwt.service';
 
-const identityColumns = `u.id, u.email::text, u.nombres AS "firstName", u.apellidos AS "lastName",u.zona_horaria AS "timeZone",
+const identityColumns = `u.id, u.email::text, u.nombres AS "firstName", u.apellidos AS "lastName",u.zona_horaria AS "timeZone",u.debe_cambiar_contrasena AS "mustChangePassword",
  ARRAY(SELECT r.codigo FROM lms.usuario_roles ur JOIN lms.roles r ON r.id=ur.rol_id WHERE ur.usuario_id=u.id ORDER BY r.codigo) AS roles,
  ARRAY(SELECT DISTINCT p.codigo FROM lms.usuario_roles ur JOIN lms.rol_permisos rp ON rp.rol_id=ur.rol_id JOIN lms.permisos p ON p.id=rp.permiso_id WHERE ur.usuario_id=u.id ORDER BY p.codigo) AS permissions`;
+
+export interface AuthenticateOptions {
+  /** Solo GET /identity/me, POST /identity/password y el login. */
+  allowPasswordChange?: boolean;
+}
+
+/**
+ * Punto central del cambio obligatorio: toda ruta que valida la sesión pasa por
+ * aquí (servicios de dominio y gateway), salvo las excepciones explícitas.
+ */
+export function requirePasswordCurrent(
+  user: SessionUser,
+  options?: AuthenticateOptions,
+): SessionUser {
+  if (user.mustChangePassword && !options?.allowPasswordChange)
+    throw new ForbiddenException({
+      code: 'PASSWORD_CHANGE_REQUIRED',
+      message:
+        'Debes cambiar tu contraseña antes de continuar. Solo puedes cambiarla o cerrar sesión.',
+    });
+  return user;
+}
 
 @Injectable()
 export class IdentityService {
@@ -92,10 +120,16 @@ export class IdentityService {
         [sessionId, candidate.id, tokenDigest(token), expiresAt],
       );
     });
-    return { token, user: await this.authenticate(token) };
+    return {
+      token,
+      user: await this.authenticate(token, { allowPasswordChange: true }),
+    };
   }
 
-  async authenticate(token?: string): Promise<SessionUser> {
+  async authenticate(
+    token?: string,
+    options?: AuthenticateOptions,
+  ): Promise<SessionUser> {
     if (!token) throw new UnauthorizedException();
     const { sessionId, userId } = await this.jwt.verify(token);
     const result = await this.database.query<SessionUser>(
@@ -105,7 +139,69 @@ export class IdentityService {
       [sessionId, userId, tokenDigest(token)],
     );
     if (!result.rows[0]) throw new UnauthorizedException();
-    return result.rows[0];
+    return requirePasswordCurrent(result.rows[0], options);
+  }
+
+  /**
+   * Cambia la contraseña propia y revoca las demás sesiones. El llamador ya
+   * autenticó la sesión y aplicó el límite de intentos.
+   */
+  async changePassword(
+    user: SessionUser,
+    token: string,
+    dto: ChangePasswordDto,
+  ): Promise<void> {
+    if (dto.newPassword === dto.currentPassword)
+      throw new BadRequestException({
+        code: 'PASSWORD_UNCHANGED',
+        message: 'La nueva contraseña debe ser distinta de la actual.',
+      });
+    const { sessionId } = await this.jwt.verify(token);
+    const current = await this.database.query<{ password_hash: string }>(
+      "SELECT password_hash FROM lms.usuarios WHERE id=$1 AND estado='aprobado'",
+      [user.id],
+    );
+    const stored = current.rows[0]?.password_hash;
+    if (!stored) throw new UnauthorizedException();
+    if (!(await verifyPassword(stored, dto.currentPassword)))
+      // 400 y no 401: el front interpreta 401 como sesión vencida.
+      throw new BadRequestException({
+        code: 'CURRENT_PASSWORD_INVALID',
+        message: 'La contraseña actual no es correcta.',
+      });
+    const passwordHash = await hashPassword(dto.newPassword);
+    await this.database.transaction(async (client) => {
+      const locked = await client.query<{
+        estado: string;
+        password_hash: string;
+      }>(
+        'SELECT estado,password_hash FROM lms.usuarios WHERE id=$1 FOR UPDATE',
+        [user.id],
+      );
+      const session = await client.query(
+        'SELECT 1 FROM lms.sesiones WHERE id=$1 AND usuario_id=$2 AND revocada_en IS NULL AND vence_en>now()',
+        [sessionId, user.id],
+      );
+      if (locked.rows[0]?.estado !== 'aprobado' || !session.rowCount)
+        throw new UnauthorizedException();
+      if (locked.rows[0].password_hash !== stored)
+        throw new ConflictException({
+          code: 'PASSWORD_CHANGED',
+          message:
+            'La contraseña cambió mientras se procesaba la solicitud. Vuelve a intentarlo.',
+        });
+      await client.query("SELECT set_config('app.actor_id',$1,true)", [
+        user.id,
+      ]);
+      await client.query(
+        'UPDATE lms.usuarios SET password_hash=$2,contrasena_actualizada_en=now(),debe_cambiar_contrasena=false WHERE id=$1',
+        [user.id, passwordHash],
+      );
+      await client.query(
+        'UPDATE lms.sesiones SET revocada_en=now() WHERE usuario_id=$1 AND id<>$2 AND revocada_en IS NULL',
+        [user.id, sessionId],
+      );
+    });
   }
 
   async logout(token?: string): Promise<void> {

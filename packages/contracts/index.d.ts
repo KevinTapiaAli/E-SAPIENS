@@ -25,6 +25,11 @@ export interface SessionUser {
   timeZone: string;
   roles: string[];
   permissions: string[];
+  /** true tras un restablecimiento administrativo; la API lo envía siempre. */
+  mustChangePassword?: boolean;
+}
+export interface TemporaryPasswordResult {
+  temporaryPassword: string;
 }
 export interface DashboardCourse {
   id: string;
