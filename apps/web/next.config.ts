@@ -31,12 +31,6 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
-            key: "Content-Security-Policy",
-            // Targeted policy compatible with Next.js streaming and the theme script.
-            value:
-              "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
-          },
-          {
             key: "Permissions-Policy",
             value:
               "camera=(self), microphone=(self), geolocation=(), payment=()",
@@ -62,7 +56,15 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/api/:path*",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          // Las páginas reciben la CSP estricta con nonce desde src/proxy.ts.
+          {
+            key: "Content-Security-Policy",
+            value:
+              "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+          },
+        ],
       },
     ];
   },

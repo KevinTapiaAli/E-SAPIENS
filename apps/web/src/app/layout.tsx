@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
 import "./globals.css";
 
 const inter = localFont({
@@ -23,11 +24,13 @@ export const metadata: Metadata = {
   description: "Plataforma de aprendizaje y formación en línea E-SAPIENS.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Nonce de proxy.ts: el script de tema corre antes de pintar, sin parpadeo.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="es"
@@ -38,6 +41,7 @@ export default function RootLayout({
     >
       <head>
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `try{document.documentElement.dataset.theme=localStorage.getItem('esapiens-theme')==='dark'?'dark':'light'}catch{}`,
           }}
