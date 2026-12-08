@@ -10,15 +10,15 @@ E-SAPIENS responde con un LMS web que reúne esos procesos bajo un solo origen, 
 
 ## Requisitos funcionales
 
-| ID    | Requisito                                     | Rol principal           | Escenarios                      |
-| ----- | --------------------------------------------- | ----------------------- | ------------------------------- |
-| RF-01 | Catálogo y biblioteca públicos                | Visitante               | [RF-01](features/RF-01.feature) |
-| RF-02 | Acceso por perfil y sesión                    | Usuario aprobado        | [RF-02](features/RF-02.feature) |
-| RF-03 | Jerarquía administrativa y finanzas           | Administrador general   | [RF-03](features/RF-03.feature) |
-| RF-04 | Solicitudes, compras y comprobantes de pago   | Estudiante              | [RF-04](features/RF-04.feature) |
-| RF-05 | Docencia y aprendizaje con acceso por recurso | Docente                 | [RF-05](features/RF-05.feature) |
-| RF-06 | Agenda, informes y exportaciones              | Docente o administrador | [RF-06](features/RF-06.feature) |
-| RF-07 | Ayuda contextual por perfil                   | Usuario de un portal    | [RF-07](features/RF-07.feature) |
+| ID    | Requisito                                     | Rol principal           | Escenarios                                                                                  |
+| ----- | --------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------- |
+| RF-01 | Catálogo y biblioteca públicos                | Visitante               | [RF-01](features/RF-01.feature)                                                             |
+| RF-02 | Acceso por perfil, sesión y contraseñas       | Usuario aprobado        | [RF-02](features/RF-02.feature) · [contraseñas](features/RF-02-gestion-contrasenas.feature) |
+| RF-03 | Jerarquía administrativa y finanzas           | Administrador general   | [RF-03](features/RF-03.feature)                                                             |
+| RF-04 | Solicitudes, compras y comprobantes de pago   | Estudiante              | [RF-04](features/RF-04.feature)                                                             |
+| RF-05 | Docencia y aprendizaje con acceso por recurso | Docente                 | [RF-05](features/RF-05.feature)                                                             |
+| RF-06 | Agenda, informes y exportaciones              | Docente o administrador | [RF-06](features/RF-06.feature)                                                             |
+| RF-07 | Ayuda contextual por perfil                   | Usuario de un portal    | [RF-07](features/RF-07.feature)                                                             |
 
 ### RF-01 · Catálogo y biblioteca públicos
 
@@ -81,6 +81,85 @@ Característica: RF-02 · Acceso por perfil y sesión
     Dada una sesión docente activa
     Cuando la sesión se revoca o el usuario queda suspendido
     Entonces GET /api/v1/identity/me responde 401
+```
+
+#### RF-02 · Gestión de contraseñas
+
+**Historia de usuario.** Como usuario aprobado de la institución, quiero cambiar mi contraseña y, si la olvido, recibir de la administración una contraseña temporal, para recuperar el acceso sin compartir mi contraseña y cerrando las sesiones que no controlo.
+
+**Criterios de aceptación.**
+
+- Cambio propio en **Mi cuenta → Seguridad**: exige la contraseña actual; la nueva tiene de 15 a 128 caracteres y es distinta de la actual. Al guardarla se cierran las demás sesiones y se conserva la actual.
+- Un intento con la contraseña actual incorrecta responde `400 CURRENT_PASSWORD_INVALID` (no `401`, que la web interpreta como sesión vencida). Se admiten 10 intentos cada 15 minutos por cuenta; el siguiente responde `429` con `Retry-After`.
+- Restablecimiento por administración con `identity.manage` y la misma jerarquía que el cambio de estado: nadie restablece al administrador general ni su propia cuenta, y solo el administrador general restablece a un director académico. Solo cuentas aprobadas.
+- La contraseña temporal se genera en el servidor (18 caracteres, sin `0/O/o` ni `1/l/I`), se muestra una sola vez con `Cache-Control: no-store` y nunca aparece en registros, errores ni auditoría. Se registra quién la restableció, a quién y el motivo.
+- Tras un restablecimiento, la cuenta solo puede consultar `GET /identity/me`, cambiar su contraseña o cerrar sesión; cualquier otra ruta protegida responde `403 PASSWORD_CHANGE_REQUIRED`.
+- En el login se indica: «¿Olvidaste tu contraseña? Comunícate con la administración de E-SAPIENS para restablecerla.»
+
+**Evidencia.** [password-management.e2e-spec.ts:180](../apps/api/test/password-management.e2e-spec.ts#L180) · [:262](../apps/api/test/password-management.e2e-spec.ts#L262) · [:290](../apps/api/test/password-management.e2e-spec.ts#L290) · [password-management.spec.ts:242](../apps/api/src/modules/identity/password-management.spec.ts#L242) · [:422](../apps/api/src/modules/identity/password-management.spec.ts#L422) · [password-management.test.cjs:256](../apps/web/test/password-management.test.cjs#L256)
+
+```gherkin
+# language: es
+Característica: RF-02 · Gestión de contraseñas
+  Como usuario aprobado de la institución,
+  quiero cambiar mi contraseña y, si la olvido, recibir de la administración una temporal,
+  para recuperar el acceso sin compartir mi contraseña y cerrando las sesiones que no controlo.
+
+  Antecedentes:
+    Dado que las contraseñas deben tener entre 15 y 128 caracteres
+    Y que toda escritura exige el origen de la aplicación y una sesión válida
+
+  Escenario: Un usuario cambia su propia contraseña
+    Dada una cuenta aprobada con dos sesiones abiertas
+    Cuando envía POST /api/v1/identity/password con su contraseña actual y una nueva distinta
+    Entonces el servidor responde 204
+    Y la nueva contraseña queda guardada con Argon2id
+    Y la otra sesión queda revocada
+    Pero la sesión desde la que hizo el cambio sigue activa
+
+  Escenario: La contraseña actual es incorrecta
+    Dada una cuenta aprobada con sesión activa
+    Cuando envía POST /api/v1/identity/password con una contraseña actual incorrecta
+    Entonces el servidor responde 400 con el código "CURRENT_PASSWORD_INVALID"
+    Y la sesión no se cierra
+
+  Escenario: La nueva contraseña es igual a la actual o tiene una longitud inválida
+    Dada una cuenta aprobada con sesión activa
+    Cuando envía una nueva contraseña igual a la actual
+    Entonces el servidor responde 400 con el código "PASSWORD_UNCHANGED"
+    Y una contraseña de 14 o de 129 caracteres responde 400 con el código "VALIDATION_ERROR"
+
+  Escenario: Intentos de cambio limitados
+    Dada una cuenta aprobada con sesión activa
+    Cuando envía 10 intentos de cambio con una contraseña actual incorrecta
+    Entonces cada intento responde 400
+    Y el undécimo intento responde 429 con el código "AUTH_RATE_LIMITED" y la cabecera Retry-After
+
+  Escenario: La administración restablece la contraseña de una cuenta
+    Dado un director académico con el permiso "identity.manage"
+    Y una cuenta de estudiante aprobada con una sesión abierta
+    Cuando envía POST /api/v1/identity/accounts/{id}/password-reset con un motivo
+    Entonces el servidor responde 200 con "temporaryPassword" una sola vez y Cache-Control "no-store"
+    Y la contraseña anterior deja de funcionar
+    Y todas las sesiones de esa cuenta quedan revocadas
+    Y se registra quién la restableció y el motivo, sin la contraseña ni su hash
+
+  Escenario: La jerarquía protege el restablecimiento
+    Dado un director académico con el permiso "identity.manage"
+    Cuando intenta restablecer la contraseña del administrador general
+    Entonces el servidor responde 403 con el código "ACCOUNT_PROTECTED"
+    Y restablecer su propia cuenta responde 403 con el código "OWN_PASSWORD_RESET_FORBIDDEN"
+    Y un docente sin "identity.manage" recibe 403 con el código "INSUFFICIENT_PERMISSION"
+    Y una cuenta suspendida o pendiente responde 409 con el código "ACCOUNT_NOT_APPROVED"
+
+  Escenario: Cambio obligatorio después de un restablecimiento
+    Dada una cuenta cuya contraseña restableció la administración
+    Cuando inicia sesión con la contraseña temporal
+    Entonces GET /api/v1/identity/me responde 200 con "mustChangePassword" verdadero
+    Y cualquier otra ruta protegida responde 403 con el código "PASSWORD_CHANGE_REQUIRED"
+    Y la web solo muestra la pantalla de cambio de contraseña o permite cerrar sesión
+    Cuando cambia la contraseña con POST /api/v1/identity/password
+    Entonces "mustChangePassword" pasa a falso y recupera el acceso a su portal
 ```
 
 ### RF-03 · Jerarquía administrativa y finanzas

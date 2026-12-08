@@ -27,6 +27,7 @@ Este README concentra la instalación, arquitectura, operación, demostración y
 - [Comandos disponibles](#comandos-disponibles)
 - [Actualizar después de un cambio](#actualizar-después-de-un-cambio)
 - [Base de datos y seguridad](#base-de-datos-y-seguridad)
+- [Gestión de contraseñas](#gestión-de-contraseñas)
 - [Cómo explicar la relación entre estudiantes, docentes y pagos](#cómo-explicar-la-relación-entre-estudiantes-docentes-y-pagos)
 - [Indicadores ejecutivos](#indicadores-ejecutivos)
 - [Centro de Datos administrativo](#centro-de-datos-administrativo)
@@ -475,20 +476,21 @@ Si Swagger no carga, confirmar que la API terminó de arrancar y que se está us
 
 Base local de la API principal: `http://localhost:4000/api/v1`. Swagger es la referencia de parámetros y cuerpos; `packages/contracts/index.d.ts` comparte los tipos de transporte entre web y API.
 
-| Grupo / rutas principales                                                   | Responsabilidad                                                           | Autenticación y acceso                                                                   |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET /health`, `GET /health/ready`                                          | Estado del proceso y dependencias.                                        | Público; readiness responde `503` si falta una dependencia.                              |
-| `GET /courses`, `/courses/{slug}`                                           | Catálogo paginado y temario publicado.                                    | Público, delegado al servicio de contenido.                                              |
-| `GET /library`, `/library/{id}`                                             | Bibliografía pública y secciones.                                         | Público, delegado al servicio de contenido.                                              |
-| `POST /identity/login`, `/register`, `/logout`                              | Inicio, solicitud de cuenta y cierre de sesión.                           | Origen permitido; login/registro limitados mediante Redis.                               |
-| `GET /identity/me`, `/dashboard/{role}`, `/pending`                         | Sesión, panel y solicitudes pendientes.                                   | Cookie y permisos según operación.                                                       |
-| `/identity/accounts/{id}/review`, `/identity/avatar`                        | Revisión de cuentas y fotografía propia.                                  | Administración para revisar; sesión para foto; origen en escrituras.                     |
-| `/academic/management/*`, `/academic/assignments`                           | Usuarios, formación docente, materias, módulos, lecciones y asignaciones. | Administración y permisos específicos.                                                   |
-| `/academic/offerings`, `/registration-requests`, `/enrollments/*`           | Oferta, inscripción, revisión, matrícula y autorizaciones.                | Rol y relación con estudiante/materia. Los prefijos abreviados pertenecen a `/academic`. |
-| `/academic/classroom/*`, `/academic/teaching/*`                             | Aula, contenido autorizado, materiales, tareas, entregas y calificación.  | Estudiante matriculado/autorizado o docente asignado.                                    |
-| `/academic/progress/*`, `/academic/agenda`                                  | Seguimiento, informes y agenda personal.                                  | Datos del ámbito autorizado; agenda por usuario.                                         |
-| `GET /analytics/dashboard`, `POST /analytics/visit`                         | Panel ejecutivo y medición de visitas.                                    | Panel administrativo; visitas con origen y preferencias de privacidad.                   |
-| Servicios internos: `/courses`, `/library`, `/analytics/*`, `/health/ready` | Operaciones de contenido o analítica en sus respectivos puertos.          | Siempre `x-internal-service-token`, también en lecturas y health.                        |
+| Grupo / rutas principales                                                   | Responsabilidad                                                           | Autenticación y acceso                                                                                                   |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `GET /health`, `GET /health/ready`                                          | Estado del proceso y dependencias.                                        | Público; readiness responde `503` si falta una dependencia.                                                              |
+| `GET /courses`, `/courses/{slug}`                                           | Catálogo paginado y temario publicado.                                    | Público, delegado al servicio de contenido.                                                                              |
+| `GET /library`, `/library/{id}`                                             | Bibliografía pública y secciones.                                         | Público, delegado al servicio de contenido.                                                                              |
+| `POST /identity/login`, `/register`, `/logout`                              | Inicio, solicitud de cuenta y cierre de sesión.                           | Origen permitido; login/registro limitados mediante Redis.                                                               |
+| `GET /identity/me`, `/dashboard/{role}`, `/pending`                         | Sesión, panel y solicitudes pendientes.                                   | Cookie y permisos según operación.                                                                                       |
+| `/identity/accounts/{id}/review`, `/identity/avatar`                        | Revisión de cuentas y fotografía propia.                                  | Administración para revisar; sesión para foto; origen en escrituras.                                                     |
+| `POST /identity/password`, `/identity/accounts/{id}/password-reset`         | Cambio de la contraseña propia y restablecimiento administrativo.         | Sesión y origen; restablecer exige `identity.manage` y jerarquía. Ver [Gestión de contraseñas](#gestión-de-contraseñas). |
+| `/academic/management/*`, `/academic/assignments`                           | Usuarios, formación docente, materias, módulos, lecciones y asignaciones. | Administración y permisos específicos.                                                                                   |
+| `/academic/offerings`, `/registration-requests`, `/enrollments/*`           | Oferta, inscripción, revisión, matrícula y autorizaciones.                | Rol y relación con estudiante/materia. Los prefijos abreviados pertenecen a `/academic`.                                 |
+| `/academic/classroom/*`, `/academic/teaching/*`                             | Aula, contenido autorizado, materiales, tareas, entregas y calificación.  | Estudiante matriculado/autorizado o docente asignado.                                                                    |
+| `/academic/progress/*`, `/academic/agenda`                                  | Seguimiento, informes y agenda personal.                                  | Datos del ámbito autorizado; agenda por usuario.                                                                         |
+| `GET /analytics/dashboard`, `POST /analytics/visit`                         | Panel ejecutivo y medición de visitas.                                    | Panel administrativo; visitas con origen y preferencias de privacidad.                                                   |
+| Servicios internos: `/courses`, `/library`, `/analytics/*`, `/health/ready` | Operaciones de contenido o analítica en sus respectivos puertos.          | Siempre `x-internal-service-token`, también en lecturas y health.                                                        |
 
 Los errores siguen el formato `{ "error": { "code", "message", "details", "requestId" } }`. `400` indica datos inválidos; `401`, autenticación ausente o inválida; `403`, acceso/origen no permitido; `404`, recurso no encontrado; `409`, conflicto de estado; `429`, exceso de solicitudes; `503`, dependencia no disponible. Las respuestas privadas no se guardan en cachés públicas. No se aplica un fallback que eluda la autorización si falla un servicio.
 
@@ -743,6 +745,43 @@ Un `push` actualiza el código y la documentación en GitHub. Para recibirlo en 
 - No publicar vulnerabilidades, claves, contraseñas ni datos personales en issues públicas. Comunicar incidentes privadamente al responsable del repositorio.
 
 Para producción se necesita HTTPS, secretos propios, base y Redis privados, backups con restauración comprobada, supervisión y un despliegue separado del entorno de demostración. No exponer los contenedores de desarrollo como infraestructura pública. Las características de producción pendientes se enumeran al final.
+
+## Gestión de contraseñas
+
+Cada persona cambia su contraseña desde **Mi cuenta → Seguridad**. Si la olvida, la administración la restablece: el servidor genera una contraseña temporal, la muestra una sola vez y obliga a cambiarla al entrar. No hay recuperación por correo electrónico.
+
+### Migración 0015
+
+`database/migrations/0015_gestion_contrasenas.sql` se aplica con `pnpm db:migrate`, como las anteriores (checksum en `lms.schema_migrations`, una sola transacción). No modifica migraciones existentes ni borra datos.
+
+| Cambio                                                                | Uso                                                                                                                     |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `lms.usuarios.debe_cambiar_contrasena boolean NOT NULL DEFAULT false` | `true` después de un restablecimiento; se expone como `mustChangePassword` en la sesión.                                |
+| `lms.usuarios.contrasena_actualizada_en timestamptz`                  | Último cambio o restablecimiento. `NULL` en las cuentas que no cambiaron su contraseña desde la migración.              |
+| `lms.restablecimientos_contrasena`                                    | Quién restableció a quién, el motivo (3–300 caracteres) y la fecha. Append-only y auditada; nunca guarda la contraseña. |
+
+La auditoría genérica (`lms.auditar`) solo guarda los nombres de los campos modificados y ya omitía `password_hash` y `token_hash`, por lo que no requirió cambios.
+
+### Endpoints
+
+| Endpoint                                             | Acceso                                                                                    | Respuestas                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/v1/identity/password`                     | Sesión válida y origen de la aplicación. Body: `currentPassword`, `newPassword` (15–128). | `204`: cambiada; se revocan las demás sesiones y se conserva la actual. `400`: `VALIDATION_ERROR`, `PASSWORD_UNCHANGED` o `CURRENT_PASSWORD_INVALID`. `409`: `PASSWORD_CHANGED`. `429`: `AUTH_RATE_LIMITED` con `Retry-After` (10 intentos cada 900 s por cuenta). |
+| `POST /api/v1/identity/accounts/{id}/password-reset` | `identity.manage`, origen y la jerarquía del cambio de estado. Body: `reason` (3–300).    | `200`: `{ "temporaryPassword" }` una sola vez, con `Cache-Control: no-store`. `403`: `INSUFFICIENT_PERMISSION`, `ACCOUNT_PROTECTED` u `OWN_PASSWORD_RESET_FORBIDDEN`. `404`: `ACCOUNT_NOT_FOUND`. `409`: `ACCOUNT_NOT_APPROVED`.                                   |
+| `GET /api/v1/identity/me`                            | Sesión válida.                                                                            | Incluye `mustChangePassword`.                                                                                                                                                                                                                                      |
+
+Mientras `mustChangePassword` sea `true`, cualquier ruta protegida responde `403 PASSWORD_CHANGE_REQUIRED`, salvo `GET /identity/me`, `POST /identity/password` y `POST /identity/logout`. La regla vive en `IdentityService.authenticate()` (`apps/api/src/modules/identity/identity.service.ts`), por donde pasa toda ruta que valida la sesión en los servicios de identidad, académico y pagos; el gateway la aplica también en `RemoteIdentityService` para analítica y el Centro de Datos. En la web, `portalSession()` redirige a `/cambiar-contrasena`. Las rutas públicas (catálogo, biblioteca, login y registro) no usan la sesión y siguen disponibles. Los errores se devuelven en `application/problem+json`.
+
+### Cómo restablecer la contraseña de un usuario
+
+1. Confirmar la identidad de la persona por un medio institucional (en persona o por un canal oficial). No restablecer una cuenta por un pedido sin verificar.
+2. Entrar con una cuenta de administración que tenga `identity.manage`: director académico para estudiantes y docentes; administrador general también para directores académicos. Nadie puede restablecer al administrador general ni su propia cuenta; en ese caso, usar **Mi cuenta → Seguridad**.
+3. Abrir **Portal de administración → Usuarios**, buscar a la persona y pulsar **Restablecer contraseña** en la columna **Acciones**. El botón solo aparece si la jerarquía lo permite y la cuenta está aprobada.
+4. Escribir el motivo (3 a 300 caracteres) y pulsar **Confirmar restablecimiento**.
+5. Copiar la contraseña temporal con **Copiar contraseña** y entregarla por un canal seguro (en persona o por un mensaje privado institucional). No se volverá a mostrar: al cerrar el diálogo se borra de la pantalla. Si se pierde, repetir el restablecimiento.
+6. Indicar a la persona que inicie sesión con la contraseña temporal: la web la llevará a **Cambia tu contraseña para continuar** y no podrá usar el portal hasta elegir una nueva. Todas sus sesiones anteriores ya quedaron cerradas.
+
+Por API, con una sesión de administración: `POST /api/v1/identity/accounts/{id}/password-reset` con `{ "reason": "..." }` y la cabecera `Origin` de la aplicación. No pegar la contraseña temporal en tickets, chats públicos ni registros. Para consultar quién restableció una cuenta: `SELECT responsable_id, motivo, creado_en FROM lms.restablecimientos_contrasena WHERE usuario_id = '<id>' ORDER BY creado_en DESC;`.
 
 ## Cómo explicar la relación entre estudiantes, docentes y pagos
 
