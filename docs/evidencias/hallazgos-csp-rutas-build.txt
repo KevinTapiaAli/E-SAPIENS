@@ -1,0 +1,84 @@
+# Tabla de rutas de next build (apps/web, Next.js 16.3.5) antes y después de la CSP con nonce
+# ○ estática · ƒ dinámica. Antes: main (dc84d10). Después: fix/hallazgos-produccion (8bb549c).
+
+## Antes
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/academic/[...path]
+├ ƒ /api/analytics/data-center/export
+├ ƒ /api/analytics/visit
+├ ƒ /api/exports/[kind]
+├ ƒ /api/identity/[...path]
+├ ƒ /biblioteca
+├ ƒ /biblioteca/[id]
+├ ƒ /cambiar-contrasena
+├ ƒ /cursos
+├ ƒ /cursos/[slug]
+├ ƒ /login
+├ ○ /mi-cuenta
+├ ƒ /mi-cuenta/[role]
+├ ƒ /portal
+├ ƒ /portal/[role]
+├ ƒ /portal/[role]/[section]
+├ ƒ /portal/[role]/agenda
+├ ƒ /portal/[role]/biblioteca
+├ ƒ /portal/[role]/cursos/[courseId]
+├ ƒ /portal/[role]/cursos/[courseId]/[workspace]
+├ ƒ /portal/[role]/cursos/[courseId]/editar/[lessonId]
+├ ƒ /portal/[role]/cursos/[courseId]/evaluaciones
+├ ƒ /portal/[role]/cursos/[courseId]/lecciones/[lessonId]
+├ ƒ /portal/[role]/cursos/[courseId]/tareas/[taskId]
+├ ƒ /portal/[role]/cursos/nuevo
+├ ƒ /portal/[role]/datos
+├ ƒ /portal/[role]/matriculas/[enrollmentId]
+├ ƒ /portal/[role]/pagos
+├ ƒ /portal/[role]/seguimiento/[enrollmentId]
+└ ○ /registro
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+## Después
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /api/academic/[...path]
+├ ƒ /api/analytics/data-center/export
+├ ƒ /api/analytics/visit
+├ ƒ /api/exports/[kind]
+├ ƒ /api/identity/[...path]
+├ ƒ /biblioteca
+├ ƒ /biblioteca/[id]
+├ ƒ /cambiar-contrasena
+├ ƒ /cursos
+├ ƒ /cursos/[slug]
+├ ƒ /login
+├ ƒ /mi-cuenta
+├ ƒ /mi-cuenta/[role]
+├ ƒ /portal
+├ ƒ /portal/[role]
+├ ƒ /portal/[role]/[section]
+├ ƒ /portal/[role]/agenda
+├ ƒ /portal/[role]/biblioteca
+├ ƒ /portal/[role]/cursos/[courseId]
+├ ƒ /portal/[role]/cursos/[courseId]/[workspace]
+├ ƒ /portal/[role]/cursos/[courseId]/editar/[lessonId]
+├ ƒ /portal/[role]/cursos/[courseId]/evaluaciones
+├ ƒ /portal/[role]/cursos/[courseId]/lecciones/[lessonId]
+├ ƒ /portal/[role]/cursos/[courseId]/tareas/[taskId]
+├ ƒ /portal/[role]/cursos/nuevo
+├ ƒ /portal/[role]/datos
+├ ƒ /portal/[role]/matriculas/[enrollmentId]
+├ ƒ /portal/[role]/pagos
+├ ƒ /portal/[role]/seguimiento/[enrollmentId]
+└ ƒ /registro
+
+
+ƒ Proxy (Middleware)
+
+ƒ  (Dynamic)  server-rendered on demand
+
+## Pasan de estáticas a dinámicas
+/ · /_not-found · /mi-cuenta · /registro

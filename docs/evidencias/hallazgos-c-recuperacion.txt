@@ -1,0 +1,33 @@
+# Escenario c) todo levantado de nuevo: todo vuelve a 200
+# Demo local docker-compose.demo.yml -p esapiens-hallazgos · 2026-12-08T20:54:17Z · commit 8bb549c
+
+$ docker compose start postgres
+ Container esapiens-hallazgos-postgres-1 Started 
+catálogo de vuelta en 200 tras 97 ms
+readiness de vuelta en 200 tras 94 ms
+
+$ curl -i http://127.0.0.1:14100/api/v1/health/ready
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+{"status":"ok","service":"esapiens-api","dependencies":{"content":{"status":"up"},"analytics":{"status":"up"},"identity":{"status":"up"},"academic":{"status":"up"},"payments":{"status":"up"},"redis":{"status":"up"}},"timestamp":"2026-12-08T20:54:18.388Z"}
+
+http://127.0.0.1:14100/api/v1/courses?limit=1 HTTP 200
+http://127.0.0.1:14100/api/v1/library?limit=1 HTTP 200
+http://127.0.0.1:13000/                       HTTP 200
+http://127.0.0.1:13000/cursos                 HTTP 200
+http://127.0.0.1:13000/biblioteca             HTTP 200
+http://127.0.0.1:13000/login                  HTTP 200
+http://127.0.0.1:13000/registro               HTTP 200
+
+$ docker compose ps
+academic running Up 6 minutes (healthy)
+analytics running Up 7 minutes (healthy)
+content running Up 18 seconds (healthy)
+db-prepare exited Exited (0) 18 seconds ago
+demo-seed exited Exited (0) 6 minutes ago
+gateway running Up 6 minutes (healthy)
+identity running Up 6 minutes (healthy)
+payments running Up 6 minutes (healthy)
+postgres running Up 1 second (health: starting)
+redis running Up 7 minutes (healthy)
+web running Up About a minute (healthy)

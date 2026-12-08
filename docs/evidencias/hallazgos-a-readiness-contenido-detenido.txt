@@ -1,0 +1,20 @@
+# Escenario a) contenido detenido: el 503 del readiness lista las seis dependencias
+# Demo local docker-compose.demo.yml -p esapiens-hallazgos · 2026-12-08T20:53:52Z · commit 8bb549c
+
+$ curl -i http://127.0.0.1:14100/api/v1/health/ready
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+{"status":"ok","service":"esapiens-api","dependencies":{"content":{"status":"up"},"analytics":{"status":"up"},"identity":{"status":"up"},"academic":{"status":"up"},"payments":{"status":"up"},"redis":{"status":"up"}},"timestamp":"2026-12-08T20:53:52.105Z"}
+
+$ docker compose stop content
+ Container esapiens-hallazgos-content-1 Stopped 
+
+$ curl -i http://127.0.0.1:14100/api/v1/health/ready
+HTTP/1.1 503 Service Unavailable
+Cache-Control: no-store
+Content-Type: application/problem+json; charset=utf-8
+{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"Una dependencia de E-SAPIENS no está disponible.","instance":"urn:esapiens:request:dcb116d5-81e4-4bee-bfad-3ce37aef6756","code":"DEPENDENCY_UNAVAILABLE","requestId":"dcb116d5-81e4-4bee-bfad-3ce37aef6756","dependencies":{"content":{"status":"down"},"analytics":{"status":"up"},"identity":{"status":"up"},"academic":{"status":"up"},"payments":{"status":"up"},"redis":{"status":"up"}}}
+
+$ docker compose start content
+ Container esapiens-hallazgos-content-1 Started 
+readiness de vuelta en 200 tras 678 ms

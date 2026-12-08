@@ -31,6 +31,7 @@ Salidas: `01-prod-seguridad-sin-sesion.txt` · `01-prod-seguridad-con-sesion.txt
 **Observaciones registradas tal cual:**
 
 - La CSP de las **páginas web** no incluye `default-src` ni `script-src`; solo limita `base-uri`, `object-src`, `frame-ancestors` y `form-action`. La CSP de la **API** sí es completa.
+  - **Corregido** en el PR `fix/hallazgos-produccion`: las páginas envían una CSP estricta con nonce por petición. Ver [Corrección de hallazgos](#corrección-de-hallazgos-pr-fixhallazgos-produccion).
 - La BOLA del estudiante se comprobó en la demo local (sección 3a): `404 ENROLLMENT_NOT_FOUND` y `403` sobre la matrícula de otro estudiante.
 - La primera consulta del catálogo para obtener IDs usó `limit=50` y recibió `400 VALIDATION_ERROR`, porque el máximo permitido es 24. Se repitió con `limit=24`. Fue un error del script de prueba, no del sistema, pero muestra que el límite se valida.
 
@@ -116,6 +117,7 @@ Capturas: [catálogo con contenido detenido](evidencias/local-catalogo-content-d
 **Observaciones registradas tal cual:**
 
 - Con un servicio caído, el cuerpo del `503` del readiness **omite `payments`** en `dependencies`, aunque pagos estuviera activo. Con todo levantado, `payments: up` sí aparece.
+  - **Corregido** en el PR `fix/hallazgos-produccion`: el `503` lista siempre las seis dependencias. Ver [Corrección de hallazgos](#corrección-de-hallazgos-pr-fixhallazgos-produccion).
 - Al iniciar contenido, Compose volvió a ejecutar `db-prepare`, que es idempotente y aplica las migraciones pendientes. El tiempo de recuperación lo incluye.
 - El primer intento de esta prueba no detuvo el servicio por un error de ruta del script. Ese resultado quedó guardado como **línea base** (08a).
 
@@ -142,6 +144,7 @@ Salida: `09-respaldo-restauracion.txt`.
 
 - **Coinciden todas las tablas contadas.** Después de restaurar, readiness, login, aula, asistencia, catálogo, biblioteca y analítica respondieron 200 (`09b-tras-restaurar.json`).
 - **Observación:** con la base borrada, readiness respondió `503`, pero el catálogo respondió **`500 INTERNAL_SERVER_ERROR`** (mensaje genérico, sin detalles internos) en lugar de `503`.
+  - **Corregido** en el PR `fix/hallazgos-produccion`: con la base inaccesible o inexistente, el catálogo responde `503 DATABASE_UNAVAILABLE` con `Retry-After: 30`. Ver [Corrección de hallazgos](#corrección-de-hallazgos-pr-fixhallazgos-produccion).
 
 ## 4. Pruebas automatizadas (fuente oficial de cifras)
 
@@ -195,6 +198,70 @@ Nota de método: el primer intento usó `msedge --headless --window-size=390`, p
 
 ---
 
+## Corrección de hallazgos (PR fix/hallazgos-produccion)
+
+Esta sección corrige las tres observaciones anteriores, que se conservan arriba como historial. Las pruebas se hicieron solo en local, sin conexión a producción ni a Neon.
+
+- **Rama y commits probados:** `fix/hallazgos-produccion`, sobre `main` en `dc84d10` (merge del PR #39). Los escenarios Docker se ejecutaron sobre `8bb549c`.
+- **Fecha:** 2026-12-08.
+- **Demo local:** `docker-compose.demo.yml` en el proyecto `esapiens-hallazgos`, con volúmenes, imágenes y claves nuevas y temporales. Las credenciales de demostración no aparecen en este informe ni en las salidas.
+- **Salidas** en [`docs/evidencias/`](evidencias): `hallazgos-a-readiness-contenido-detenido.txt`, `hallazgos-b-catalogo-postgres-detenido.txt`, `hallazgos-c-recuperacion.txt`, `hallazgos-csp-navegador.json` y `hallazgos-csp-rutas-build.txt`.
+
+### Qué se corrigió
+
+| Hallazgo                                  | Causa raíz                                                                                                                                                                                            | Corrección                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| El `503` del readiness omitía `payments`  | `makeProblem` copiaba las dependencias a partir de una lista propia de cinco nombres, sin `payments`.                                                                                                 | La lista `READINESS_DEPENDENCIES` es compartida por el controlador y el filtro, y el controlador la verifica con `satisfies`. El `503` lista siempre `content`, `analytics`, `identity`, `academic`, `payments` y `redis` con su estado real.                                                                                                                                                                                                                                                                                                           |
+| Base de datos no disponible → `500`       | El filtro global convertía en `500` toda excepción que no fuera `HttpException`, incluidos los errores de conexión de `pg` y TypeORM. Además, el cliente entre servicios descartaba el `Retry-After`. | El filtro global, compartido por el gateway y los cinco servicios, clasifica como base no disponible los códigos de Node `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, `ENOTFOUND` y `EAI_AGAIN`, los SQLSTATE `08000`, `08001`, `08003`, `08004`, `08006`, `57P01`, `57P02`, `57P03`, `53300` y `3D000`, y los tiempos de espera del pool. Responde `503 DATABASE_UNAVAILABLE` (problem+json, mensaje genérico) con `Retry-After: 30`. El gateway propaga el estado y la cabecera. Los demás errores de consulta y los `409`/`400` existentes no cambian. |
+| La CSP de la web no limitaba `script-src` | La política de `next.config.ts` era estática y no podía autorizar los scripts en línea de Next.js ni el script de tema sin `'unsafe-inline'`.                                                         | `src/proxy.ts` genera un nonce por petición, según la guía oficial de Next.js 16.3.5. Next.js lo aplica a sus scripts, y el layout lo añade al script de tema.                                                                                                                                                                                                                                                                                                                                                                                          |
+
+### Política CSP final de las páginas (aplicada, no Report-Only)
+
+```text
+default-src 'self'; script-src 'self' 'nonce-<valor>' 'strict-dynamic'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';
+form-action 'self'; frame-ancestors 'none'[; upgrade-insecure-requests solo en producción con HTTPS]
+```
+
+- No se declaran orígenes externos porque la web no los usa. La API se consume por `/api`, las imágenes llegan por `/api` o `/_next/image`, las fuentes son locales, y `blob:`/`data:` solo se usan en descargas y en la vista previa de la foto. El enlace a Nager.Date es una navegación, no un recurso.
+- Las rutas `/api` conservan la política base anterior.
+- Pasan de estáticas a dinámicas `/`, `/_not-found`, `/mi-cuenta` y `/registro`, como exige el nonce. El resto ya era dinámico (`hallazgos-csp-rutas-build.txt`).
+
+### Verificación en navegador real
+
+Se hizo con `pnpm --filter web build` y `next start` en `127.0.0.1:13000`, contra el gateway de la demo, en Edge headless controlado por CDP (`hallazgos-csp-navegador.json`). Se recorrieron 59 pantallas: inicio, catálogo, detalle de curso, biblioteca y su detalle, login, registro, 404, y los portales de estudiante, docente y administrador con sus secciones.
+
+| Comprobación                                 | Resultado                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------ |
+| Violaciones CSP                              | **0** (control negativo: una imagen externa sí se registró en `img-src`) |
+| Errores de hidratación o de consola          | **0**                                                                    |
+| Tema oscuro aplicado antes de crear `<body>` | **59 / 59**, sin parpadeo                                                |
+| Cabecera `Content-Security-Policy` con nonce | **59 / 59**, con 59 nonces distintos                                     |
+
+### Escenarios Docker
+
+| Escenario                  | Resultado                                                                                                                                                       | Salida                                         |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| a) Contenido detenido      | Readiness **503** `DEPENDENCY_UNAVAILABLE` con las seis dependencias: `content: down` y **`payments: up`**. Vuelve a 200 en 678 ms tras iniciar contenido.      | `hallazgos-a-readiness-contenido-detenido.txt` |
+| b) PostgreSQL detenido     | `/api/v1/courses` y `/api/v1/library` → **503** `DATABASE_UNAVAILABLE` con `Retry-After: 30`. La web `/cursos` muestra el aviso "No pudimos cargar los cursos". | `hallazgos-b-catalogo-postgres-detenido.txt`   |
+| c) Todo levantado de nuevo | Catálogo y readiness vuelven a 200 en menos de 100 ms. La API y la web (`/`, `/cursos`, `/biblioteca`, `/login`, `/registro`) responden 200.                    | `hallazgos-c-recuperacion.txt`                 |
+
+### Pruebas automatizadas
+
+| Conjunto            | Antes (`main`, `dc84d10`) | Después |
+| ------------------- | ------------------------: | ------: |
+| API unitarias       |                       383 |     429 |
+| API E2E             |                       106 |     109 |
+| **API total**       |                   **489** | **538** |
+| Web (`node --test`) |                        87 |      92 |
+
+| Cobertura de la API (`test:cov:ci`) |   Antes | Después | Umbral |
+| ----------------------------------- | ------: | ------: | -----: |
+| Líneas                              | 86,63 % | 86,97 % |   71 % |
+| Sentencias                          | 86,82 % | 87,13 % |   70 % |
+| Ramas                               | 76,29 % | 76,69 % |   70 % |
+| Funciones                           | 86,47 % | 87,25 % |   70 % |
+
 ## Limpieza
 
 Al terminar se eliminaron los contenedores, la red y los volúmenes de la demo temporal, los contenedores de prueba y los archivos temporales de credenciales y claves (`11-limpieza.txt`). El repositorio no se modificó durante las pruebas.
@@ -221,3 +288,5 @@ Al terminar se eliminaron los contenedores, la red y los volúmenes de la demo t
 | Pruebas automatizadas                              | Cumple                     | API 467 (365 unitarias + 102 E2E) y web 74, todas pasan                                                                          |
 | Cobertura de la API                                | Cumple                     | Líneas 86,01 %, sentencias 86,19 %, ramas 75,89 %, funciones 85,48 %                                                             |
 | Responsive (producción)                            | Cumple                     | Sin desbordamiento a 390, 768 y 1440 px; 174 capturas previas inventariadas                                                      |
+
+Las tres observaciones de este resumen (CSP de la web, `payments` en el `503` del readiness y `500` con la base borrada) quedaron corregidas en el PR `fix/hallazgos-produccion`. Ver [Corrección de hallazgos](#corrección-de-hallazgos-pr-fixhallazgos-produccion).

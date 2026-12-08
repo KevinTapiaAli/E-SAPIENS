@@ -1,0 +1,41 @@
+# Escenario b) PostgreSQL detenido: el catálogo responde 503 DATABASE_UNAVAILABLE con Retry-After
+# Demo local docker-compose.demo.yml -p esapiens-hallazgos · 2026-12-08T20:54:01Z · commit 8bb549c
+
+$ curl -i http://127.0.0.1:14100/api/v1/courses?limit=2
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+{"items":[{"id":"32528ef3-a0bb-4c71-8b22-50b802f083f3","slug":"demo-contabilidad-de-costos","title":"Contabilidad de Costos","description":"Identifica costos de producción, organiza hojas de costos y compara órdenes de trabajo.","category":"Contabilidad y Finanzas","level":"Inicial","language":"es","durationHours":24,"offers":[]},{"id":"66fb7f3e-3884-4817-8711-3f683f592f01","slug":"demo-contabilidad-basica-i","title":"Contabilidad Básica I","description":"Aprende a registrar operaciones de un pequeño negocio y comprobar el equilibrio de sus cuentas.","category":"Contabilidad y Finanzas","level":"Inicial","language":"es","durationHours":24,"offers":[]}],"nextCursor":"66fb7f3e-3884-4817-8711-3f683f592f01"}
+
+$ docker compose stop postgres
+ Container esapiens-hallazgos-postgres-1 Stopped 
+
+$ curl -i http://127.0.0.1:14100/api/v1/courses
+HTTP/1.1 503 Service Unavailable
+Retry-After: 30
+Cache-Control: no-store
+Content-Type: application/problem+json; charset=utf-8
+{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"La base de datos no está disponible en este momento. Intenta nuevamente en unos segundos.","instance":"urn:esapiens:request:5665434e-ca81-4edf-8411-690883eb305a","code":"DATABASE_UNAVAILABLE","requestId":"5665434e-ca81-4edf-8411-690883eb305a"}
+
+$ curl -i http://127.0.0.1:14100/api/v1/courses?limit=2
+HTTP/1.1 503 Service Unavailable
+Retry-After: 30
+Cache-Control: no-store
+Content-Type: application/problem+json; charset=utf-8
+{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"La base de datos no está disponible en este momento. Intenta nuevamente en unos segundos.","instance":"urn:esapiens:request:5c0cb988-39d3-464f-b4a5-ba92b1fe48c6","code":"DATABASE_UNAVAILABLE","requestId":"5c0cb988-39d3-464f-b4a5-ba92b1fe48c6"}
+
+$ curl -i http://127.0.0.1:14100/api/v1/library
+HTTP/1.1 503 Service Unavailable
+Retry-After: 30
+Cache-Control: no-store
+Content-Type: application/problem+json; charset=utf-8
+{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"La base de datos no está disponible en este momento. Intenta nuevamente en unos segundos.","instance":"urn:esapiens:request:7b728221-b9af-4be8-80af-8a1a4f9850b1","code":"DATABASE_UNAVAILABLE","requestId":"7b728221-b9af-4be8-80af-8a1a4f9850b1"}
+
+$ curl -i http://127.0.0.1:14100/api/v1/health/ready
+HTTP/1.1 503 Service Unavailable
+Cache-Control: no-store
+Content-Type: application/problem+json; charset=utf-8
+{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"Una dependencia de E-SAPIENS no está disponible.","instance":"urn:esapiens:request:082d38d0-a4c1-47f4-ac23-e8bcdd1c402a","code":"DEPENDENCY_UNAVAILABLE","requestId":"082d38d0-a4c1-47f4-ac23-e8bcdd1c402a","dependencies":{"content":{"status":"down"},"analytics":{"status":"down"},"identity":{"status":"down"},"academic":{"status":"down"},"payments":{"status":"down"},"redis":{"status":"up"}}}
+
+$ curl http://127.0.0.1:13000/cursos (página web)
+HTTP 200
+La página contiene el aviso "No pudimos cargar los cursos. El catálogo no está disponible en este momento. Inténtalo nuevamente en unos instantes."
