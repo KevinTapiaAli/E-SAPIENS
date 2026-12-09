@@ -537,6 +537,42 @@ const topics: Record<WorkspaceRole, readonly HelpTopic[]> = {
       contexts: ["cursos"],
     },
     {
+      id: "admin-biblioteca-agregar",
+      action: "library-new",
+      question: "¿Cómo agrego una obra a la biblioteca?",
+      answer:
+        "En Gestión académica, Biblioteca, crea la ficha con sus datos, autores y capítulos. No se sube el archivo: la ficha solo describe la obra.",
+      steps: [
+        "Pulsa Nueva ficha y completa título, tipo, descripción y, si los tienes, editorial, año e ISBN.",
+        "Agrega autores y capítulos en orden, y en Usar como bibliografía elige materia, módulo y cita.",
+        "Marca Publicar en la biblioteca si ya debe verse y guarda la ficha.",
+      ],
+      phrases: [
+        "agregar libro a la biblioteca",
+        "nueva ficha de biblioteca",
+        "cargar una obra",
+      ],
+      contexts: ["gestion-biblioteca"],
+    },
+    {
+      id: "admin-biblioteca-ocultar",
+      action: "library-visibility",
+      question: "¿Cómo oculto una ficha?",
+      answer:
+        "Ocultar retira la ficha de la biblioteca pública sin borrarla; los estudiantes que la guardaron la recuperan si vuelves a publicarla.",
+      steps: [
+        "En Biblioteca, busca la ficha o filtra por Publicadas.",
+        "Pulsa Ocultar, escribe un motivo si quieres y confirma.",
+        "Para mostrarla de nuevo, filtra por Ocultas y pulsa Publicar.",
+      ],
+      phrases: [
+        "ocultar ficha",
+        "ocultar libro de la biblioteca",
+        "retirar obra de la biblioteca",
+      ],
+      contexts: ["gestion-biblioteca"],
+    },
+    {
       id: "admin-vigencia",
       action: "manage-module-access",
       question: "¿Cómo gestiono el acceso de un estudiante a un módulo?",

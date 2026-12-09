@@ -20,6 +20,7 @@ export type PortalSection =
   | "materias"
   | "pagos"
   | "biblioteca"
+  | "gestion-biblioteca"
   | "resumen"
   | "datos"
   | "informes"
@@ -39,6 +40,7 @@ export const portalSectionLabels = {
   myCourses: "Mis materias",
   courseRegistry: "Registro de materias",
   courseManagement: "Materias y temarios",
+  libraryManagement: "Biblioteca",
   offerings: "Explorar materias",
   progress: "Notas y progreso",
   record: "Cárdex",
@@ -62,6 +64,8 @@ export const sectionDescriptions: Record<PortalSection, string> = {
   materias: "Consulta el estado de tus materias y sus docentes.",
   pagos: "Consulta planes, compras y pagos pendientes de revisión.",
   biblioteca: "Encuentra tus referencias guardadas para estudiar.",
+  "gestion-biblioteca":
+    "Crea, edita, publica u oculta las fichas de la biblioteca y su bibliografía.",
   datos: "Consulta y exporta indicadores administrativos y académicos.",
   resumen: "Tus accesos y prioridades en un solo lugar.",
   informes: "Consulta resultados e indicadores académicos.",
@@ -182,6 +186,16 @@ export function portalNavigation(
           label: portalSectionLabels.courseManagement,
           icon: "book",
         },
+      );
+    // Junto a Materias y temarios; solo con permiso de edición académica.
+    if (user.permissions.includes("academic.edit"))
+      items.push({
+        section: "gestion-biblioteca",
+        label: portalSectionLabels.libraryManagement,
+        icon: "book",
+      });
+    if (user.permissions.includes("academic.read"))
+      items.push(
         {
           section: "inscripciones",
           label: portalSectionLabels.enrollmentRequests,
