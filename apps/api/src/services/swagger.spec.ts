@@ -88,6 +88,35 @@ describe('Service OpenAPI documents without network listeners', () => {
           ]);
           expect(document.paths['/api/v1/internal/openapi']).toBeUndefined();
         }
+        if (name === 'academic') {
+          const library = '/api/v1/academic/management/library';
+          expect(Object.keys(document.paths[library])).toEqual(
+            expect.arrayContaining(['get', 'post']),
+          );
+          expect(
+            Object.keys(document.paths[`${library}/{id}`].patch!.responses),
+          ).toEqual(expect.arrayContaining(['200', '400', '403', '404']));
+          for (const action of ['publish', 'hide'])
+            expect(
+              document.paths[`${library}/{id}/${action}`].post?.responses[
+                '404'
+              ],
+            ).toBeDefined();
+          expect(document.paths[`${library}/modules`].get).toBeDefined();
+          expect(
+            document.components?.schemas?.LibraryItemEditorDto,
+          ).toMatchObject({
+            required: expect.arrayContaining([
+              'title',
+              'type',
+              'description',
+              'authors',
+              'chapters',
+              'modules',
+              'published',
+            ]),
+          });
+        }
       } finally {
         await app.close();
       }
