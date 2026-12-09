@@ -30,6 +30,8 @@ async function proxy(
           "commerce/orders",
           "commerce/pending",
           "saved-library",
+          "management/library",
+          "management/library/modules",
         ]
       : [
           "enrollments",
@@ -39,6 +41,7 @@ async function proxy(
           "commerce/plans",
           "commerce/orders",
           "management/courses",
+          "management/library",
           "agenda",
         ];
   const dynamicRoutes =
@@ -49,6 +52,7 @@ async function proxy(
           new RegExp(`^evaluations/${uuid}/${uuid}/results$`),
           new RegExp(`^management/courses/${uuid}$`),
           new RegExp(`^management/courses/${uuid}/lessons/${uuid}$`),
+          new RegExp(`^management/library/${uuid}$`),
           new RegExp(
             `^teaching/${uuid}(?:/materials|/resource-access|/tasks(?:/${uuid}(?:/submissions)?)?)?$`,
           ),
@@ -73,18 +77,21 @@ async function proxy(
             `^teaching/${uuid}/tasks/${uuid}/submissions(?:/${uuid}/(?:feedback|grade))?$`,
           ),
           new RegExp(`^management/enrollments/${uuid}/state$`),
+          new RegExp(`^management/library/${uuid}/(?:publish|hide)$`),
           new RegExp(`^management/courses/${uuid}$`),
           new RegExp(`^management/courses/${uuid}/modules(?:/${uuid})?$`),
           new RegExp(
             `^management/courses/${uuid}/modules/${uuid}/lessons(?:/${uuid})?$`,
           ),
         ];
-  // PUT is only open for the batch attendance save.
+  // PUT is only open for the batch attendance save; PATCH for library items.
   const allowed =
     request.method === "PUT"
       ? new RegExp(`^teaching/${uuid}/attendance/sessions/${uuid}$`).test(path)
-      : routes.includes(path) ||
-        dynamicRoutes.some((route) => route.test(path));
+      : request.method === "PATCH"
+        ? new RegExp(`^management/library/${uuid}$`).test(path)
+        : routes.includes(path) ||
+          dynamicRoutes.some((route) => route.test(path));
   if (!allowed) return problemResponse(404, "Ruta no disponible.");
   try {
     const { api, origin } = identityConfig();
@@ -94,6 +101,7 @@ async function proxy(
         request,
         origin,
         path.startsWith("management/courses") ||
+          path.startsWith("management/library") ||
           path.startsWith("teaching/") ||
           path.startsWith("evaluations/")
           ? 98304
@@ -151,3 +159,4 @@ async function proxy(
 export const GET = proxy;
 export const POST = proxy;
 export const PUT = proxy;
+export const PATCH = proxy;

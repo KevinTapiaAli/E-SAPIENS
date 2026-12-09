@@ -384,6 +384,31 @@ const definitions: Record<WorkspaceRole, readonly ActionDefinition[]> = {
       ],
     },
     {
+      id: "library-new",
+      label: "Agregar una obra a la biblioteca",
+      section: "gestion-biblioteca",
+      permission: "academic.edit",
+      target: "/gestion-biblioteca/nueva",
+      phrases: [
+        "agregar libro a la biblioteca",
+        "nueva ficha de biblioteca",
+        "cargar una obra",
+        "registrar bibliografía",
+      ],
+    },
+    {
+      id: "library-visibility",
+      label: "Publicar u ocultar fichas",
+      section: "gestion-biblioteca",
+      permission: "academic.edit",
+      phrases: [
+        "ocultar ficha",
+        "ocultar libro de la biblioteca",
+        "publicar ficha de biblioteca",
+        "retirar obra de la biblioteca",
+      ],
+    },
+    {
       id: "data-filters",
       label: "Filtrar el Centro de Datos",
       section: "datos",
