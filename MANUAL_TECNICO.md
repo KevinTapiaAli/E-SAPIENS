@@ -28,6 +28,7 @@ Este README concentra la instalación, arquitectura, operación, demostración y
 - [Actualizar después de un cambio](#actualizar-después-de-un-cambio)
 - [Base de datos y seguridad](#base-de-datos-y-seguridad)
 - [Gestión de contraseñas](#gestión-de-contraseñas)
+- [Administración de la biblioteca](#administración-de-la-biblioteca)
 - [Cómo explicar la relación entre estudiantes, docentes y pagos](#cómo-explicar-la-relación-entre-estudiantes-docentes-y-pagos)
 - [Indicadores ejecutivos](#indicadores-ejecutivos)
 - [Centro de Datos administrativo](#centro-de-datos-administrativo)
@@ -486,6 +487,7 @@ Base local de la API principal: `http://localhost:4000/api/v1`. Swagger es la re
 | `/identity/accounts/{id}/review`, `/identity/avatar`                        | Revisión de cuentas y fotografía propia.                                  | Administración para revisar; sesión para foto; origen en escrituras.                                                     |
 | `POST /identity/password`, `/identity/accounts/{id}/password-reset`         | Cambio de la contraseña propia y restablecimiento administrativo.         | Sesión y origen; restablecer exige `identity.manage` y jerarquía. Ver [Gestión de contraseñas](#gestión-de-contraseñas). |
 | `/academic/management/*`, `/academic/assignments`                           | Usuarios, formación docente, materias, módulos, lecciones y asignaciones. | Administración y permisos específicos.                                                                                   |
+| `/academic/management/library/*`                                            | Crear, editar, publicar y ocultar fichas de biblioteca.                   | `academic.edit`; origen en escrituras. Ver [Administración de la biblioteca](#administración-de-la-biblioteca).          |
 | `/academic/offerings`, `/registration-requests`, `/enrollments/*`           | Oferta, inscripción, revisión, matrícula y autorizaciones.                | Rol y relación con estudiante/materia. Los prefijos abreviados pertenecen a `/academic`.                                 |
 | `/academic/classroom/*`, `/academic/teaching/*`                             | Aula, contenido autorizado, materiales, tareas, entregas y calificación.  | Estudiante matriculado/autorizado o docente asignado.                                                                    |
 | `/academic/progress/*`, `/academic/agenda`                                  | Seguimiento, informes y agenda personal.                                  | Datos del ámbito autorizado; agenda por usuario.                                                                         |
@@ -782,6 +784,46 @@ Mientras `mustChangePassword` sea `true`, cualquier ruta protegida responde `403
 6. Indicar a la persona que inicie sesión con la contraseña temporal: la web la llevará a **Cambia tu contraseña para continuar** y no podrá usar el portal hasta elegir una nueva. Todas sus sesiones anteriores ya quedaron cerradas.
 
 Por API, con una sesión de administración: `POST /api/v1/identity/accounts/{id}/password-reset` con `{ "reason": "..." }` y la cabecera `Origin` de la aplicación. No pegar la contraseña temporal en tickets, chats públicos ni registros. Para consultar quién restableció una cuenta: `SELECT responsable_id, motivo, creado_en FROM lms.restablecimientos_contrasena WHERE usuario_id = '<id>' ORDER BY creado_en DESC;`.
+
+## Administración de la biblioteca
+
+El director académico y el administrador general (permiso `academic.edit`) crean, editan, publican y ocultan fichas desde **Portal de administración → Biblioteca** (`/portal/administrador/gestion-biblioteca`). No requiere migraciones: usa `lms.biblioteca_items`, `lms.autores`, `lms.biblioteca_autores`, `lms.biblioteca_secciones` y `lms.modulo_biblioteca` con sus restricciones actuales. No se suben archivos; la ficha describe la obra.
+
+### Endpoints
+
+Módulo `library-management` del servicio académico (`apps/api/src/modules/library-management/`), publicado por el gateway en `/api/v1/academic/management/library`. Todas las rutas exigen sesión y `academic.edit` (docente y estudiante reciben `403 INSUFFICIENT_PERMISSION`) y responden con `Cache-Control: no-store`. Las escrituras exigen además el origen de la aplicación y comparten el límite académico de 30 operaciones por minuto (`429` con `Retry-After`).
+
+| Endpoint                      | Uso                                                                                                                                             | Respuestas                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /`                       | Lista paginada, también con las ocultas. `q` busca en título y descripción; `state`: `todas`, `publicadas` u `ocultas`; `cursor`; `limit` 1–24. | `200` `{ items, nextCursor }`.                                                    |
+| `GET /modules`                | Materias con sus módulos para elegir la bibliografía.                                                                                           | `200`.                                                                            |
+| `GET /{id}`                   | Ficha completa: datos, autores, capítulos y módulos con su cita.                                                                                | `200`; `404 LIBRARY_ITEM_NOT_FOUND`.                                              |
+| `POST /`                      | Crea la ficha.                                                                                                                                  | `201` `{ message, itemId }`; `400 VALIDATION_ERROR`; `404 MODULE_NOT_FOUND`.      |
+| `PATCH /{id}`                 | Recibe la ficha completa y reemplaza autores, capítulos y módulos en una transacción (`SELECT … FOR UPDATE`).                                   | `200`; `400 VALIDATION_ERROR`; `404 LIBRARY_ITEM_NOT_FOUND` o `MODULE_NOT_FOUND`. |
+| `POST /{id}/publish`, `/hide` | Cambia `publicado`. Body opcional `{ "reason" }` (5–500), que solo queda en el registro del servicio. Ocultar nunca borra filas.                | `200` `{ message, published }`; `404 LIBRARY_ITEM_NOT_FOUND`.                     |
+
+Cuerpo de `POST` y `PATCH`: `title` (3–200), `type` (`libro`, `articulo`, `guia`, `video`), `description` (10–2000), `publisher` (≤200, opcional), `year` (1000–3000, opcional), `isbn` (ISBN-10/13 con guiones, opcional), `authors` (0–10 nombres de 2–200 caracteres, en orden; se reutiliza el autor existente aunque cambien mayúsculas o espacios), `chapters` (0–100: `title` 1–200, `pageStart` ≥1 y `pageEnd` ≥ `pageStart`, opcionales), `modules` (0–20 sin repetir: `moduleId`, `citation` 3–500, `required`) y `published`. Cada escritura fija `app.actor_id` y registra en `lms.auditoria` (`tabla = 'biblioteca_items'`) los campos y relaciones modificados. `GET /library` sigue mostrando solo fichas con `publicado` y `ficha_publica`; las guardadas por estudiantes (`lms.biblioteca_guardados`) no se tocan y reaparecen al volver a publicar.
+
+### Cómo agregar una obra a la biblioteca
+
+1. Entrar con una cuenta de director académico o administrador general y abrir **Biblioteca** en el menú, junto a **Materias y temarios**.
+2. Pulsar **Nueva ficha** y completar los datos de la obra: título, tipo, descripción y, si se conocen, editorial, año e ISBN.
+3. Agregar los autores en el orden de la obra y los capítulos del índice; los botones ↑ y ↓ cambian el orden.
+4. En **Usar como bibliografía**, elegir la materia y el módulo, escribir la cita y marcar **Lectura obligatoria** si corresponde.
+5. Marcar **Publicar en la biblioteca** para que aparezca de inmediato en `/biblioteca`, o dejarla sin marcar para revisarla antes. Pulsar **Crear ficha**.
+6. Para retirarla, pulsar **Ocultar** en la lista o en la ficha y confirmar. La ficha deja de verse en la biblioteca pública y en **Mi biblioteca**, pero no se borra: **Publicar** la devuelve.
+
+**Alternativa de emergencia (solo si el portal no está disponible).** Ejecutar en una transacción con una cuenta de base de datos autorizada, sin copiar credenciales al repositorio, y luego revisar la ficha en el portal. Las relaciones (autores, capítulos y módulos) se agregan mejor desde el portal al editarla.
+
+```sql
+BEGIN;
+SELECT set_config('app.actor_id', '<uuid de la cuenta responsable>', true);
+INSERT INTO lms.biblioteca_items (titulo, tipo, descripcion, editorial, anio, isbn, publicado)
+VALUES ('<título>', 'libro', '<descripción de 10 a 2000 caracteres>', NULL, NULL, NULL, false)
+RETURNING id;
+COMMIT;
+-- Ocultar sin borrar: UPDATE lms.biblioteca_items SET publicado = false, updated_at = now() WHERE id = '<id>';
+```
 
 ## Cómo explicar la relación entre estudiantes, docentes y pagos
 
