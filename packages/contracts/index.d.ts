@@ -602,6 +602,46 @@ export interface PublicLibraryDetail extends PublicLibraryItem {
   sections: PublicLibrarySection[];
 }
 
+/** Fila de la administración de biblioteca; incluye las fichas ocultas. */
+export interface ManagedLibrarySummary {
+  id: string;
+  title: string;
+  type: PublicLibraryItem["type"];
+  published: boolean;
+  /** false: la ficha no se muestra en la biblioteca pública aunque esté publicada. */
+  publicSheet: boolean;
+  year: number | null;
+  authors: string[];
+  moduleCount: number;
+  updatedAt: string;
+}
+
+export interface ManagedLibraryModuleLink {
+  moduleId: string;
+  moduleTitle: string;
+  moduleOrder: number;
+  courseId: string;
+  courseTitle: string;
+  citation: string;
+  required: boolean;
+}
+
+export interface ManagedLibraryItem extends ManagedLibrarySummary {
+  description: string;
+  publisher: string | null;
+  isbn: string | null;
+  chapters: PublicLibrarySection[];
+  modules: ManagedLibraryModuleLink[];
+}
+
+/** Materias con sus módulos para elegir la bibliografía de una ficha. */
+export interface LibraryModuleOption {
+  courseId: string;
+  courseTitle: string;
+  courseStatus: string;
+  modules: { id: string; title: string; order: number }[];
+}
+
 export type AttendanceState = "presente" | "tarde" | "ausente" | "justificado";
 export type ClassSessionStatus =
   "programada" | "en_curso" | "finalizada" | "cancelada";
